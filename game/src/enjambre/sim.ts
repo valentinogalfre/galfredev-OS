@@ -3,7 +3,7 @@
  * decide todo lo demás. No dibuja nada; lo que hay para mostrar sale por [events].
  */
 import {
-  DIFFICULTIES, HEROES, ITEMS, ITEM_MAX, MAX_ITEMS, MAX_PLAYERS, MAX_SKILLS, SKILLS, SKILL_MAX,
+  CONTRACT_BONUS, DIFFICULTIES, HEROES, ITEMS, ITEM_MAX, MAX_ITEMS, MAX_PLAYERS, MAX_SKILLS, RARITIES, SKILLS, SKILL_MAX,
   type Card, type Difficulty, type HeroId, type ItemId, type SkillId,
 } from './protocol.ts';
 import {
@@ -63,7 +63,9 @@ export interface Enemy {
   shielded: boolean;
 }
 
-export interface OwnedSkill { id: SkillId; lv: number; evo: boolean; cd: number; aux: number }
+/** `pow` es el daño extra que le fueron sumando las cartas raras; `contract`, si además tiene el objeto de su sponsor. */
+export interface OwnedSkill { id: SkillId; lv: number; evo: boolean; cd: number; aux: number; pow: number; contract: boolean }
+export interface OwnedItem { id: ItemId; lv: number; pts: number }
 
 export interface Player {
   id: number; name: string; color: number; hero: HeroId;
@@ -72,10 +74,10 @@ export interface Player {
   kills: number;
   dashT: number; dashCd: number; dashDx: number; dashDy: number;
   invuln: number; ult: number; ultT: number; hitFlash: number;
-  skills: OwnedSkill[]; items: { id: ItemId; lv: number }[];
+  skills: OwnedSkill[]; items: OwnedItem[];
   cards: Card[]; picked: boolean; rerolls: number;
   inX: number; inY: number; inDash: boolean; inUlt: boolean; prevDash: boolean; prevUlt: boolean;
-  dmg: number; cdMul: number; area: number; speed: number; regen: number; magnet: number; crit: number; armor: number;
+  dmg: number; cdMul: number; area: number; speed: number; regen: number; magnet: number; crit: number; armor: number; luck: number; charge: number;
   duck: boolean; novaBudget: number;
 }
 
@@ -155,6 +157,7 @@ export class EnjambreSim {
   private terminalT = 0;
   private hpMul: number;
   private dmgMul: number;
+  private xpMul = 1;
   private field = new Uint8Array(GW * GH);
   private queue = new Int32Array(GW * GH);
   private cellHead = new Int16Array(CW * CH);
@@ -186,10 +189,10 @@ export class EnjambreSim {
         x: this.map.spawn.x + Math.cos(a) * 1.4, y: this.map.spawn.y + Math.sin(a) * 1.4, dirX: 1, dirY: 0, moving: false,
         hp: hero.hp, maxHp: hero.hp, downed: false, reviveT: 0, kills: 0,
         dashT: 0, dashCd: 0, dashDx: 1, dashDy: 0, invuln: 0, ult: 0, ultT: 0, hitFlash: 0,
-        skills: [{ id: hero.start, lv: 1, evo: false, cd: 0.5, aux: 0 }], items: [],
+        skills: [{ id: hero.start, lv: 1, evo: false, cd: 0.5, aux: 0, pow: 0, contract: false }], items: [],
         cards: [], picked: false, rerolls: 2,
         inX: 0, inY: 0, inDash: false, inUlt: false, prevDash: false, prevUlt: false,
-        dmg: 1, cdMul: 1, area: 1, speed: hero.speed, regen: 0, magnet: 2.6, crit: 0.05, armor: 0,
+        dmg: 1, cdMul: 1, area: 1, speed: hero.speed, regen: 0, magnet: 2.6, crit: 0.05, armor: 0, luck: 0, charge: 1,
         duck: false, novaBudget: 0,
       };
       this.players.push(p);
@@ -302,18 +305,31 @@ export class EnjambreSim {
   /** Recalcula lo que dan los objetos y el héroe. */
   refresh(p: Player): void {
     const hero = HEROES.find((h) => h.id === p.hero) ?? HEROES[0];
-    const it = (id: ItemId) => lvOf(p.items, id);
+    const it = (id: ItemId) => { for (let i = 0; i < p.items.length; i++) if (p.items[i].id === id) return p.items[i].pts; return 0; };
     p.dmg = 1 + 0.12 * it('dano');
     p.cdMul = Math.pow(0.91, it('cadencia'));
     p.area = (1 + 0.12 * it('area')) * (p.hero === 'data' ? 1.2 : 1);
     p.speed = hero.speed * (1 + 0.07 * it('velocidad'));
-    const maxHp = hero.hp + 20 * it('vida');
+    const maxHp = Math.round(hero.hp + 20 * it('vida'));
     p.hp += maxHp - p.maxHp;
     p.maxHp = maxHp;
     p.regen = 0.6 * it('regen');
     p.magnet = 2.6 * (1 + 0.3 * it('iman')) * (p.hero === 'data' ? 1.35 : 1);
     p.crit = 0.05 + 0.08 * it('critico') + (p.hero === 'sec' ? 0.15 : 0);
     p.armor = Math.min(0.6, 0.07 * it('armadura'));
+    p.luck = it('suerte');
+    p.charge = 1 + 0.15 * it('carga');
+    for (let i = 0; i < p.skills.length; i++) {
+      const sk = p.skills[i];
+      const fam = SKILLS.find((x) => x.id === sk.id)!.sponsor;
+      sk.contract = p.items.some((o) => ITEMS.find((x) => x.id === o.id)!.sponsor === fam);
+    }
+    let xp = 1;
+    for (let i = 0; i < this.players.length; i++) {
+      const o = this.players[i].items.find((x) => x.id === 'xp');
+      if (o) xp += 0.08 * o.pts;
+    }
+    this.xpMul = xp;
   }
 
   private movePlayers(dt: number): void {
@@ -810,7 +826,7 @@ export class EnjambreSim {
     const p = owner >= 0 ? this.players[owner] : null;
     if (p) {
       p.kills++;
-      p.ult = Math.min(1, p.ult + (e.boss ? 0.3 : 1 / 55));
+      p.ult = Math.min(1, p.ult + (e.boss ? 0.3 : 1 / 55) * p.charge);
       const hook = p.skills.find((s) => s.id === 'webhook');
       if (hook && hook.evo && e.mark > 0) {
         for (let k = 0; k < 2; k++) {
@@ -918,7 +934,7 @@ export class EnjambreSim {
   }
 
   gain(xp: number): void {
-    this.xp += xp;
+    this.xp += xp * this.xpMul;
     while (this.xp >= this.xpNeed()) {
       this.xp -= this.xpNeed();
       this.level++;
@@ -1002,51 +1018,79 @@ export class EnjambreSim {
     if (this.pendingPicks.length) this.openPick(this.pendingPicks.shift()!);
   }
 
-  /** Tres cartas para un jugador. Las del cofre suben dos niveles; el token ofrece evoluciones. */
+  /** La rareza de una carta: la suerte, el nivel del equipo y los cofres la empujan para arriba. */
+  private rarity(p: Player, why: 'nivel' | 'cofre' | 'token'): number {
+    const up = p.luck * 0.05 + Math.min(0.12, this.level * 0.006);
+    const legend = 0.02 + up * 0.25;
+    const epic = 0.1 + up * 0.6;
+    const rare = 0.27 + up;
+    const r = this.rng();
+    const got = r < legend ? 3 : r < legend + epic ? 2 : r < legend + epic + rare ? 1 : 0;
+    return why === 'cofre' ? Math.max(2, got) : got;
+  }
+
+  /**
+   * Tres cartas para un jugador. Lo que ya tiene y lo del mismo sponsor sale más seguido; las del
+   * cofre son épicas o mejores y el token ofrece evoluciones.
+   */
   deal(p: Player, why: 'nivel' | 'cofre' | 'token'): Card[] {
     const pool: Card[] = [];
     const out: Card[] = [];
-    const jump = why === 'cofre' ? 2 : 1;
+    const famOfItem = (id: string) => ITEMS.find((x) => x.id === id)!.sponsor;
+    const famOfSkill = (id: string) => SKILLS.find((x) => x.id === id)!.sponsor;
     if (why === 'token') {
       for (let i = 0; i < p.skills.length && out.length < 3; i++) {
-        if (!p.skills[i].evo) out.push({ kind: 'evo', id: p.skills[i].id, level: p.skills[i].lv });
+        if (!p.skills[i].evo) out.push({ kind: 'evo', id: p.skills[i].id, level: p.skills[i].lv, rarity: 3 });
       }
     }
     if (out.length < 3) {
       for (let i = 0; i < SKILLS.length; i++) {
-        const lv = lvOf(p.skills, SKILLS[i].id);
+        const sk = SKILLS[i];
+        const lv = lvOf(p.skills, sk.id);
         if (lv >= SKILL_MAX || (lv === 0 && p.skills.length >= MAX_SKILLS)) continue;
-        pool.push({ kind: 'skill', id: SKILLS[i].id, level: Math.min(SKILL_MAX, lv + jump) });
-        if (lv > 0) pool.push({ kind: 'skill', id: SKILLS[i].id, level: Math.min(SKILL_MAX, lv + jump) });
+        const pair = p.items.some((o) => famOfItem(o.id) === sk.sponsor);
+        const c: Card = { kind: 'skill', id: sk.id, level: lv + 1, rarity: 0 };
+        if (lv === 0 && pair) c.contract = true;
+        pool.push(c);
+        if (lv > 0 || pair) pool.push(c);
       }
       for (let i = 0; i < ITEMS.length; i++) {
-        const lv = lvOf(p.items, ITEMS[i].id);
+        const it = ITEMS[i];
+        const lv = lvOf(p.items, it.id);
         if (lv >= ITEM_MAX || (lv === 0 && p.items.length >= MAX_ITEMS)) continue;
-        pool.push({ kind: 'item', id: ITEMS[i].id, level: Math.min(ITEM_MAX, lv + jump) });
+        const pair = p.skills.some((o) => famOfSkill(o.id) === it.sponsor);
+        const c: Card = { kind: 'item', id: it.id, level: lv + 1, rarity: 0 };
+        if (lv === 0 && pair) c.contract = true;
+        pool.push(c);
+        if (pair) pool.push(c);
       }
     }
     while (out.length < 3 && pool.length) {
       const c = pool.splice(Math.floor(this.rng() * pool.length), 1)[0];
-      if (!out.some((o) => o.kind === c.kind && o.id === c.id)) out.push(c);
+      if (out.some((o) => o.kind === c.kind && o.id === c.id)) continue;
+      c.rarity = this.rarity(p, why);
+      out.push(c);
     }
-    while (out.length < 3) out.push({ kind: 'heal', id: `cura${out.length}`, level: 0 });
+    while (out.length < 3) out.push({ kind: 'heal', id: `cura${out.length}`, level: 0, rarity: 0 });
     return out;
   }
 
   private apply(p: Player, c: Card): void {
     if (c.kind === 'heal') { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.5); return; }
+    const rar = RARITIES[c.rarity] || RARITIES[0];
     if (c.kind === 'item') {
       const own = p.items.find((i) => i.id === c.id);
-      if (own) own.lv = c.level;
-      else p.items.push({ id: c.id as ItemId, lv: c.level });
-      if (c.id === 'suerte') p.rerolls++;
-      this.refresh(p);
-      return;
+      if (own) { own.lv = c.level; own.pts += rar.points; }
+      else p.items.push({ id: c.id as ItemId, lv: c.level, pts: rar.points });
+      if (c.id === 'suerte') p.rerolls += Math.ceil(rar.points);
+    } else {
+      const own = p.skills.find((s) => s.id === c.id);
+      if (c.kind === 'evo') { if (own) own.evo = true; return; }
+      if (own) { own.lv = c.level; own.pow += rar.power; }
+      else p.skills.push({ id: c.id as SkillId, lv: c.level, evo: false, cd: 0.3, aux: 0, pow: rar.power, contract: false });
     }
-    const own = p.skills.find((s) => s.id === c.id);
-    if (c.kind === 'evo') { if (own) own.evo = true; return; }
-    if (own) own.lv = c.level;
-    else p.skills.push({ id: c.id as SkillId, lv: c.level, evo: false, cd: 0.3, aux: 0 });
+    this.refresh(p);
+    if (c.contract) this.emit({ t: 'contrato', id: p.id, x: p.x, y: p.y, k: c.kind === 'item' ? ITEMS.find((x) => x.id === c.id)!.sponsor : SKILLS.find((x) => x.id === c.id)!.sponsor });
   }
 
   // --- Habilidades ---
@@ -1075,11 +1119,12 @@ export class EnjambreSim {
     for (let k = 0; k < p.skills.length; k++) {
       const s = p.skills[k];
       const lv = s.lv;
+      const pw = p.dmg * (1 + s.pow + (s.contract ? CONTRACT_BONUS : 0));
       s.cd -= dt;
       if (s.id === 'realtime') {
         const count = 2 + (lv >= 2 ? 1 : 0) + (lv >= 4 ? 1 : 0) + (lv >= 6 ? 2 : 0);
         const rad = (lv >= 5 ? 4.4 : 3.2) * p.area;
-        const dmg = 9 * (lv >= 3 ? 1.3 : 1) * p.dmg;
+        const dmg = 9 * (lv >= 3 ? 1.3 : 1) * pw;
         for (let ring = 0; ring < (s.evo ? 2 : 1); ring++) {
           const rr = ring ? rad * 1.6 : rad;
           for (let o = 0; o < count; o++) {
@@ -1102,7 +1147,7 @@ export class EnjambreSim {
         if (s.cd > 0) continue;
         s.cd = 0.5;
         const rad = 3.2 * (1 + (lv >= 2 ? 0.2 : 0) + (lv >= 4 ? 0.2 : 0)) * p.area;
-        const dmg = 7 * (1 + (lv >= 3 ? 0.35 : 0) + (lv >= 6 ? 0.45 : 0)) * p.dmg;
+        const dmg = 7 * (1 + (lv >= 3 ? 0.35 : 0) + (lv >= 6 ? 0.45 : 0)) * pw;
         const n = this.query(p.x, p.y, rad);
         const list = Array.prototype.slice.call(this.near, 0, n) as number[];
         for (let q = 0; q < list.length; q++) {
@@ -1123,7 +1168,7 @@ export class EnjambreSim {
         if (s.cd > 0) continue;
         s.cd = (lv >= 2 ? 0.55 : 0.8) * p.cdMul;
         const drones = 1 + (lv >= 3 ? 1 : 0) + (lv >= 5 ? 1 : 0);
-        const dmg = 10 * (1 + (lv >= 4 ? 0.35 : 0) + (lv >= 6 ? 0.4 : 0)) * p.dmg;
+        const dmg = 10 * (1 + (lv >= 4 ? 0.35 : 0) + (lv >= 6 ? 0.4 : 0)) * pw;
         for (let d = 0; d < drones; d++) {
           const a = this.time * 1.5 + (d / drones) * Math.PI * 2;
           const ox = p.x + Math.cos(a) * 2;
@@ -1144,7 +1189,7 @@ export class EnjambreSim {
         const e = this.enemies[t];
         const base = Math.atan2(e.y - p.y, e.x - p.x);
         const count = 1 + (lv >= 2 ? 1 : 0) + (lv >= 5 ? 1 : 0) + extra;
-        const dmg = 14 * (1 + (lv >= 3 ? 0.3 : 0) + (lv >= 6 ? 0.4 : 0)) * p.dmg;
+        const dmg = 14 * (1 + (lv >= 3 ? 0.3 : 0) + (lv >= 6 ? 0.4 : 0)) * pw;
         for (let c = 0; c < count; c++) {
           const a = base + (c - (count - 1) / 2) * 0.16;
           this.shoot(0, pi, p.x, p.y, Math.cos(a) * 17, Math.sin(a) * 17, dmg, 0.35, 1.1, lv >= 4 ? 2 : 0, -1, s.evo ? 1 : 0);
@@ -1154,7 +1199,7 @@ export class EnjambreSim {
         if (t < 0) { s.cd = 0.15; continue; }
         s.cd = (lv >= 5 ? 1.6 : 2.2) * p.cdMul;
         const jumps = 3 + (lv >= 2 ? 2 : 0) + (lv >= 4 ? 2 : 0);
-        const dmg = 16 * (1 + (lv >= 3 ? 0.3 : 0) + (lv >= 6 ? 0.4 : 0)) * p.dmg;
+        const dmg = 16 * (1 + (lv >= 3 ? 0.3 : 0) + (lv >= 6 ? 0.4 : 0)) * pw;
         const pts = [p.x, p.y];
         let x = p.x;
         let y = p.y;
@@ -1187,7 +1232,7 @@ export class EnjambreSim {
         const t = this.pickTarget(p.x, p.y, 14, true);
         if (t < 0) { s.cd = 0.15; continue; }
         s.cd = (lv >= 3 ? 1.9 : 2.6) * p.cdMul;
-        const dmg = 45 * (1 + (lv >= 2 ? 0.35 : 0) + (lv >= 4 ? 0.35 : 0) + (lv >= 6 ? 0.5 : 0)) * p.dmg;
+        const dmg = 45 * (1 + (lv >= 2 ? 0.35 : 0) + (lv >= 4 ? 0.35 : 0) + (lv >= 6 ? 0.5 : 0)) * pw;
         const targets = [t];
         if (lv >= 5) {
           const second = this.pickTarget(p.x, p.y, 14, true, this.enemies[t].id);
@@ -1209,7 +1254,7 @@ export class EnjambreSim {
         if (t < 0) { s.cd = 0.15; continue; }
         s.cd = 2.4 * p.cdMul;
         const count = 1 + (lv >= 2 ? 1 : 0) + (lv >= 4 ? 1 : 0) + (lv >= 6 ? 2 : 0) + extra;
-        const dmg = 20 * (lv >= 3 ? 1.3 : 1) * p.dmg;
+        const dmg = 20 * (lv >= 3 ? 1.3 : 1) * pw;
         for (let c = 0; c < count; c++) {
           const a = this.rng() * Math.PI * 2;
           this.shoot(1, pi, p.x, p.y, Math.cos(a) * 9, Math.sin(a) * 9, dmg, 0.4, 3, 0, t, (lv >= 5 ? 1 : 0) | (s.evo ? 2 : 0));
@@ -1217,7 +1262,7 @@ export class EnjambreSim {
       } else if (s.id === 'contenedor') {
         s.cd = 3 * p.cdMul;
         const count = 1 + (lv >= 2 ? 1 : 0) + (lv >= 5 ? 1 : 0);
-        const dmg = 40 * (1 + (lv >= 3 ? 0.35 : 0) + (lv >= 6 ? 0.45 : 0)) * p.dmg;
+        const dmg = 40 * (1 + (lv >= 3 ? 0.35 : 0) + (lv >= 6 ? 0.45 : 0)) * pw;
         for (let c = 0; c < count; c++) {
           for (let i = 0; i < MAX_MINES; i++) {
             const m = this.mines[i];
@@ -1231,7 +1276,7 @@ export class EnjambreSim {
         }
       } else if (s.id === 'tab') {
         s.cd = 1.3 * p.cdMul;
-        const dmg = 22 * (1 + (lv >= 2 ? 0.3 : 0) + (lv >= 5 ? 0.3 : 0)) * (lv >= 4 ? 1.7 : 1) * p.dmg;
+        const dmg = 22 * (1 + (lv >= 2 ? 0.3 : 0) + (lv >= 5 ? 0.3 : 0)) * (lv >= 4 ? 1.7 : 1) * pw;
         const len = (lv >= 3 ? 7 : 5) * p.area;
         const dirs = s.evo ? 4 : lv >= 6 ? 2 : 1;
         for (let d = 0; d < dirs; d++) {
@@ -1244,7 +1289,7 @@ export class EnjambreSim {
       } else if (s.id === 'flujo') {
         s.cd = (lv >= 4 ? 3 : 4) * p.cdMul;
         const rad = 5 * (1 + (lv >= 2 ? 0.25 : 0) + (lv >= 5 ? 0.25 : 0)) * p.area;
-        const dmg = 26 * (1 + (lv >= 3 ? 0.35 : 0) + (lv >= 6 ? 0.45 : 0)) * p.dmg;
+        const dmg = 26 * (1 + (lv >= 3 ? 0.35 : 0) + (lv >= 6 ? 0.45 : 0)) * pw;
         this.emit({ t: 'nova', x: p.x, y: p.y, r: rad, c: 9 });
         this.blast(p.x, p.y, rad, dmg, pi, 0, 0.5 * push);
       } else if (s.id === 'fork') {
@@ -1254,7 +1299,7 @@ export class EnjambreSim {
         const e = this.enemies[t];
         const base = Math.atan2(e.y - p.y, e.x - p.x);
         const count = 1 + (lv >= 4 ? 1 : 0) + extra;
-        const dmg = 18 * (1 + (lv >= 2 ? 0.3 : 0) + (lv >= 5 ? 0.3 : 0)) * p.dmg;
+        const dmg = 18 * (1 + (lv >= 2 ? 0.3 : 0) + (lv >= 5 ? 0.3 : 0)) * pw;
         for (let c = 0; c < count; c++) {
           const a = base + (c - (count - 1) / 2) * 0.3;
           this.shoot(3, pi, p.x, p.y, Math.cos(a) * 13, Math.sin(a) * 13, dmg, 0.4, 0.75, 0, -1, (lv >= 3 ? 1 : 0) | (lv >= 6 ? 2 : 0) | (s.evo ? 4 : 0));

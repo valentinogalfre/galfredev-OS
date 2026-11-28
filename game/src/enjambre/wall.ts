@@ -5,7 +5,7 @@ import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { EnjambreSim, KINDS, MAX_ENEMIES, MAX_FOE_SHOTS, MAX_GEMS, MAX_MINES, MAX_SHOTS, VIEW_HH, VIEW_HW, type EnemyKind, type Player, type PlayerSeed, type SimEvent } from './sim';
 import {
-  DIFFICULTIES, HEROES, ITEMS, MAX_PLAYERS, PLAYER_COLORS, SECTORS, SKILLS,
+  DIFFICULTIES, HEROES, MAX_PLAYERS, PLAYER_COLORS, RARITIES, SECTORS, SKILLS, cardText,
   type Card, type Command, type Difficulty, type FromRoom, type HeroId, type Phase, type RosterEntry, type SeatState, type Shared,
 } from './protocol';
 import { GH, GW, TILE, WALL, buildMap } from './map';
@@ -116,13 +116,12 @@ let noticeT = 0;
 let bsodT = 0;
 
 const skillOf = (id: string) => SKILLS.find((s) => s.id === id);
-const itemOf = (id: string) => ITEMS.find((s) => s.id === id);
 
 function seatOf(p: Player): SeatState {
   return {
     id: p.id, name: p.name, color: p.color, hero: p.hero, hp: Math.ceil(p.hp), maxHp: p.maxHp, downed: p.downed, kills: p.kills,
     dashReady: p.dashCd <= 0, ult: Math.round(p.ult * 100) / 100,
-    skills: p.skills.map((s) => ({ id: s.id, lv: s.lv, evo: s.evo })), items: p.items.map((i) => ({ id: i.id, lv: i.lv })),
+    skills: p.skills.map((s) => ({ id: s.id, lv: s.lv, evo: s.evo, pow: s.pow, contract: s.contract })), items: p.items.map((i) => ({ id: i.id, lv: i.lv, pts: i.pts })),
     cards: p.cards, picked: p.picked, rerolls: p.rerolls,
   };
 }
@@ -349,14 +348,10 @@ addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
 // --- Carteles ---
 function cardHtml(c: Card): string {
-  if (c.kind === 'heal') return '<div class="carta" style="--c:#4fd97a"><small>MANTENIMIENTO</small>Reparar 50% de vida</div>';
-  if (c.kind === 'item') {
-    const it = itemOf(c.id);
-    return `<div class="carta" style="--c:#f1ede6"><small>OBJETO · NV ${c.level}</small>${it ? it.name : c.id}</div>`;
-  }
-  const sk = skillOf(c.id);
-  if (!sk) return '';
-  return `<div class="carta" style="--c:${sk.color}"><small>${sk.sponsor} · ${c.kind === 'evo' ? 'EVOLUCIÓN' : `NV ${c.level}`}</small>${c.kind === 'evo' ? sk.evo : sk.name}</div>`;
+  const t = cardText(c);
+  if (!t) return '';
+  const rar = RARITIES[c.rarity] || RARITIES[0];
+  return `<div class="carta r${c.rarity}" style="--c:${t.color};--r:${rar.color}"><small>${t.from} · <i>${c.kind === 'evo' ? 'EVOLUCIÓN' : rar.name}</i></small>${t.title}</div>`;
 }
 
 function renderOverlay(): void {
@@ -385,7 +380,7 @@ function renderOverlay(): void {
         <div class="col-qr"><div class="qr-box">${qrSvg(qrCode)}</div><div class="qr-hint">Escaneá para entrar con tu celular</div></div>
       </div>`;
   } else if (phase === 'pick' && sim) {
-    const why = sim.pick === 'cofre' ? 'Cofre escondido: valen doble' : sim.pick === 'token' ? 'Cayó el jefe: evolucionen una habilidad' : `Nivel ${sim.level}`;
+    const why = sim.pick === 'cofre' ? 'Cofre escondido: épicas o mejores' : sim.pick === 'token' ? 'Cayó el jefe: evolucionen una habilidad' : `Nivel ${sim.level}`;
     overlay.innerHTML = `
       <div class="card podium" style="width:900px">
         ${brand(why)}
@@ -537,6 +532,7 @@ function onEvent(e: SimEvent): void {
     }
     case 'win': sound.win(); for (let i = 0; i < 8; i++) fx.burst(x + (Math.random() - 0.5) * 16, 1, z + (Math.random() - 0.5) * 10, 40, SKILL_COLOR[i], 12, 0.9); break;
     case 'over': sound.lose(); break;
+    case 'contrato': say(`CONTRATO CON ${e.k}`, 'Habilidad y objeto del mismo sponsor: pega 25% más'); fx.ring(x, z, 5, 0xe4a32b, 0.8); fx.burst(x, 1, z, 30, 0xe4a32b, 8, 0.7); sound.secret(); break;
   }
 }
 

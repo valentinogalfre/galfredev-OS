@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { EnjambreSim, MAX_ENEMIES, VIEW_HH, VIEW_HW, type PlayerSeed } from './sim.ts';
-import { SKILLS, type HeroId } from './protocol.ts';
+import { FAMILIES, ITEMS, SKILLS, type HeroId } from './protocol.ts';
 import { CRACK, GATE, tileAt } from './map.ts';
 
 const HEROES: HeroId[] = ['dev', 'ops', 'data', 'sec'];
@@ -119,6 +119,64 @@ describe('Enjambre', () => {
     }
     assert.ok(p.skills.length <= 5);
     assert.ok(p.items.length <= 5);
+  });
+
+  it('las cartas del cofre son épicas o mejores y las evoluciones del jefe, legendarias', () => {
+    const sim = new EnjambreSim('normal', seeds(1), 11);
+    const p = sim.players[0];
+    for (let i = 0; i < 40; i++) for (const c of sim.deal(p, 'cofre')) if (c.kind !== 'heal') assert.ok(c.rarity >= 2);
+    assert.equal(sim.deal(p, 'token')[0].kind, 'evo');
+    assert.equal(sim.deal(p, 'token')[0].rarity, 3);
+  });
+
+  it('en una subida de nivel salen las cuatro rarezas, y las comunes son las más frecuentes', () => {
+    const sim = new EnjambreSim('normal', seeds(1), 12);
+    const seen = [0, 0, 0, 0];
+    for (let i = 0; i < 600; i++) for (const c of sim.deal(sim.players[0], 'nivel')) seen[c.rarity]++;
+    assert.ok(seen[0] > seen[1] && seen[1] > seen[2] && seen[2] > seen[3] && seen[3] > 0);
+  });
+
+  it('una carta rara de habilidad le deja daño extra para siempre, y una de objeto da más puntos', () => {
+    const sim = new EnjambreSim('normal', seeds(1), 13);
+    const p = sim.players[0];
+    sim.gain(sim.xpNeed());
+    sim.step(1 / 30);
+    p.cards = [{ kind: 'skill', id: p.skills[0].id, level: 2, rarity: 3 }];
+    assert.ok(sim.choose(p.id, 0));
+    assert.equal(p.skills[0].lv, 2);
+    assert.equal(p.skills[0].pow, 0.4);
+    sim.gain(sim.xpNeed());
+    sim.step(1 / 30);
+    p.cards = [{ kind: 'item', id: 'dano', level: 1, rarity: 2 }];
+    assert.ok(sim.choose(p.id, 0));
+    assert.equal(p.items[0].pts, 2);
+    assert.ok(Math.abs(p.dmg - 1.24) < 1e-9);
+  });
+
+  it('la habilidad y el objeto del mismo sponsor firman un contrato', () => {
+    const sim = new EnjambreSim('normal', seeds(1), 14);
+    const p = sim.players[0];
+    const fam = SKILLS.find((s) => s.id === p.skills[0].id)!.sponsor;
+    const item = ITEMS.find((i) => i.sponsor === fam)!;
+    let offered = false;
+    for (let i = 0; i < 60 && !offered; i++) offered = sim.deal(p, 'nivel').some((c) => c.id === item.id && c.contract === true);
+    assert.ok(offered);
+    assert.equal(p.skills[0].contract, false);
+    sim.gain(sim.xpNeed());
+    sim.step(1 / 30);
+    p.cards = [{ kind: 'item', id: item.id, level: 1, rarity: 0, contract: true }];
+    sim.events.length = 0;
+    assert.ok(sim.choose(p.id, 0));
+    assert.equal(p.skills[0].contract, true);
+    assert.ok(sim.events.some((e) => e.t === 'contrato' && e.k === fam));
+  });
+
+  it('cada sponsor tiene una habilidad, un objeto y un lema', () => {
+    for (const s of SKILLS) {
+      assert.equal(ITEMS.filter((i) => i.sponsor === s.sponsor).length, 1);
+      assert.ok(FAMILIES[s.sponsor]);
+    }
+    assert.equal(ITEMS.length, SKILLS.length);
   });
 
   it('un caído se levanta con un compañero al lado, y si caen todos se termina', () => {
@@ -246,7 +304,7 @@ describe('Enjambre', () => {
     for (const spec of SKILLS) {
       const sim = new EnjambreSim('normal', seeds(1), 13);
       const p = sim.players[0];
-      p.skills = [{ id: spec.id, lv: 6, evo: true, cd: 0, aux: 0 }];
+      p.skills = [{ id: spec.id, lv: 6, evo: true, cd: 0, aux: 0, pow: 0, contract: false }];
       for (let i = 0; i < 40; i++) sim.spawn(i % 5 === 0 ? 'gusano' : 'bug', p.x + 2 + (i % 8), p.y - 4 + Math.floor(i / 8) * 2);
       const before = sim.enemies.filter((e) => e.alive).reduce((s, e) => s + e.hp, 0);
       sim.setInput(1, 1, 0, false, false);

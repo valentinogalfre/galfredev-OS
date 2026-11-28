@@ -3,7 +3,7 @@ import './phone.css';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { goFull, holdStill } from '../futbol/touch';
-import { DIFFICULTIES, HEROES, ITEMS, SECTORS, SKILLS, type Card, type Command, type Difficulty, type FromRoom, type HeroId, type SeatState, type Shared } from './protocol';
+import { DIFFICULTIES, HEROES, RARITIES, SECTORS, SKILLS, cardText, type Card, type Command, type Difficulty, type FromRoom, type HeroId, type SeatState, type Shared } from './protocol';
 
 holdStill();
 goFull();
@@ -71,16 +71,13 @@ function me(): SeatState | undefined {
 }
 
 function cardHtml(c: Card, i: number): string {
-  if (c.kind === 'heal') return `<button class="cardx" data-card="${i}" style="--c:#4fd97a"><small>Mantenimiento</small><b>Reparar</b>Recuperás la mitad de la vida</button>`;
-  if (c.kind === 'item') {
-    const it = ITEMS.find((x) => x.id === c.id);
-    if (!it) return '';
-    return `<button class="cardx" data-card="${i}" style="--c:#f1ede6"><small>Objeto · nivel ${c.level}</small><b>${it.name}</b>${it.per}</button>`;
-  }
-  const sk = SKILLS.find((x) => x.id === c.id);
-  if (!sk) return '';
-  if (c.kind === 'evo') return `<button class="cardx evo" data-card="${i}" style="--c:${sk.color}"><small>${sk.sponsor} · evolución</small><b>${sk.evo}</b>${sk.evoDesc}</button>`;
-  return `<button class="cardx" data-card="${i}" style="--c:${sk.color}"><small>${sk.sponsor} · ${c.level === 1 ? 'nueva' : `nivel ${c.level}`}</small><b>${sk.name}</b>${c.level === 1 ? sk.desc : sk.levels[c.level - 2]}</button>`;
+  const t = cardText(c);
+  if (!t) return '';
+  const rar = RARITIES[c.rarity] || RARITIES[0];
+  const tier = c.kind === 'evo' ? 'Evolución' : rar.name;
+  return `<button class="cardx r${c.rarity}${c.kind === 'evo' ? ' evo' : ''}" data-card="${i}" style="--c:${t.color};--r:${rar.color}">
+    <small><span>${t.from}</span><i>${tier}</i></small><b>${t.title}</b>${t.desc}
+    ${t.bonus ? `<em>${t.bonus}</em>` : ''}<u>${t.why}</u></button>`;
 }
 
 function render(): void {
@@ -102,7 +99,7 @@ function render(): void {
   }
   if (shared.phase === 'pick' && seat) {
     screen = 'pick';
-    const why = shared.pickWhy === 'cofre' ? 'Cofre escondido' : shared.pickWhy === 'token' ? 'Cayó el jefe' : `Nivel ${shared.level}`;
+    const why = shared.pickWhy === 'cofre' ? 'Cofre escondido · épicas o mejores' : shared.pickWhy === 'token' ? 'Cayó el jefe' : `Nivel ${shared.level}`;
     const key = `pick|${seat.picked}|${JSON.stringify(seat.cards)}|${seat.rerolls}`;
     if (key !== drawn) {
       drawn = key;

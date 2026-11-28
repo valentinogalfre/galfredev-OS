@@ -60,26 +60,76 @@ export const SKILLS: readonly SkillSpec[] = [
   { id: 'webhook', name: 'Webhook', sponsor: 'STRIPE', color: '#635bff', desc: 'Marca a un bicho: recibe más daño y suelta más', levels: ['+1 marca', '+15% daño recibido', '+1 marca', 'Suelta el doble', '+20% daño recibido'], evo: 'Suscripción', evoDesc: 'Las marcas se contagian al morir' },
 ];
 
-export type ItemId = 'dano' | 'cadencia' | 'area' | 'velocidad' | 'vida' | 'regen' | 'iman' | 'critico' | 'armadura' | 'suerte';
+export type ItemId = 'dano' | 'cadencia' | 'area' | 'velocidad' | 'vida' | 'regen' | 'iman' | 'critico' | 'armadura' | 'suerte' | 'xp' | 'carga';
 
 export interface ItemSpec {
   id: ItemId;
   name: string;
-  per: string;
+  sponsor: string;
+  /** Cuánto da cada punto. Una carta común da un punto; las raras dan más. */
+  amount: number;
+  /** El texto con `#` donde va el número. */
+  text: string;
 }
 
+/** Cada sponsor tiene un objeto que va con lo que hace su habilidad. */
 export const ITEMS: readonly ItemSpec[] = [
-  { id: 'dano', name: 'GPU extra', per: '+12% daño' },
-  { id: 'cadencia', name: 'Caché caliente', per: '−9% de espera' },
-  { id: 'area', name: 'Ancho de banda', per: '+12% área' },
-  { id: 'velocidad', name: 'Fibra óptica', per: '+7% velocidad' },
-  { id: 'vida', name: 'Redundancia', per: '+20 de vida' },
-  { id: 'regen', name: 'Backup automático', per: '+0,6 de vida por segundo' },
-  { id: 'iman', name: 'Indexador', per: '+30% alcance de recogida' },
-  { id: 'critico', name: 'Overclock', per: '+8% de crítico' },
-  { id: 'armadura', name: 'Rate limit', per: '−7% daño recibido' },
-  { id: 'suerte', name: 'Semilla aleatoria', per: '+1 cambio de cartas' },
+  { id: 'cadencia', name: 'Caché en el borde', sponsor: 'VERCEL', amount: 9, text: '−#% de espera entre ataques' },
+  { id: 'critico', name: 'Pensar dos veces', sponsor: 'CLAUDE', amount: 8, text: '+#% de crítico' },
+  { id: 'regen', name: 'Backup automático', sponsor: 'SUPABASE', amount: 0.6, text: '+# de vida por segundo' },
+  { id: 'dano', name: 'GPU extra', sponsor: 'GROK', amount: 12, text: '+#% daño' },
+  { id: 'carga', name: 'Tests automáticos', sponsor: 'CODEX', amount: 15, text: '+#% de carga de la definitiva' },
+  { id: 'iman', name: 'Indexador', sponsor: 'DEVIN', amount: 30, text: '+#% alcance de recogida' },
+  { id: 'armadura', name: 'Rate limit', sponsor: 'CLOUDFLARE', amount: 7, text: '−#% daño recibido' },
+  { id: 'vida', name: 'Réplicas', sponsor: 'DOCKER', amount: 20, text: '+# de vida' },
+  { id: 'velocidad', name: 'Atajo de teclado', sponsor: 'CURSOR', amount: 7, text: '+#% velocidad' },
+  { id: 'area', name: 'Nodos en cadena', sponsor: 'N8N', amount: 12, text: '+#% área' },
+  { id: 'suerte', name: 'Rama nueva', sponsor: 'GITHUB', amount: 1, text: '+# cambios de cartas y mejores rarezas' },
+  { id: 'xp', name: 'Facturación', sponsor: 'STRIPE', amount: 8, text: '+#% de experiencia para el equipo' },
 ];
+
+/** Por qué cada sponsor da lo que da: el lema que se lee en la carta. */
+export const FAMILIES: { readonly [sponsor: string]: string } = {
+  VERCEL: 'Despliegue al instante: disparos rápidos',
+  CLAUDE: 'Piensa antes de pegar: cadenas y críticos',
+  SUPABASE: 'Datos en tiempo real: órbitas y aguante',
+  GROK: 'Sin filtro: daño bruto',
+  CODEX: 'Escribe solo: misiles y definitiva',
+  DEVIN: 'Trabaja por vos: drones y recogida',
+  CLOUDFLARE: 'Nada pasa: escudo y armadura',
+  DOCKER: 'Todo en su caja: minas y vida',
+  CURSOR: 'Un tab y listo: tajos y velocidad',
+  N8N: 'Una cosa dispara la otra: ondas y área',
+  GITHUB: 'Ramas y más ramas: fragmentos y suerte',
+  STRIPE: 'Todo se cobra: marcas y experiencia',
+};
+
+/** Tener la habilidad y el objeto del mismo sponsor firma un contrato: esa habilidad pega más. */
+export const CONTRACT_BONUS = 0.25;
+
+export interface RaritySpec {
+  name: string;
+  color: string;
+  /** Daño extra permanente que una carta de habilidad le suma a esa habilidad. */
+  power: number;
+  /** Puntos que suma una carta de objeto. */
+  points: number;
+}
+
+export const RARITIES: readonly RaritySpec[] = [
+  { name: 'Común', color: '#c9c4ba', power: 0, points: 1 },
+  { name: 'Rara', color: '#38e8ff', power: 0.1, points: 1.5 },
+  { name: 'Épica', color: '#a371f7', power: 0.2, points: 2 },
+  { name: 'Legendaria', color: '#e4a32b', power: 0.4, points: 3 },
+];
+
+const num = (n: number): string => String(Math.round(n * 10) / 10).replace('.', ',');
+
+/** Lo que suma una carta de objeto de esa rareza. */
+export function itemText(it: ItemSpec, rarity: number): string {
+  const pts = RARITIES[rarity].points;
+  return it.text.replace('#', num(it.id === 'suerte' ? Math.ceil(pts) : it.amount * pts));
+}
 
 /** Una carta de mejora: una habilidad, un objeto, la evolución de una habilidad o un premio al paso. */
 export interface Card {
@@ -87,6 +137,46 @@ export interface Card {
   id: string;
   /** El nivel al que queda si la elegís. */
   level: number;
+  /** Índice en `RARITIES`. */
+  rarity: number;
+  /** Elegirla firma el contrato con su sponsor. */
+  contract?: boolean;
+}
+
+export interface CardText {
+  /** El sponsor, o de dónde sale la carta. */
+  from: string;
+  color: string;
+  title: string;
+  /** Lo que hace. */
+  desc: string;
+  /** Lo que suma por su rareza, si suma algo. */
+  bonus: string;
+  /** Por qué te la ofrecen. */
+  why: string;
+}
+
+/** Los textos de una carta: los mismos en la pared y en el celular. */
+export function cardText(c: Card): CardText | null {
+  const rar = RARITIES[c.rarity] || RARITIES[0];
+  if (c.kind === 'heal') return { from: 'Mantenimiento', color: '#4fd97a', title: 'Reparar', desc: 'Recuperás la mitad de la vida', bonus: '', why: 'No queda nada más para subir' };
+  if (c.kind === 'item') {
+    const it = ITEMS.find((x) => x.id === c.id);
+    if (!it) return null;
+    const sk = SKILLS.find((x) => x.sponsor === it.sponsor);
+    return {
+      from: it.sponsor, color: sk ? sk.color : '#f1ede6', title: it.name, desc: itemText(it, c.rarity), bonus: '',
+      why: c.contract && sk ? `Contrato con ${it.sponsor}: ${sk.name} pega ${CONTRACT_BONUS * 100}% más` : c.level > 1 ? `Ya lo tenés: nivel ${c.level - 1} → ${c.level}` : FAMILIES[it.sponsor],
+    };
+  }
+  const sk = SKILLS.find((x) => x.id === c.id);
+  if (!sk) return null;
+  if (c.kind === 'evo') return { from: sk.sponsor, color: sk.color, title: sk.evo, desc: sk.evoDesc, bonus: '', why: `Evolución de ${sk.name}: premio del jefe` };
+  return {
+    from: sk.sponsor, color: sk.color, title: sk.name, desc: c.level === 1 ? sk.desc : sk.levels[c.level - 2],
+    bonus: rar.power ? `+${rar.power * 100}% de daño para siempre` : '',
+    why: c.contract ? `Contrato con ${sk.sponsor}: pega ${CONTRACT_BONUS * 100}% más` : c.level > 1 ? `Ya la tenés: nivel ${c.level - 1} → ${c.level}` : FAMILIES[sk.sponsor],
+  };
 }
 
 export const PLAYER_COLORS = [0x4c8dff, 0xff5a5f, 0x4fd97a, 0xf4c430];
@@ -122,8 +212,8 @@ export interface SeatState {
   dashReady: boolean;
   /** De 0 a 1: cuánto falta para la definitiva. */
   ult: number;
-  skills: { id: SkillId; lv: number; evo: boolean }[];
-  items: { id: ItemId; lv: number }[];
+  skills: { id: SkillId; lv: number; evo: boolean; pow: number; contract: boolean }[];
+  items: { id: ItemId; lv: number; pts: number }[];
   cards: Card[];
   picked: boolean;
   rerolls: number;

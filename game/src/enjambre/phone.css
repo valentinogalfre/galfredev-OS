@@ -158,6 +158,15 @@ input[type="text"]:focus { border-color: var(--hueso); outline: 0; }
 .cardx small { display: block; font: 500 10px/1 'Geist Mono', monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--c); margin-bottom: 6px; }
 .cardx b { display: block; font: 800 20px/1.1 'Archivo', sans-serif; margin-bottom: 4px; }
 .cardx.evo { background: #26200f; }
+.cardx { border-top: 2px solid var(--r); }
+.cardx small { display: flex; justify-content: space-between; }
+.cardx small i { font-style: normal; color: var(--r); }
+.cardx em { display: block; margin-top: 6px; font-style: normal; font-weight: 700; color: var(--r); }
+.cardx u { display: block; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--linea); text-decoration: none; font-size: 12px; opacity: .7; }
+.cardx.r1 { background: #14242a; }
+.cardx.r2 { background: #1f1a2e; box-shadow: inset 0 0 22px rgba(163, 113, 247, .18); }
+.cardx.r3 { background: #2a2110; box-shadow: inset 0 0 26px rgba(228, 163, 43, .28); animation: brillo 1.4s ease-in-out infinite alternate; }
+@keyframes brillo { from { box-shadow: inset 0 0 14px rgba(228, 163, 43, .18); } to { box-shadow: inset 0 0 34px rgba(228, 163, 43, .42); } }
 @media (orientation: landscape) {
   .cards { flex-direction: row; }
   .cardx { flex: 1; }
