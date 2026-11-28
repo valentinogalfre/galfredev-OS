@@ -139,6 +139,7 @@ input[type="text"]:focus { border-color: var(--hueso); outline: 0; }
 .track .stick-base { position: absolute; left: 0; top: 0; margin: -72px 0 0 -72px; opacity: 0; }
 .track.on .stick-base { opacity: 1; }
 .track.on .track-hint { opacity: 0; }
+.pad.down .track-hint { opacity: 0; }
 .botones { width: 38%; max-width: 260px; display: flex; flex-direction: column; gap: 10px; padding: 10px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) 10px; }
 .controls.lefty .botones { padding-left: max(12px, env(safe-area-inset-left)); padding-right: 10px; }
 .botones .act-btn { flex: 1; width: 100%; border-radius: 12px; font-size: 16px; position: relative; overflow: hidden; }

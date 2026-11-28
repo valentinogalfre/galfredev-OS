@@ -8,7 +8,7 @@ import {
   DIFFICULTIES, HEROES, ITEMS, MAX_PLAYERS, PLAYER_COLORS, SECTORS, SKILLS,
   type Card, type Command, type Difficulty, type FromRoom, type HeroId, type Phase, type RosterEntry, type SeatState, type Shared,
 } from './protocol';
-import { GH, GW, TILE, WALL } from './map';
+import { GH, GW, TILE, WALL, buildMap } from './map';
 import { UNIFORMS, glowMaterial, glowTexture, hex, instanced, loadModels, modelMaterial } from './gfx';
 import { buildStage, type Stage } from './stage';
 import { buildFx } from './fx';
@@ -109,6 +109,8 @@ interface Slot { id: number; name: string; color: number; hero: HeroId }
 const slots = new Map<number, Slot>();
 let sim: EnjambreSim | null = null;
 let stage: Stage | null = null;
+/** El datacenter vacío que se ve detrás de la sala de espera. */
+let backdrop: Stage | null = null;
 let shake = 0;
 let noticeT = 0;
 let bsodT = 0;
@@ -152,18 +154,33 @@ const link = connect<FromRoom>(
   () => ({ t: 'host', secret }),
   (msg) => {
     if (msg.t === 'roster') {
+      const roster = msg.players as RosterEntry[];
       const seen = new Set<number>();
       let firstOn: number | null = null;
-      for (const e of msg.players as RosterEntry[]) {
+      for (const e of roster) {
         seen.add(e.id);
         if (e.on && firstOn === null) firstOn = e.id;
-        if (!slots.has(e.id) && slots.size < MAX_PLAYERS) {
-          const n = slots.size;
-          slots.set(e.id, { id: e.id, name: e.name || `Jugador ${e.id}`, color: PLAYER_COLORS[n % PLAYER_COLORS.length], hero: HEROES[n % HEROES.length].id });
-        }
       }
       for (const id of Array.from(slots.keys())) if (!seen.has(id)) slots.delete(id);
-      if (leadId === null || !seen.has(leadId)) leadId = firstOn;
+      // La sala guarda a los que se fueron por si vuelven: en la espera, un lugar ocupado por alguien
+      // desconectado se le da al que está esperando con el celular en la mano.
+      for (const e of roster) {
+        if (slots.has(e.id)) continue;
+        if (slots.size >= MAX_PLAYERS && e.on && phase === 'lobby') {
+          const gone = roster.find((o) => !o.on && slots.has(o.id));
+          if (gone) slots.delete(gone.id);
+        }
+        if (slots.size >= MAX_PLAYERS || (!e.on && phase === 'lobby')) continue;
+        const used = Array.from(slots.values());
+        let n = 0;
+        while (used.some((u) => u.color === PLAYER_COLORS[n % PLAYER_COLORS.length]) && n < MAX_PLAYERS) n++;
+        slots.set(e.id, { id: e.id, name: e.name || `Jugador ${e.id}`, color: PLAYER_COLORS[n % PLAYER_COLORS.length], hero: HEROES[n % HEROES.length].id });
+      }
+      const lead = roster.find((e) => e.id === leadId);
+      if (!lead || !lead.on || !slots.has(lead.id)) {
+        const next = roster.find((e) => e.on && slots.has(e.id));
+        leadId = next ? next.id : firstOn;
+      }
       renderOverlay();
       broadcast(true);
     } else if (msg.t === 'in') {
@@ -261,6 +278,8 @@ function clearMatch(): void {
   rigs.length = 0;
   if (stage) world.remove(stage.group);
   stage = null;
+  if (backdrop) world.remove(backdrop.group);
+  backdrop = null;
   if (duck) duck.visible = false;
   explored.fill(0);
   bossBar.classList.add('hidden');
@@ -278,6 +297,8 @@ function startMatch(): void {
   world.add(stage.group);
   for (const p of sim.players) rigs.push(buildRig(p));
   focus.set(sim.cx, 0, sim.cy);
+  // Para probar en la compu: con ?demo la partida queda a mano en la consola.
+  if (query.has('demo')) (window as unknown as { enjambre: EnjambreSim }).enjambre = sim;
   phase = 'play';
   renderOverlay();
   broadcast(true);
@@ -285,6 +306,12 @@ function startMatch(): void {
 
 function goLobby(): void {
   phase = 'lobby';
+  clearMatch();
+  sim = null;
+  if (kit) {
+    backdrop = buildStage(buildMap(), kit.geo);
+    world.add(backdrop.group);
+  }
   renderOverlay();
   broadcast(true);
 }
@@ -781,6 +808,14 @@ function loop(now: number): void {
   } else {
     // En la sala, la cámara pasea sobre el datacenter vacío.
     for (const l of labels) l.style.display = 'none';
+    if (backdrop) {
+      const x = 44 + Math.sin(clock * 0.1) * 24;
+      const z = 30 + Math.cos(clock * 0.13) * 12;
+      camera.position.set(x + VIEW.x, VIEW.y * camDist * 0.7, z + VIEW.z * camDist);
+      camera.lookAt(x, 0, z);
+      UNIFORMS.uFocus.value.set(x, z);
+      backdrop.update(dt);
+    }
   }
   fx.update(dt);
   if (noticeT > 0) {
@@ -825,6 +860,7 @@ loadModels().then((loaded) => {
   duck.visible = false;
   scene.add(duck);
   void glowTexture;
+  if (phase === 'lobby') goLobby();
   renderOverlay();
   if (query.has('demo')) startMatch();
 });
