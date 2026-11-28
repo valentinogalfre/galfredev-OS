@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BoxheadSim, buildArenaWalls, TICK, type PlayerSeed } from './sim.ts';
+import { BoxheadSim, buildArenaWalls, WORLD_W, WORLD_H, TICK, type PlayerSeed } from './sim.ts';
 import type { ArenaId } from './protocol.ts';
 
 const TWO: PlayerSeed[] = [
@@ -106,10 +106,22 @@ describe('Boxhead — simulación', () => {
     assert.equal(sim.props[sim.props.length - 1].kind, 'turret');
   });
 
-  it('las tres arenas tienen paredes válidas', () => {
-    const arenas: ArenaId[] = ['plaza', 'laberinto', 'estacion'];
-    for (const a of arenas) {
-      assert.ok(buildArenaWalls(a).length >= 12, `arena ${a} armada`);
+  it('las cuatro arenas tienen seis bases sin superponerse ni tocar paredes, también al revivir', () => {
+    const arenas: ArenaId[] = ['plaza','laberinto','estacion','cementerio'];
+    const seeds = Array.from({length:6},(_,i) => ({id:i,name:`P${i}`,color:i+1}));
+    for (const arena of arenas) {
+      const sim = new BoxheadSim(arena,'coop',false,seeds);
+      const walls = buildArenaWalls(arena);
+      assert.ok(walls.length >= 12, arena);
+      assert.ok(walls.every(w=> w.x>=0 && w.y>=0 && w.x+w.w<=WORLD_W && w.y+w.h<=WORLD_H));
+      for (let wave=1;wave<=2;wave++) {
+        for (const p of sim.players) {
+          assert.ok(!walls.some(w=> p.x+14>w.x && p.x-14<w.x+w.w && p.y+14>w.y && p.y-14<w.y+w.h),arena);
+          assert.ok(sim.players.every(q=> q===p || Math.hypot(q.x-p.x,q.y-p.y)>=28));
+          p.downed = true;
+        }
+        sim.startWave(wave+1);
+      }
     }
   });
 });

@@ -1,43 +1,27 @@
-/** Sponsors tech & IA compartidos en los cuatro juegos de galfredev OS. */
-export interface Sponsor {
-  name: string;
-  tag: string;
-  accent: string;
+import gallery from './assets/brands/gallery.png';
+
+// Cada celda contiene el arte oficial con su margen de seguridad, no texto compuesto.
+export const SPONSORS = ['Claude', 'Supabase', 'Vercel', 'Grok', 'Codex', 'Devin', 'galfredev', 'Next.js', 'Turborepo', 'Godot'] as const;
+export const GALLERY = { url: gallery, columns: 2, rows: 8, cellW: 512, cellH: 128 };
+let image: HTMLImageElement | undefined;
+function atlas(): HTMLImageElement {
+  if (!image) { image = new Image(); image.src = gallery; }
+  return image;
 }
-
-export const SPONSORS: readonly Sponsor[] = [
-  { name: 'CLAUDE', tag: 'ANTHROPIC', accent: '#d97757' },
-  { name: 'SUPABASE', tag: 'POSTGRES', accent: '#3ecf8e' },
-  { name: 'VERCEL', tag: 'DEPLOY', accent: '#f1ede6' },
-  { name: 'GROK', tag: 'xAI', accent: '#e4a32b' },
-  { name: 'CODEX', tag: 'OPENAI', accent: '#6cc4f0' },
-  { name: 'DEVIN', tag: 'COGNITION', accent: '#38e8ff' },
-  { name: 'GALFREDEV', tag: 'STUDIO', accent: '#e4a32b' },
-];
-
-/** Dibuja un cartel de sponsor con estética editorial galfredev OS sobre un canvas 2D. */
-export function drawSponsorBoard(
-  ctx: CanvasRenderingContext2D,
-  s: Sponsor,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  alpha = 0.88,
-): void {
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = '#111111';
-  ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = 'rgba(241, 237, 230, 0.22)';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(x, y, w, h);
-  ctx.fillStyle = s.accent;
-  ctx.fillRect(x, y, 4, h);
-  ctx.fillStyle = '#f1ede6';
-  ctx.font = `800 ${Math.max(10, Math.round(h * 0.44))}px Archivo, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(s.name, x + w / 2 + 2, y + h * 0.52);
+export function onGalleryReady(draw: () => void): void {
+  const img = atlas();
+  if (img.complete && img.naturalWidth) draw();
+  else img.addEventListener('load', draw, { once: true });
+}
+export function sponsorStrip(): string {
+  return `<div class="sponsors-strip"><b>GALERÍA TECH · SIN AFILIACIÓN</b><div style="display:flex;flex-wrap:wrap;margin-top:5px">${SPONSORS.map((name,i) => `<span role="img" aria-label="${name}" style="width:72px;height:18px;margin:2px;background:url('${gallery}') ${-(i%2)*72}px ${-(i>>1)*18}px / 144px 144px"></span>`).join('')}</div></div>`;
+}
+export function drawSponsorBoard(ctx: CanvasRenderingContext2D, name: typeof SPONSORS[number], x: number, y: number, w: number, h: number, alpha = 1): void {
+  const img = atlas();
+  if (!img.naturalWidth) return;
+  const i = SPONSORS.indexOf(name), scale = Math.min(w / GALLERY.cellW, h / GALLERY.cellH);
+  const dw = GALLERY.cellW * scale, dh = GALLERY.cellH * scale;
+  ctx.save(); ctx.globalAlpha *= alpha;
+  ctx.drawImage(img, (i%2)*512, (i>>1)*128, 512, 128, x+(w-dw)/2, y+(h-dh)/2, dw, dh);
   ctx.restore();
 }

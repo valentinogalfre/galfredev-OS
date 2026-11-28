@@ -93,11 +93,28 @@ describe('Gravedad — simulación', () => {
     }
   });
 
-  it('en modo rondas termina cuando queda un solo corredor vivo', () => {
+  it('el último sigue sumando y cada caído conserva su porcentaje', () => {
     const sim = new GravitySim('lab', 'rondas', TWO, 42);
-    sim.runners[1].y = 900; // Beto cae
+    const [a,b] = sim.runners;
+    a.x = a.originX + .30 * (sim.finishX-a.originX); a.y = 900;
     sim.step(TICK);
-    assert.equal(sim.finished, true);
-    assert.equal(sim.winnerId, 1);
+    assert.equal(sim.percent(a.meters),30); assert.equal(sim.finished,false);
+    b.x = b.originX + .22 * (sim.finishX-b.originX); b.y = 900;
+    sim.step(TICK);
+    assert.equal(sim.percent(b.meters),22); assert.equal(sim.finished,true);
+    assert.equal(sim.winnerId,a.id); assert.equal(sim.percent(a.meters),30);
+  });
+
+  it('todos pueden cruzar la meta, sin exceder 100 ni cerrar dos veces', () => {
+    for (const map of ['lab','reactor','inversor','caos'] as const) {
+      const sim = new GravitySim(map,'distancia',TWO,10);
+      const [a,b]=sim.runners;
+      a.x=sim.finishX+200; sim.step(TICK);
+      assert.equal(sim.finished,false); assert.equal(a.arrived,true);
+      assert.equal(sim.percent(a.meters),100);
+      b.x=sim.finishX+1; sim.step(TICK);
+      assert.equal(sim.finished,true); assert.equal(b.arrived,true);
+      sim.step(TICK); assert.equal(sim.events.length,0);
+    }
   });
 });

@@ -1,3 +1,4 @@
+import { roadsideGallery } from '../world/gallery';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { glow } from '../world/car';
@@ -10,11 +11,6 @@ import type { Stage, Theme, World } from './theme';
 
 const CYAN = 0x19e6ff, MAGENTA = 0xff2bd0, VIOLET = 0x7a5cff, AMBER = 0xffa020, RED = 0xff3050;
 const CARBON = 0x111111, HUESO = 0xf1ede6;
-/** Los letreros de la avenida: texto, tinta y fondo. El de la marca no va acá: ese es un archivo. */
-const SIGNS: [string, number, number][] = [
-  ['CLAUDE', 0xf1ede6, 0x111111], ['SUPABASE', 0x3ecf8e, 0x0a0a12], ['VERCEL', 0x111111, 0xf1ede6], ['GROK', 0xe4a32b, 0x111111],
-  ['CODEX', 0x6cc4f0, 0x0a0a12], ['DEVIN', CYAN, 0x0a0a12], ['nitro', 0xffffff, MAGENTA], ['arcade', 0xffffff, VIOLET],
-];
 /** Los carteles viales que cruzan la pista. */
 const ROUTES = ['Centro  ↑', 'Puerto  ↗', 'Salida 12', 'Costanera  ↑'];
 
@@ -158,18 +154,7 @@ export const neon: Theme = {
       scene.add(board);
     }
 
-    // Letreros verticales de neón al borde de la avenida, de frente al que llega.
-    SIGNS.forEach(([text, ink, block], k) => {
-      const side = k % 2 ? 1 : -1;
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(13, 3.4).rotateY(Math.PI), lit(0xffffff, 1.5, { map: label(text, ink, block, 384, 100), fog: false }));
-      place(track, (k + 0.2) * (track.length / SIGNS.length), side * (h + 6.5), sign);
-      sign.rotateY(side * 0.35);
-      sign.rotateZ(Math.PI / 2);
-      sign.position.y += 9.5;
-      const mast = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 17).rotateY(Math.PI / 2).translate(-1.5, 0, 0.3), steel);
-      sign.add(mast);
-      scene.add(sign);
-    });
+    roadsideGallery(scene, track, h + 10, 6, anisotropy);
 
     // Carteles viales cruzando la pista, y pasarelas vidriadas entre edificios.
     ROUTES.forEach((text, k) => {

@@ -9,8 +9,9 @@ import {
   type WeaponId,
 } from './protocol.ts';
 
-export const WORLD_W = 1280;
-export const WORLD_H = 720;
+export const PLAN_W = 1280, PLAN_H = 720;
+export const ARENA_SCALE = 1.25;
+export const WORLD_W = PLAN_W * ARENA_SCALE, WORLD_H = PLAN_H * ARENA_SCALE;
 export const TICK = 1 / 60;
 
 const PLAYER_R = 14;
@@ -178,12 +179,12 @@ export function buildArenaWalls(arena: ArenaId): Rect[] {
     // Bordes exteriores con huecos de entrada para zombies (puertas).
     { x: 0, y: 0, w: 460, h: T },
     { x: 820, y: 0, w: 460, h: T },
-    { x: 0, y: WORLD_H - T, w: 460, h: T },
-    { x: 820, y: WORLD_H - T, w: 460, h: T },
+    { x: 0, y: PLAN_H - T, w: 460, h: T },
+    { x: 820, y: PLAN_H - T, w: 460, h: T },
     { x: 0, y: 0, w: T, h: 240 },
     { x: 0, y: 480, w: T, h: 240 },
-    { x: WORLD_W - T, y: 0, w: T, h: 240 },
-    { x: WORLD_W - T, y: 480, w: T, h: 240 },
+    { x: PLAN_W - T, y: 0, w: T, h: 240 },
+    { x: PLAN_W - T, y: 480, w: T, h: 240 },
   ];
   if (arena === 'plaza') {
     walls.push(
@@ -222,15 +223,18 @@ export function buildArenaWalls(arena: ArenaId): Rect[] {
       { x: 510, y: 457, w: 54, h: 48 },
     );
   }
-  return walls;
+  return walls.map(({x,y,w,h}) => ({x:x*ARENA_SCALE, y:y*ARENA_SCALE, w:w*ARENA_SCALE, h:h*ARENA_SCALE}));
 }
 
-const SPAWN_DOORS: readonly { x: number; y: number }[] = [
-  { x: 640, y: 24 },
-  { x: 640, y: WORLD_H - 24 },
-  { x: 24, y: 360 },
-  { x: WORLD_W - 24, y: 360 },
+const SPAWN_DOORS = [
+  { x: WORLD_W/2, y: 24 }, { x: WORLD_W/2, y: WORLD_H-24 },
+  { x: 24, y: WORLD_H/2 }, { x: WORLD_W-24, y: WORLD_H/2 },
 ];
+
+// Seis bases a los costados del centro, libres también en la estación y el laberinto.
+function playerBase(index: number) {
+  return { x: (index%2 ? 760 : 520)*ARENA_SCALE, y: (330+Math.floor(index/2)*33)*ARENA_SCALE };
+}
 
 export class BoxheadSim {
   readonly arena: ArenaId;
@@ -275,17 +279,15 @@ export class BoxheadSim {
     const list = seeds.slice(0, MAX_PLAYERS);
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
-      const angle = (i / Math.max(1, list.length)) * Math.PI * 2;
-      const sx = WORLD_W * 0.5 + Math.cos(angle) * 95;
-      const sy = WORLD_H * 0.5 + Math.sin(angle) * 75;
+      const base = playerBase(i);
       const ammo = {} as Record<WeaponId, number>;
       for (let w = 0; w < WEAPONS.length; w++) ammo[WEAPONS[w].id] = WEAPONS[w].maxAmmo;
       this.players.push({
         id: s.id,
         name: s.name,
         color: s.color || PLAYER_COLORS[i % PLAYER_COLORS.length],
-        x: sx,
-        y: sy,
+        x: base.x,
+        y: base.y,
         vx: 0,
         vy: 0,
         aimX: 1,
@@ -336,6 +338,7 @@ export class BoxheadSim {
       { x: 820, y: 460 },
     ];
     for (let i = 0; i < spots.length; i++) {
+      spots[i].x *= ARENA_SCALE; spots[i].y *= ARENA_SCALE;
       if (!this.hitsAnyWall(spots[i].x, spots[i].y, 18)) {
         this.props.push({
           id: this.nextId++,
@@ -369,8 +372,7 @@ export class BoxheadSim {
         p.dead = false;
         p.downed = false;
         p.hp = 60;
-        p.x = WORLD_W * 0.5 + (i - 2) * 36;
-        p.y = WORLD_H * 0.5;
+        const base = playerBase(i); p.x = base.x; p.y = base.y;
       }
       for (let w = 0; w < WEAPONS.length; w++) {
         const spec = WEAPONS[w];
@@ -521,6 +523,7 @@ export class BoxheadSim {
         { x: 820, y: 360 },
       ];
       const pick = spots[Math.floor(this.rng() * spots.length)];
+      pick.x *= ARENA_SCALE; pick.y *= ARENA_SCALE;
       if (!this.hitsAnyWall(pick.x, pick.y, 24)) {
         this.supplyBeacon = { x: pick.x, y: pick.y, timer: 3.5 };
       }
