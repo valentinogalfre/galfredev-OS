@@ -1,6 +1,7 @@
 import './wall.css';
 import { fitArcade } from '../wall-resolution';
 import { finishFloor } from './arena-finish';
+import { capsule, drawDrop } from './drop-pod';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { SPONSORS, drawSponsorBoard, sponsorStrip, onGalleryReady } from '../sponsors';
@@ -21,6 +22,7 @@ import {
 } from './protocol';
 import { BoxheadSim, PLAN_W, PLAN_H, ARENA_SCALE, TICK, WORLD_H, WORLD_W, type Enemy, type Player, type PlayerSeed } from './sim';
 import { Sound } from './sound';
+import { drawProjectile, heldWeapon } from './armory';
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const secret = hash.get('s') ?? '';
@@ -64,6 +66,9 @@ document.body.appendChild(overlay);
 
 // --- Estado de la sala ---
 const sound = new Sound();
+sound.prepare();
+window.addEventListener('pointerdown', () => sound.prepare());
+window.addEventListener('keydown', () => sound.prepare());
 let phase: Phase = 'lobby';
 let arenaId: ArenaId = 'plaza';
 let modeId: ModeId = 'coop';
@@ -233,11 +238,6 @@ function bakeFloor(): void {
   floorCtx.stroke();
 
   finishFloor(floorCtx, arena);
-  // Carteles de sponsors tech/IA pintados en el piso del estadio (0 costo por cuadro).
-  for (let i = 0; i < SPONSORS.length; i++) {
-    drawSponsorBoard(floorCtx, SPONSORS[i], 72 + i%5*248, i<5 ? 46 : PLAN_H-76, 146, 32, 0.9);
-  }
-
   // Puertas de spawn con franjas de peligro rojas/negras.
   floorCtx.fillStyle = 'rgba(215, 40, 40, 0.28)';
   floorCtx.fillRect(460, 0, 360, 22);
@@ -254,6 +254,7 @@ function bakeFloor(): void {
     floorCtx.fillRect(w.x + 8, w.y + 10, w.w, w.h);
   }
   const top = arena === 'cementerio' ? '#737568' : arena === 'estacion' ? '#64727a' : arena === 'plaza' ? '#ae9f8c' : '#7a8184';
+  let sign = 0;
   for (const w of sim.walls) {
     floorCtx.fillStyle = '#38393a'; floorCtx.fillRect(w.x,w.y,w.w,w.h);
     floorCtx.fillStyle = top; floorCtx.fillRect(w.x,w.y-12,w.w,w.h);
@@ -272,6 +273,27 @@ function bakeFloor(): void {
     for (let x = w.x + 8; x < w.x + w.w - 3; x += 56) {
       floorCtx.fillRect(x, w.y - 6, 3, 3);
       floorCtx.fillRect(x, w.y + w.h - 20, 3, 3);
+    }
+    if (w.w > WORLD_W / 3 && (w.y === 0 || w.y + w.h === WORLD_H)) {
+      // Placas embutidas en los cuatro paños horizontales; nunca ocupan la puerta.
+      const count = w.y === 0 ? 2 : 3, width = 110, height = width / 4;
+      const y = w.y + (w.h-height)/2 - 2;
+      const windowX = w.x + w.w / count;
+      floorCtx.fillStyle = '#494f4e'; floorCtx.fillRect(windowX-26,y,52,height);
+      floorCtx.fillStyle = '#858a7b'; floorCtx.fillRect(windowX-24,y+2,48,height-5);
+      floorCtx.fillStyle = '#393e3b';
+      for (const offset of [-10,7]) {
+        floorCtx.fillRect(windowX+offset,y+6,8,8);
+        floorCtx.fillRect(windowX+offset-2,y+15,12,10);
+      }
+      for(let j=-20;j<=20;j+=10) floorCtx.fillRect(windowX+j,y,2,height);
+      for (let i=0; i<count; i++) {
+        const x = w.x + (i+.5)*w.w/count - width/2;
+        floorCtx.fillStyle = '#373c3d'; floorCtx.fillRect(x-5,y-2,width+10,height+5);
+        drawSponsorBoard(floorCtx, SPONSORS[sign++], x,y,width,height,.92);
+        floorCtx.fillStyle = '#adada7';
+        floorCtx.fillRect(x-4,y+3,2,2); floorCtx.fillRect(x+width+2,y+height-6,2,2);
+      }
     }
   }
 }
@@ -372,6 +394,7 @@ function broadcast(force = false): void {
 }
 
 function startMatch(): void {
+  sound.prepare();
   const seeds: PlayerSeed[] = [];
   for (const s of slots.values()) {
     seeds.push({ id: s.id, name: s.name, color: s.color });
@@ -584,33 +607,17 @@ function draw(dt: number): void {
   ctx.scale(1/ARENA_SCALE,1/ARENA_SCALE);
   ctx.drawImage(floorCanvas, 0, 0, WORLD_W, WORLD_H);
 
-  // 2.5 Baliza interactiva de Caja de Suministros dorada.
-  if (sim.supplyBeacon) {
-    const sb = sim.supplyBeacon;
-    const pulse = 18 + Math.sin(sim.time * 14) * 6;
-    ctx.strokeStyle = '#e4a32b';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(sb.x, sb.y, pulse, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(228, 163, 43, 0.16)';
-    ctx.beginPath();
-    ctx.arc(sb.x, sb.y, 26, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#e4a32b';
-    ctx.font = '800 12px Archivo, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(`SUMINISTRO ${Math.ceil(sb.timer)}s`, sb.x, sb.y - 26);
-  }
+  if (sim.supplyBeacon) drawDrop(ctx, sim.supplyBeacon, sim.time);
 
   // 3. Cajas y aumentos 3D flotantes (con animación de levitación, brillo y rotación).
   const blink = Math.floor(sim.time * 6) % 2 === 0;
   for (let i = 0; i < sim.crates.length; i++) {
     const c = sim.crates[i];
-    const isPower = c.kind !== 'ammo' && c.kind !== 'med' && c.kind !== 'supply';
+    if (c.kind === 'supply') { capsule(ctx, c.x, c.y, 1); continue; }
+    const isPower = c.kind !== 'ammo' && c.kind !== 'med';
     const bob = Math.sin(sim.time * 5.2 + c.id) * (isPower ? 6 : 3);
     const spinW = isPower ? 0.72 + Math.abs(Math.cos(sim.time * 3.1 + c.id)) * 0.35 : 1;
-    const sz = c.kind === 'supply' ? 26 : isPower ? 24 : 20;
+    const sz = isPower ? 24 : 20;
     const halfW = (sz * spinW) * 0.5;
     const halfH = sz * 0.5;
     const cy = c.y - 6 - bob;
@@ -629,7 +636,6 @@ function draw(dt: number): void {
       : c.kind === 'freeze' ? { top: '#6cc4f0', side: '#23688f', txt: '#111', icon: '❄', halo: 'rgba(108,196,240,0.35)' }
       : c.kind === 'magnet' ? { top: '#c48bff', side: '#6d39a8', txt: '#111', icon: 'M', halo: 'rgba(196,139,255,0.35)' }
       : c.kind === 'nuke' ? { top: '#ff5555', side: '#941818', txt: '#fff', icon: '☢', halo: 'rgba(255,85,85,0.4)' }
-      : c.kind === 'supply' ? { top: blink ? '#fff2a6' : '#e4a32b', side: '#8f5e0c', txt: '#111', icon: '★', halo: 'rgba(228,163,43,0.3)' }
       : c.kind === 'med' ? { top: blink ? '#ffffff' : '#ff4466', side: '#991b30', txt: '#e63946', icon: '+', halo: 'rgba(255,68,102,0.22)' }
       : { top: blink ? '#f1c257' : '#c98a1a', side: '#784f08', txt: '#111', icon: 'A', halo: 'rgba(228,163,43,0.2)' };
 
@@ -718,29 +724,7 @@ function draw(dt: number): void {
     if ('weapon' in actor) drawPlayer(actor); else drawEnemy(actor);
   }
 
-  // 7. Proyectiles con estela para Railgun y cohetes.
-  for (let i = 0; i < sim.projectiles.length; i++) {
-    const b = sim.projectiles[i];
-    if (b.pierce) {
-      ctx.strokeStyle = '#4de8ff';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x - b.vx * 0.04, b.y - b.vy * 0.04);
-      ctx.stroke();
-    } else if (b.blast > 0 && !b.grenade) {
-      ctx.strokeStyle = 'rgba(255, 160, 60, 0.55)';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x - b.vx * 0.03, b.y - b.vy * 0.03);
-      ctx.stroke();
-    }
-    ctx.fillStyle = b.color;
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  for (const bullet of sim.projectiles) drawProjectile(ctx, bullet);
 
   // 8. Humo y fuego cuadrado de explosiones (icónico de Boxhead).
   for (let i = 0; i < MAX_SMOKE; i++) {
@@ -829,6 +813,13 @@ function drawEnemy(en: Enemy): void {
     : en.kind === 'boss' || en.kind === 'demon' ? '#ff2a38'
     : en.kind === 'runner' ? '#adc698' : '#c7c2a9';
 
+  // Botas desparejas y mangas cortadas: mantiene la silueta cuadrada en movimiento.
+  ctx.fillStyle = '#313237';
+  ctx.fillRect(en.x-s*.64,en.y+s*.47,s*.46,s*.45-bob*.45);
+  ctx.fillRect(en.x+s*.18,en.y+s*.48,s*.47,s*.36+bob*.45);
+  ctx.fillStyle = bodyCol;
+  ctx.fillRect(en.x-s*.92,en.y-bob,s*.30,s*.53);
+  ctx.fillRect(en.x+s*.65,en.y+s*.08-bob,s*.34,s*.49);
   // Torso cuadrado + cabeza cuadrada 2.5D (con relieve superior y bobbing).
   ctx.fillStyle = bodyCol;
   ctx.fillRect(en.x - s * 0.72, en.y - s * 0.3 - bob, s * 1.44, s * 1.0);
@@ -852,8 +843,8 @@ function drawEnemy(en: Enemy): void {
   const ex = en.aimX * s * 0.25;
   const ey = en.aimY * s * 0.15;
   ctx.fillStyle = en.kind === 'demon' || en.kind === 'boss' ? '#ffe566' : '#111';
-  ctx.fillRect(en.x + ex - 5, en.y - s * 0.75 + ey, 3, 3);
-  ctx.fillRect(en.x + ex + 2, en.y - s * 0.75 + ey, 3, 3);
+  ctx.fillRect(en.x + ex - 5, en.y - s * 0.75 + ey - bob, 3, 3);
+  ctx.fillRect(en.x + ex + 2, en.y - s * 0.75 + ey - bob, 3, 3);
 
   // Barra de vida solo para jefes o enemigos heridos.
   if (en.kind === 'boss' || en.hp < en.maxHp) {
@@ -943,22 +934,18 @@ function drawPlayer(p: Player): void {
   ctx.fillStyle = col;
   ctx.fillRect(p.x - 12, p.y - 21 - bob, 24, 5);
 
+  ctx.fillStyle='rgba(71,48,40,.42)'; ctx.fillRect(p.x-11,p.y-17-bob,22,1.6);
+  ctx.fillStyle='#bf8d73'; ctx.fillRect(p.x-11,p.y-9-bob,3,2); ctx.fillRect(p.x+8,p.y-9-bob,3,2);
   // Ojos mirando hacia aimX/aimY.
   const ex = p.aimX * 4;
   const ey = p.aimY * 2;
   ctx.fillStyle = '#111';
-  ctx.fillRect(p.x + ex - 5, p.y - 13 + ey, 3, 3);
-  ctx.fillRect(p.x + ex + 2, p.y - 13 + ey, 3, 3);
+  ctx.fillRect(p.x + ex - 5, p.y - 13 + ey - bob, 3, 3);
+  ctx.fillRect(p.x + ex + 2, p.y - 13 + ey - bob, 3, 3);
 
-  // Cañón diferenciado según el arma equipada.
-  const gunLen = p.weapon === 'railgun' ? 28 : p.weapon === 'rocket' ? 26 : p.weapon === 'shotgun' ? 24 : p.weapon === 'uzi' ? 18 : 17;
-  const gunW = p.weapon === 'rocket' ? 8 : p.weapon === 'railgun' ? 6 : 5;
-  ctx.strokeStyle = p.weapon === 'railgun' ? '#4de8ff' : p.weapon === 'rocket' ? '#3d6e3a' : '#1c1c1c';
-  ctx.lineWidth = gunW;
-  ctx.beginPath();
-  ctx.moveTo(p.x, p.y + 2);
-  ctx.lineTo(p.x + p.aimX * gunLen, p.y + 2 + p.aimY * gunLen);
-  ctx.stroke();
+  const cooldown = WEAPON_BY_ID[p.weapon].cooldown / (p.rateMult * (p.frenzyT>0 ? 2.1 : 1));
+  const recoil = Math.max(0,1-(cooldown-p.fireCd)/.055)*2;
+  heldWeapon(ctx,p.weapon,p.x,p.y+2-bob,p.aimX,p.aimY,Math.min(3,recoil));
 
   // Nombre corto + barrita de vida.
   ctx.fillStyle = '#ffffff';
@@ -990,15 +977,25 @@ function loop(ts: number): void {
           sound.shot(ev.weapon);
           if (ev.weapon === 'pistol' || ev.weapon === 'uzi' || ev.weapon === 'shotgun') {
             stampShell(ev.x, ev.y);
-            spawnSmoke(ev.x + ev.ax * 18, ev.y + ev.ay * 18, 2, 70, '#ffe066', 6);
+            const spread = ev.weapon === 'shotgun' ? 4 : 1, len = ev.weapon === 'pistol' ? 22 : 31;
+            spawnSmoke(ev.x + ev.ax*len, ev.y + ev.ay*len, spread, 45, '#d6b98a', ev.weapon==='uzi' ? 3 : 5);
           } else if (ev.weapon === 'railgun') {
-            spawnSmoke(ev.x + ev.ax * 22, ev.y + ev.ay * 22, 4, 100, '#4de8ff', 7);
+            spawnSmoke(ev.x + ev.ax*35, ev.y + ev.ay*35, 2, 68, '#bbd3d4', 4);
+          } else if (ev.weapon === 'rocket') {
+            spawnSmoke(ev.x-ev.ax*7,ev.y-ev.ay*7,4,65,'#a89f91',7);
           }
         } else if (ev.kind === 'blood') {
           stampBlood(ev.x, ev.y, ev.big, ev.color);
           if (ev.big) spawnSmoke(ev.x, ev.y, 6, 120, ev.color, 7);
+        } else if (ev.kind === 'death') {
+          sound.death(ev.enemy);
+        } else if (ev.kind === 'podInbound') {
+          sound.inbound();
+        } else if (ev.kind === 'podLand') {
+          sound.land();
+          shake = Math.max(shake,.26); spawnSmoke(ev.x,ev.y,9,80,'#9c9688',8);
         } else if (ev.kind === 'boom') {
-          sound.boom();
+          sound.boom(ev.r);
           shake = 0.8;
           stampScorch(ev.x, ev.y, ev.r);
           spawnSmoke(ev.x, ev.y, 16, 230, '#ff8822', 14);
@@ -1051,7 +1048,7 @@ function loop(ts: number): void {
 }
 
 // Exponer helper mínimo para depuración si hace falta.
-void WEAPON_BY_ID;
+
 renderOverlay();
 requestAnimationFrame(loop);
 

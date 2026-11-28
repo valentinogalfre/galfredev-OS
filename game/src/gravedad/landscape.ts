@@ -47,6 +47,12 @@ export function skyline(ctx: CanvasRenderingContext2D, map: MapId, cam: number):
       }
       g.lineTo(1024,438); g.closePath(); g.fill();
     }
+    // Operarios sobre una pasarela en la distancia, nunca en las plataformas jugables.
+    g.fillStyle=colors[0]; g.fillRect(218,162,118,4);
+    g.fillRect(224,166,4,76); g.fillRect(329,166,4,76);
+    for(const x of [236,251,314]) {
+      g.fillRect(x,150,4,4); g.fillRect(x-1,155,6,7);
+    }
     g.fillStyle=colors[3];
     for (let i=0;i<74;i++) {
       const x=i*137%1024, y=263+(i*53%48); g.globalAlpha=.20+(i%4)*.09;

@@ -21,5 +21,13 @@ export function mascot(color: string, variant: number): HTMLCanvasElement {
   oval(-1.5,3,2.2,1,'#d88587'); oval(11,3,1.7,1,'#d88587');
   c.strokeStyle = '#f1ede6'; c.lineWidth = 1; c.beginPath(); c.arc(4.8,1.6,2,0.15,2.9); c.stroke();
   oval(-7,-9,4.6,1.7,'rgba(255,255,255,.75)',-.4); oval(-14,0,2.6,4,'#d6d8ca');
+  c.fillStyle = color; c.fillRect(-16,4,4,2);
+  c.fillStyle = '#d8ddd3'; c.fillRect(-14,7,3,1);
+  oval(7,-5,3.3,.8,'rgba(218,242,235,.54)',.12);
+  if (shape === 1) {
+    c.strokeStyle='#7c8b93'; c.lineWidth=1.5;
+    c.beginPath(); c.moveTo(-13,-9); c.lineTo(-17,-19); c.stroke();
+    oval(-17,-20,2.2,2.2,color);
+  }
   shells.set(key,tile); return tile;
 }

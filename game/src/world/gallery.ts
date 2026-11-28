@@ -16,6 +16,12 @@ export function roadsideGallery(scene: THREE.Scene, track: Track, offset: number
     prints.push(face.applyMatrix4(anchor.matrix));
     supports.push(new THREE.BoxGeometry(12.2,3.2,0.35).translate(0,0,-0.2).applyMatrix4(anchor.matrix));
     for (const x of [-4,4]) supports.push(new THREE.BoxGeometry(0.28,height+2,0.28).translate(x,-(height+2)/2,-0.22).applyMatrix4(anchor.matrix));
+    if (i % 3 === 0) {
+      for (const x of [-1.5, -.7, .6, 1.4]) {
+        supports.push(new THREE.BoxGeometry(.48,.90,.34).translate(x,.94-height,.55).applyMatrix4(anchor.matrix));
+        supports.push(new THREE.BoxGeometry(.32,.35,.32).translate(x,1.57-height,.55).applyMatrix4(anchor.matrix));
+      }
+    }
   });
   const map = new THREE.TextureLoader().load(GALLERY.url); map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = Math.min(4, anisotropy);

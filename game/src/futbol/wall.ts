@@ -280,6 +280,12 @@ function drawField(): void {
   roundRect(c, -ow, -oh, ow * 2, oh * 2, 18);
   c.fill();
   // Vallas de sponsors tech/IA alrededor del estadio (pintadas una vez en el fondo: 0 FPS).
+  c.fillStyle = '#19472e';
+  for (const side of [-1, 1]) for (let i=0;i<28;i++) {
+    const x = (i-13.5)*f.w/16, y = side*(oh-4) + (i%3)-1;
+    c.beginPath(); c.arc(x,y-2,2.2,0,Math.PI*2); c.fill();
+    c.fillRect(x-3,y,6,3);
+  }
   const boardCount = 6, bw = (f.w * 1.92) / boardCount, bh = Math.max(18, f.margin * 0.44);
   for (let i = 0; i < boardCount; i++) {
     const bx = -f.w * 0.96 + i * bw + 4;

@@ -1,3 +1,5 @@
+#wep-icon { display:inline-flex; width:30px; justify-content:center; }
+#wep-icon canvas { height:12px; max-width:30px; image-rendering:pixelated; }
 @font-face { font-family: 'Archivo'; font-weight: 800; src: url('../../../app/src/main/res/font/archivo_extrabold.ttf') format('truetype'); }
 @font-face { font-family: 'Archivo'; font-weight: 700; src: url('../../../app/src/main/res/font/archivo_bold.ttf') format('truetype'); }
 @font-face { font-family: 'Instrument Sans'; font-weight: 500; src: url('../../../app/src/main/res/font/instrument_sans_medium.ttf') format('truetype'); }

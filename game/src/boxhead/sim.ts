@@ -101,6 +101,7 @@ export interface Enemy {
 }
 
 export interface Projectile {
+  skin: WeaponId | 'turret' | 'demon';
   id: number;
   ownerId: number; // <0 = enemigo
   x: number;
@@ -147,8 +148,11 @@ export interface SupplyBeacon {
   y: number;
   timer: number;
 }
+export const POD_TIME = 3.5, POD_DESCENT = 2.0, POD_UNLATCH = 0.55;
 
 export type SimEvent =
+  | { kind: 'podInbound' | 'podLand'; x: number; y: number }
+  | { kind: 'death'; enemy: Enemy['kind'] }
   | { kind: 'shot'; weapon: WeaponId; x: number; y: number; ax: number; ay: number }
   | { kind: 'blood'; x: number; y: number; big: boolean; color: string }
   | { kind: 'boom'; x: number; y: number; r: number }
@@ -506,7 +510,11 @@ export class BoxheadSim {
 
     // Baliza interactiva de Caja de Suministros dorada.
     if (this.supplyBeacon) {
+      const before = this.supplyBeacon.timer;
       this.supplyBeacon.timer -= dt;
+      if (before > POD_UNLATCH && this.supplyBeacon.timer <= POD_UNLATCH) {
+        this.events.push({ kind: 'podLand', x: this.supplyBeacon.x, y: this.supplyBeacon.y });
+      }
       if (this.supplyBeacon.timer <= 0) {
         const bx = this.supplyBeacon.x;
         const by = this.supplyBeacon.y;
@@ -522,10 +530,13 @@ export class BoxheadSim {
         { x: 460, y: 360 },
         { x: 820, y: 360 },
       ];
-      const pick = spots[Math.floor(this.rng() * spots.length)];
-      pick.x *= ARENA_SCALE; pick.y *= ARENA_SCALE;
-      if (!this.hitsAnyWall(pick.x, pick.y, 24)) {
-        this.supplyBeacon = { x: pick.x, y: pick.y, timer: 3.5 };
+      const start = Math.floor(this.rng() * spots.length);
+      for (let i=0;i<spots.length;i++) {
+        const pick = spots[(start+i)%spots.length], x=pick.x*ARENA_SCALE, y=pick.y*ARENA_SCALE;
+        if (this.hitsAnyWall(x,y,24) || this.hitsSolidProp(x,y,24,true)) continue;
+        this.supplyBeacon = { x, y, timer: POD_TIME };
+        this.events.push({ kind: 'podInbound', x, y });
+        break;
       }
     }
 
@@ -695,6 +706,7 @@ export class BoxheadSim {
       const jitter = (this.rng() - 0.5) * spec.spread;
       const ang = baseAng + jitter;
       this.projectiles.push({
+        skin: wid,
         id: this.nextId++,
         ownerId: p.id,
         x: p.x + Math.cos(ang) * 18,
@@ -745,6 +757,7 @@ export class BoxheadSim {
             pr.aimY = Math.sin(ang);
             pr.fireCd = 0.24;
             this.projectiles.push({
+              skin: 'turret',
               id: this.nextId++,
               ownerId: pr.ownerId,
               x: pr.x + pr.aimX * 16,
@@ -890,15 +903,15 @@ export class BoxheadSim {
     this.events.push({ kind: 'boom', x, y, r: radius });
     const r2 = radius * radius;
 
-    // Daño a enemigos.
-    for (let i = this.enemies.length - 1; i >= 0; i--) {
-      const en = this.enemies[i];
+    // Un bloater puede detonar dentro de esta misma llamada y quitar otros objetivos.
+    for (const en of this.enemies.slice().reverse()) {
       const dx = en.x - x;
       const dy = en.y - y;
       const d2 = dx * dx + dy * dy;
       if (d2 <= r2) {
         const falloff = 1 - Math.sqrt(d2) / (radius * 1.25);
-        this.damageEnemy(i, Math.max(25, damage * falloff), ownerId);
+        const index = this.enemies.indexOf(en);
+        if (index >= 0) this.damageEnemy(index, Math.max(25, damage * falloff), ownerId);
       }
     }
 
@@ -928,6 +941,7 @@ export class BoxheadSim {
     this.events.push({ kind: 'blood', x: en.x, y: en.y, big: en.hp <= 0, color: en.kind === 'demon' || en.kind === 'boss' ? '#7a0c18' : '#8b1111' });
     if (en.hp <= 0) {
       this.enemies.splice(idx, 1);
+      this.events.push({ kind: 'death', enemy: en.kind });
       this.combo++;
       this.comboT = 4.5;
       const mult = Math.min(25, 1 + Math.floor(this.combo / 3));
@@ -1058,6 +1072,7 @@ export class BoxheadSim {
         for (let s = 0; s < shots.length; s++) {
           const ang = base + shots[s];
           this.projectiles.push({
+            skin: 'demon',
             id: this.nextId++,
             ownerId: -en.id,
             x: en.x + Math.cos(ang) * (en.r + 6),

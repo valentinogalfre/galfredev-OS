@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { BoxheadSim, buildArenaWalls, WORLD_W, WORLD_H, TICK, type PlayerSeed } from './sim.ts';
-import type { ArenaId } from './protocol.ts';
+import { WEAPONS, type ArenaId } from './protocol.ts';
 
 const TWO: PlayerSeed[] = [
   { id: 1, name: 'Ana', color: 0x2e8bff },
@@ -9,6 +9,32 @@ const TWO: PlayerSeed[] = [
 ];
 
 describe('Boxhead — simulación', () => {
+  it('cambiar de equipo cambia el evento y cada proyectil o pieza colocada', () => {
+    for (const spec of WEAPONS) {
+      const sim=new BoxheadSim('plaza','coop',false,TWO,12);
+      sim.startWave(5); sim.setWeapon(1,spec.id);
+      sim.setInput(1,0,0,true,false,false); sim.step(TICK);
+      assert.ok(sim.events.some(e=>e.kind==='shot' && e.weapon===spec.id),spec.name);
+      if(spec.placeable) {
+        assert.ok(sim.props.some(p=>p.ownerId===1 && p.kind===spec.placeable));
+        assert.equal(sim.projectiles.length,0);
+      } else {
+        assert.equal(sim.projectiles.length,spec.pellets);
+        assert.ok(sim.projectiles.every(p=>p.skin===spec.id));
+        sim.setWeapon(1,'pistol'); assert.equal(sim.projectiles[0].skin,spec.id);
+      }
+    }
+  });
+
+  it('una explosión encadenada da exactamente una voz por baja, no por impacto', () => {
+    const sim=new BoxheadSim('plaza','coop',false,TWO,1);
+    for (let i=0;i<120 && !sim.enemies.length;i++) sim.step(TICK);
+    const base=sim.enemies[0]; assert.ok(base);
+    sim.enemies=[{...base,id:41,x:91,y:90,hp:30},{...base,id:42,kind:'bloater',x:90,y:90,hp:10}];
+    sim.explode(90,90,110,60,1);
+    assert.deepEqual(sim.events.filter(e=>e.kind==='death').map(e=>e.enemy),['bloater',base.kind]);
+    assert.equal(sim.players[0].kills,2);
+  });
   it('apunta hacia donde camina el jugador y dispara en esa dirección', () => {
     const sim = new BoxheadSim('plaza', 'coop', false, TWO, 10);
     sim.setInput(1, 0, -1, true, false, false);
@@ -76,6 +102,7 @@ describe('Boxhead — simulación', () => {
     assert.ok(p.x > x0 + 6, 'el dash empuja más rápido');
     // Un proyectil enemigo no daña durante el dash.
     sim.projectiles.push({
+      skin: 'demon',
       id: 900, ownerId: -1, x: p.x, y: p.y, vx: 0, vy: 0, damage: 40, r: 10,
       life: 1, blast: 0, pierce: false, bounces: 0, grenade: false, enemyShot: true, color: '#f00', hitIds: [],
     });
@@ -104,6 +131,24 @@ describe('Boxhead — simulación', () => {
     assert.equal(sim.pickPerk(1, 'torreta'), true);
     assert.equal(sim.props.length, beforeProps + 1);
     assert.equal(sim.props[sim.props.length - 1].kind, 'turret');
+  });
+
+  it('el pod aterriza una vez, se abre y se recoge una sola vez entre dos compañeros', () => {
+    const sim = new BoxheadSim('plaza','coop',false,TWO,19);
+    sim.time = 14;
+    for (let i=0; i<120 && !sim.supplyBeacon; i++) sim.step(TICK);
+    assert.ok(sim.supplyBeacon);
+    const {x,y} = sim.supplyBeacon;
+    for (const p of sim.players) { p.x=x; p.y=y; p.hp=35; }
+    let impacts=0, rewards=0;
+    for (let i=0; i<240; i++) {
+      sim.step(TICK);
+      if (sim.supplyBeacon) assert.equal(sim.crates.some(c=>c.kind==='supply'),false);
+      impacts+=sim.events.filter(e=>e.kind==='podLand').length;
+      rewards+=sim.events.filter(e=>e.kind==='pickup' && e.label.includes('+150')).length;
+    }
+    assert.equal(impacts,1); assert.equal(rewards,1);
+    assert.equal(sim.players.reduce((n,p)=>n+p.score,0),150);
   });
 
   it('las cuatro arenas tienen seis bases sin superponerse ni tocar paredes, también al revivir', () => {

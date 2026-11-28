@@ -12,6 +12,8 @@ class GameAssetsTest {
         val root = File("src/main/assets/carrera")
         val files = root.walkTopDown().filter { it.isFile }.toList()
         assertTrue(files.any { it.name.startsWith("gallery-") && it.extension == "png" })
+        assertTrue(files.any { it.name.startsWith("horda-") && it.extension == "wav" })
+        assertEquals("audio/wav", CarreraFiles.TYPES["wav"])
         assertEquals("image/png", CarreraFiles.TYPES["png"])
         for (file in files) {
             val path = file.relativeTo(root).invariantSeparatorsPath
