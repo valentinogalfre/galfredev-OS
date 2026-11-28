@@ -52,7 +52,7 @@ renderer.setClearColor(0x08080a);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 1, 140);
 /** Desde dónde mira la cámara, respecto del centro del grupo. Se estira hasta que entra toda la zona de juego. */
-const VIEW = new THREE.Vector3(0, 30, 17);
+const VIEW = new THREE.Vector3(0, 32, 14);
 let camDist = 1;
 const focus = new THREE.Vector3();
 
@@ -228,7 +228,9 @@ scene.add(shadows, shots, foeShots, gems, orbs, mines, shields);
 
 interface HeroRig { root: THREE.Group; body: THREE.Mesh; armL: THREE.Mesh; armR: THREE.Mesh; legL: THREE.Mesh; legR: THREE.Mesh; ring: THREE.Mesh; aura: THREE.Mesh; mat: THREE.ShaderMaterial; walk: number; angle: number }
 const rigs: HeroRig[] = [];
-const ringGeo = new THREE.RingGeometry(0.62, 0.8, 24).rotateX(-Math.PI / 2);
+/** Los modelos se dibujan más grandes que su tamaño real en la partida: desde el sillón tienen que leerse. */
+const LOOK = 1.45;
+const ringGeo = new THREE.RingGeometry(0.8, 1.02, 24).rotateX(-Math.PI / 2);
 const auraGeo = new THREE.RingGeometry(0.93, 1, 40).rotateX(-Math.PI / 2);
 let duck: THREE.Mesh | null = null;
 
@@ -248,6 +250,7 @@ function buildRig(p: Player): HeroRig {
   aura.position.y = 0.1;
   aura.visible = false;
   const holder = new THREE.Group();
+  root.scale.setScalar(LOOK);
   holder.add(root, ring, aura);
   world.add(holder);
   return { root: holder, body: part('body'), armL: part('armL'), armR: part('armR'), legL: part('legL'), legR: part('legR'), ring, aura, mat, walk: 0, angle: 0 };
@@ -560,10 +563,10 @@ function drawWorld(dt: number, t: number): void {
     prevY[i] = e.y;
     const mesh = enemyMesh[e.kind];
     if (!mesh || counts[e.kind] >= CAP[e.kind]) continue;
-    let s = e.elite ? 1.5 : 1;
+    let s = e.elite ? 1.9 : e.boss ? 1.15 : 1.35;
     let y = 0;
     let ang = angles[i];
-    if (e.kind === 'leak') s = e.r / 2.4;
+    if (e.kind === 'leak') s = (e.r / 2.4) * 1.15;
     else if (e.kind === 'glitch') y = 0.2 + Math.sin(t * 3 + i) * 0.15;
     else if (e.kind === 'kernel') { ang = t * 0.3; y = 0.3 + Math.sin(t * 1.4) * 0.2; } else if (e.kind === 'nodo') ang = e.gen;
     const squash = e.boss && e.mode === 1 ? 0.8 : 1;
@@ -608,7 +611,7 @@ function drawWorld(dt: number, t: number): void {
       r.armR.rotation.x = dashing ? -1.6 : swing * 0.8;
       inner.position.y = p.moving ? Math.abs(Math.sin(r.walk)) * 0.09 : Math.sin(t * 2.4 + i) * 0.03;
       inner.rotation.x = dashing ? 0.6 : p.moving ? 0.12 : 0;
-      inner.scale.set(1, 1, dashing ? 1.25 : 1);
+      inner.scale.set(LOOK, LOOK, dashing ? LOOK * 1.25 : LOOK);
       r.ring.scale.setScalar(1 + (p.ult >= 1 ? Math.sin(t * 8) * 0.12 : 0));
       if (dashing) fx.burst(p.x, 0.7, p.y, 2, p.color, 1.5, 0.6, 0.2);
     }
@@ -796,7 +799,7 @@ function loop(now: number): void {
     const fps = (frames * 1000) / (now - since);
     if (showFps) fpsBox.textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)}k tri · x${scale}`;
     slow = fps < 27 ? slow + 1 : 0;
-    if (!query.has('px') && slow >= 2 && scale > 0.5) {
+    if (!query.has('px') && slow >= 3 && scale > 0.5) {
       scale = Math.max(0.5, scale - 0.25);
       renderer.setPixelRatio(scale);
       slow = 0;

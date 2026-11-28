@@ -4,7 +4,7 @@ import { CRACK, GATE, GH, GW, POOL, SH, SW, TILE, WALL, type GameMap } from './m
 import { SKILLS } from './protocol';
 import { UNIFORMS, boardTexture, floorTexture, glowTexture, modelMaterial, stageMaterial, wallTexture, type Models } from './gfx';
 
-const WALL_H = 2.6;
+const WALL_H = 2;
 const CHUNK_W = 11;
 const CHUNK_H = 7;
 /** El tinte de cada sector: racks neutros, frío, red y kernel. */

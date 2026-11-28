@@ -32,7 +32,7 @@ class Malla:
 
     def __init__(self):
         self.bm = bmesh.new()
-        self.col = self.bm.loops.layers.float_color.new('Col')
+        self.col = self.bm.loops.layers.float_color.new('_COL')
 
     def _pintar(self, geom, color, glow, mat):
         verts = [e for e in geom if isinstance(e, bmesh.types.BMVert)]
@@ -91,7 +91,6 @@ class Malla:
         me = bpy.data.meshes.new(nombre)
         self.bm.to_mesh(me)
         self.bm.free()
-        me.color_attributes.active_color = me.color_attributes['Col']
         ob = bpy.data.objects.new(nombre, me)
         ob.location = origen
         bpy.context.scene.collection.objects.link(ob)
@@ -462,8 +461,7 @@ for hacer in (bug, acaro, glitch, gusano, troyano, dorado, null_pointer, leak, n
     hacer()
 
 tris = sum(len(o.data.polygons) for o in bpy.data.objects)
-bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_vertex_color='ACTIVE', export_all_vertex_colors=False,
-                          export_active_vertex_color_when_no_material=True, export_materials='NONE', export_texcoords=False,
+bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_vertex_color='NONE', export_attributes=True, export_materials='NONE', export_texcoords=False,
                           export_yup=True, export_apply=True)
 print(f'enjambre: {len(bpy.data.objects)} piezas, {tris} triángulos')
 for o in bpy.data.objects:

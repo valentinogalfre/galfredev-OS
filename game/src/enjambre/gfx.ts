@@ -98,10 +98,11 @@ export async function loadModels(): Promise<{ geo: Models; pivot: Record<string,
     const mesh = node as THREE.Mesh;
     if (!mesh.isMesh) return;
     const g = mesh.geometry;
-    const color = g.getAttribute('color');
+    // Blender exporta el color como atributo propio (_COL); el cargador lo deja en minúsculas.
+    const color = g.getAttribute('_col');
     if (color) {
       g.setAttribute('aColor', color);
-      g.deleteAttribute('color');
+      g.deleteAttribute('_col');
     }
     geo[mesh.name] = g;
     pivot[mesh.name] = mesh.position.clone();
@@ -376,9 +377,16 @@ export function stageMaterial(map: THREE.Texture, leds: boolean): THREE.ShaderMa
         vec4 tex = texture2D(uMap, vUv);
         float d = distance(vGround, uFocus);
         float near = 1.0 - smoothstep(uReach * 0.45, uReach, d);
-        vec3 col = tex.rgb * vTint * (0.14 + 0.86 * near) * (0.75 + 0.45 * vUp);
+        float light = 0.16 + 0.84 * near;
+        // Un charco de luz más cálida justo debajo del grupo.
+        float pool = 1.0 - smoothstep(0.0, uReach * 0.5, d);
+        vec3 col = tex.rgb * vTint * light * (1.25 + 0.75 * vUp) + tex.rgb * vec3(0.5, 0.36, 0.16) * pool;
         ${leds ? `
-        float isLed = 1.0 - step(0.5, tex.a);
+        // La tapa de la pared: lisa, con un borde más claro.
+        vec2 cell = abs(fract(vGround / 2.0) - 0.5);
+        float rim = smoothstep(0.42, 0.5, max(cell.x, cell.y));
+        col = mix(col, vTint * light * (vec3(0.03, 0.032, 0.04) + rim * 0.035), step(0.9, vUp));
+        float isLed = (1.0 - step(0.5, tex.a)) * (1.0 - step(0.9, vUp));
         float blink = 0.55 + 0.45 * sin(uTime * 3.0 + floor(vGround.x * 1.7) * 2.3 + floor(vUv.y * 40.0) * 1.3);
         col = mix(col, tex.rgb * (1.2 + blink) * (0.35 + 0.65 * near), isLed);` : ''}
         gl_FragColor = vec4(col, 1.0);
