@@ -371,6 +371,24 @@ class CarreraTest {
     }
 
     @Test
+    fun `sala - los botones llegan tanto en booleano como en 0 o 1`() {
+        val room = carrera.open()
+        val wall = wall(room)
+        val phone = join(room, "Vale")
+        phone.next("joined")
+        phone.say(JSONObject().put("t", "in").put("x", 0.5).put("y", -0.5).put("b", true).put("n", true).put("k", true))
+        val first = wall.next("in")
+        assertTrue(first.getBoolean("b"))
+        assertTrue(first.getBoolean("n"))
+        assertTrue(first.getBoolean("k"))
+        phone.say(JSONObject().put("t", "in").put("x", 0).put("y", 0).put("b", 1).put("n", 0).put("k", 1))
+        val second = wall.next("in")
+        assertTrue(second.getBoolean("b"))
+        assertFalse(second.getBoolean("n"))
+        assertTrue(second.getBoolean("k"))
+    }
+
+    @Test
     fun `sala - un volante no puede inundar a la pared`() {
         val room = carrera.open()
         val wall = wall(room)

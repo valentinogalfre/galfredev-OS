@@ -1,6 +1,7 @@
 import './wall.css';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
+import { SPONSORS, drawSponsorBoard } from '../sponsors';
 import {
   ARENAS,
   MAX_PLAYERS,
@@ -209,6 +210,14 @@ function bakeFloor(): void {
       floorCtx.fill();
     }
   }
+
+  // Carteles de sponsors tech/IA pintados en el piso del estadio (0 costo por cuadro).
+  drawSponsorBoard(floorCtx, SPONSORS[0], 110, 46, 150, 28, 0.52);
+  drawSponsorBoard(floorCtx, SPONSORS[1], 1020, 46, 150, 28, 0.52);
+  drawSponsorBoard(floorCtx, SPONSORS[2], 110, WORLD_H - 74, 150, 28, 0.52);
+  drawSponsorBoard(floorCtx, SPONSORS[3], 1020, WORLD_H - 74, 150, 28, 0.52);
+  drawSponsorBoard(floorCtx, SPONSORS[4], 565, 46, 150, 28, 0.45);
+  drawSponsorBoard(floorCtx, SPONSORS[5], 565, WORLD_H - 74, 150, 28, 0.45);
 
   // Puertas de spawn con franjas de peligro rojas/negras.
   floorCtx.fillStyle = 'rgba(215, 40, 40, 0.28)';
@@ -467,6 +476,7 @@ function renderOverlay(): void {
           <div class="chips">${modeChips}<div class="chip ${friendlyFire ? 'on' : ''}">Fuego amigo: ${friendlyFire ? 'Sí' : 'No'}</div></div>
           <div class="roster">${seatHtml}</div>
           <div class="hint-bar">El líder (★) elige mapa y arranca desde su celular. Entre oleadas todos eligen mejora.</div>
+          <div class="sponsors-strip"><b>SPONSORS</b>${SPONSORS.map((s) => s.name).join(' · ')}</div>
         </div>
         <div class="col-qr">
           <div class="qr-box">${qrSvg(qrCode)}</div>
@@ -528,72 +538,120 @@ function draw(dt: number): void {
   // 1. Piso + sangre acumulada en 1 sola llamada!
   ctx.drawImage(floorCanvas, 0, 0);
 
-  // 2. Paredes con relieve 2.5D estilo Boxhead.
+  // 2. Paredes 2.5D con extrusión 3D (sombra proyectada + cara frontal + techo biselado).
+  const wallLift = 12;
   for (let i = 0; i < sim.walls.length; i++) {
     const w = sim.walls[i];
-    ctx.fillStyle = '#5c6169';
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.fillRect(w.x + 8, w.y + 8, w.w, w.h);
+    // Cara frontal oscura
+    ctx.fillStyle = '#383c42';
     ctx.fillRect(w.x, w.y, w.w, w.h);
-    ctx.fillStyle = '#7c828c';
-    ctx.fillRect(w.x, w.y, w.w, 6);
-    ctx.strokeStyle = '#1a1b1e';
+    // Techo desplazado hacia arriba (ilusión 3D)
+    ctx.fillStyle = '#686e78';
+    ctx.fillRect(w.x, w.y - wallLift, w.w, w.h);
+    ctx.fillStyle = '#8b929e';
+    ctx.fillRect(w.x, w.y - wallLift, w.w, 5);
+    ctx.strokeStyle = '#141518';
     ctx.lineWidth = 2;
-    ctx.strokeRect(w.x, w.y, w.w, w.h);
+    ctx.strokeRect(w.x, w.y - wallLift, w.w, w.h);
+    ctx.strokeRect(w.x, w.y + w.h - wallLift, w.w, wallLift);
   }
 
   // 2.5 Baliza interactiva de Caja de Suministros dorada.
   if (sim.supplyBeacon) {
     const sb = sim.supplyBeacon;
     const pulse = 18 + Math.sin(sim.time * 14) * 6;
-    ctx.strokeStyle = '#ffd447';
+    ctx.strokeStyle = '#e4a32b';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(sb.x, sb.y, pulse, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 212, 71, 0.16)';
+    ctx.fillStyle = 'rgba(228, 163, 43, 0.16)';
     ctx.beginPath();
     ctx.arc(sb.x, sb.y, 26, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffd447';
-    ctx.font = '600 12px Sora, sans-serif';
+    ctx.fillStyle = '#e4a32b';
+    ctx.font = '800 12px Archivo, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(`SUMINISTRO ${Math.ceil(sb.timer)}s`, sb.x, sb.y - 26);
   }
 
-  // 3. Cajas parpadeantes (munición / botiquín / suministro dorado).
+  // 3. Cajas y aumentos 3D flotantes (con animación de levitación, brillo y rotación).
   const blink = Math.floor(sim.time * 6) % 2 === 0;
   for (let i = 0; i < sim.crates.length; i++) {
     const c = sim.crates[i];
-    ctx.fillStyle = 'rgba(0,0,0,0.32)';
-    ctx.fillRect(c.x - 11, c.y + 5, 24, 10);
-    const sz = c.kind === 'supply' ? 26 : 22;
-    const half = sz * 0.5;
-    ctx.fillStyle = c.kind === 'supply' ? (blink ? '#fff2a6' : '#ffd447')
-      : c.kind === 'med' ? (blink ? '#ffffff' : '#ff4466')
-      : (blink ? '#ffd447' : '#c98a1a');
-    ctx.fillRect(c.x - half, c.y - half, sz, sz);
+    const isPower = c.kind !== 'ammo' && c.kind !== 'med' && c.kind !== 'supply';
+    const bob = Math.sin(sim.time * 5.2 + c.id) * (isPower ? 6 : 3);
+    const spinW = isPower ? 0.72 + Math.abs(Math.cos(sim.time * 3.1 + c.id)) * 0.35 : 1;
+    const sz = c.kind === 'supply' ? 26 : isPower ? 24 : 20;
+    const halfW = (sz * spinW) * 0.5;
+    const halfH = sz * 0.5;
+    const cy = c.y - 6 - bob;
+
+    // Sombra dinámica en el piso (se achica cuando sube el aumento)
+    const shScale = 1 - bob * 0.03;
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y + 9, 13 * shScale, 6 * shScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const style =
+      c.kind === 'double' ? { top: '#e4a32b', side: '#9e6b12', txt: '#111', icon: '2X', halo: 'rgba(228,163,43,0.35)' }
+      : c.kind === 'frenzy' ? { top: '#ff7b33', side: '#a63e0c', txt: '#111', icon: '⚡', halo: 'rgba(255,123,51,0.35)' }
+      : c.kind === 'shield' ? { top: '#38e8ff', side: '#117e96', txt: '#111', icon: '🛡', halo: 'rgba(56,232,255,0.35)' }
+      : c.kind === 'freeze' ? { top: '#6cc4f0', side: '#23688f', txt: '#111', icon: '❄', halo: 'rgba(108,196,240,0.35)' }
+      : c.kind === 'magnet' ? { top: '#c48bff', side: '#6d39a8', txt: '#111', icon: 'M', halo: 'rgba(196,139,255,0.35)' }
+      : c.kind === 'nuke' ? { top: '#ff5555', side: '#941818', txt: '#fff', icon: '☢', halo: 'rgba(255,85,85,0.4)' }
+      : c.kind === 'supply' ? { top: blink ? '#fff2a6' : '#e4a32b', side: '#8f5e0c', txt: '#111', icon: '★', halo: 'rgba(228,163,43,0.3)' }
+      : c.kind === 'med' ? { top: blink ? '#ffffff' : '#ff4466', side: '#991b30', txt: '#e63946', icon: '+', halo: 'rgba(255,68,102,0.22)' }
+      : { top: blink ? '#f1c257' : '#c98a1a', side: '#784f08', txt: '#111', icon: 'A', halo: 'rgba(228,163,43,0.2)' };
+
+    // Halo pulsante en el piso
+    ctx.strokeStyle = style.halo;
+    ctx.lineWidth = isPower ? 3 : 2;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y + 4, (isPower ? 18 : 14) + Math.sin(sim.time * 6 + c.id) * 2.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Cubo 2.5D (cara frontal + cara superior biselada)
+    ctx.fillStyle = style.side;
+    ctx.fillRect(c.x - halfW, cy - halfH + 5, halfW * 2, sz);
+    ctx.fillStyle = style.top;
+    ctx.fillRect(c.x - halfW, cy - halfH, halfW * 2, sz);
+    ctx.fillStyle = 'rgba(255,255,255,0.32)';
+    ctx.fillRect(c.x - halfW, cy - halfH, halfW * 2, 4);
     ctx.strokeStyle = '#111';
     ctx.lineWidth = 2;
-    ctx.strokeRect(c.x - half, c.y - half, sz, sz);
-    ctx.fillStyle = c.kind === 'med' ? '#e63946' : '#111';
-    ctx.font = '600 13px Sora, sans-serif';
+    ctx.strokeRect(c.x - halfW, cy - halfH, halfW * 2, sz);
+
+    ctx.fillStyle = style.txt;
+    ctx.font = '800 13px Archivo, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(c.kind === 'supply' ? '★' : c.kind === 'med' ? '+' : 'A', c.x, c.y + 1);
+    ctx.fillText(style.icon, c.x, cy + 1);
   }
 
-  // 4. Props: barriles rojos, minas, muros falsos, torretas.
+  // 4. Props 2.5D: barriles cilíndricos, minas, muros falsos, torretas.
   for (let i = 0; i < sim.props.length; i++) {
     const pr = sim.props[i];
     if (pr.kind === 'barrel') {
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.beginPath();
-      ctx.ellipse(pr.x + 3, pr.y + 9, 14, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(pr.x + 4, pr.y + 10, 15, 7, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#d92626';
+      ctx.fillStyle = '#a81919';
       ctx.fillRect(pr.x - 12, pr.y - 14, 24, 26);
-      ctx.fillStyle = '#ff6b3d';
-      ctx.fillRect(pr.x - 12, pr.y - 4, 24, 6);
-      ctx.strokeStyle = '#1a1a1a';
+      ctx.fillStyle = '#e03131';
+      ctx.fillRect(pr.x - 9, pr.y - 14, 14, 26);
+      ctx.fillStyle = '#e4a32b';
+      ctx.fillRect(pr.x - 12, pr.y - 3, 24, 6);
+      // Tapa superior 3D del barril
+      ctx.fillStyle = '#ff6b57';
+      ctx.beginPath();
+      ctx.ellipse(pr.x, pr.y - 14, 12, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#141414';
       ctx.lineWidth = 2;
       ctx.strokeRect(pr.x - 12, pr.y - 14, 24, 26);
     } else if (pr.kind === 'mine') {
@@ -715,14 +773,17 @@ function draw(dt: number): void {
 
 function drawEnemy(en: Enemy): void {
   const s = en.r;
+  const frozen = sim ? sim.freezeT > 0 : false;
+  const bob = frozen || !sim ? 0 : Math.abs(Math.sin(sim.time * 9 + en.id)) * 3;
   // Sombra.
-  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.fillStyle = 'rgba(0,0,0,0.36)';
   ctx.beginPath();
-  ctx.ellipse(en.x + 2, en.y + s * 0.7, s * 0.9, s * 0.45, 0, 0, Math.PI * 2);
+  ctx.ellipse(en.x + 2, en.y + s * 0.72, s * 0.95, s * 0.45, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const bodyCol = en.hitFlash > 0
     ? '#ffffff'
+    : frozen ? '#5ab8e8'
     : en.kind === 'boss' ? '#990018'
     : en.kind === 'demon' ? '#d91e2a'
     : en.kind === 'bloater' ? '#6d8a2d'
@@ -730,17 +791,22 @@ function drawEnemy(en: Enemy): void {
     : '#5e8c45';
   const headCol = en.hitFlash > 0
     ? '#ffffff'
+    : frozen ? '#9ee2ff'
     : en.kind === 'boss' || en.kind === 'demon' ? '#ff2a38'
     : '#7bb556';
 
-  // Torso cuadrado + cabeza cuadrada (Boxhead).
+  // Torso cuadrado + cabeza cuadrada 2.5D (con relieve superior y bobbing).
   ctx.fillStyle = bodyCol;
-  ctx.fillRect(en.x - s * 0.72, en.y - s * 0.3, s * 1.44, s * 1.0);
-  ctx.fillStyle = headCol;
-  ctx.fillRect(en.x - s * 0.78, en.y - s * 1.15, s * 1.56, s * 1.05);
+  ctx.fillRect(en.x - s * 0.72, en.y - s * 0.3 - bob, s * 1.44, s * 1.0);
   ctx.strokeStyle = '#111';
   ctx.lineWidth = 2;
-  ctx.strokeRect(en.x - s * 0.78, en.y - s * 1.15, s * 1.56, s * 1.05);
+  ctx.strokeRect(en.x - s * 0.72, en.y - s * 0.3 - bob, s * 1.44, s * 1.0);
+
+  ctx.fillStyle = headCol;
+  ctx.fillRect(en.x - s * 0.82, en.y - s * 1.2 - bob, s * 1.64, s * 1.08);
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.fillRect(en.x - s * 0.82, en.y - s * 1.2 - bob, s * 1.64, 4);
+  ctx.strokeRect(en.x - s * 0.82, en.y - s * 1.2 - bob, s * 1.64, s * 1.08);
 
   // Cuernos para demonios y corona para jefes.
   if (en.kind === 'demon' || en.kind === 'boss') {
@@ -801,28 +867,49 @@ function drawPlayer(p: Player): void {
     return;
   }
 
+  // Auras de aumentos activos (Escudo, 2X Daño, Frenesí, Imán).
+  if (p.shieldHp > 0) {
+    ctx.strokeStyle = '#38e8ff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 2, 23, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  if (p.doubleT > 0 || p.frenzyT > 0) {
+    ctx.strokeStyle = p.doubleT > 0 ? '#e4a32b' : '#ff7b33';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 2, 19 + Math.sin((sim ? sim.time : 0) * 10) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   // Flecha sutil de mira para no perder tu dirección entre 6.
   ctx.strokeStyle = col;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(p.x + p.aimX * 18, p.y + p.aimY * 18);
-  ctx.lineTo(p.x + p.aimX * 30, p.y + p.aimY * 30);
+  ctx.lineTo(p.x + p.aimX * 32, p.y + p.aimY * 32);
   ctx.stroke();
 
-  // Cuerpo cuadrado (chaqueta de color) + cabeza cuadrada piel clara (Boxhead clásico).
+  const moving = Math.hypot(p.vx, p.vy) > 25;
+  const bob = moving && sim ? Math.abs(Math.sin(sim.time * 13 + p.id)) * 3.2 : 0;
+
+  // Cuerpo cuadrado (chaqueta de color) + cabeza cuadrada piel clara 2.5D (Boxhead clásico).
   ctx.fillStyle = p.hitFlash > 0 ? '#ffffff' : col;
-  ctx.fillRect(p.x - 11, p.y - 4, 22, 16);
+  ctx.fillRect(p.x - 11, p.y - 4 - bob, 22, 16);
   ctx.strokeStyle = '#111';
   ctx.lineWidth = 2;
-  ctx.strokeRect(p.x - 11, p.y - 4, 22, 16);
+  ctx.strokeRect(p.x - 11, p.y - 4 - bob, 22, 16);
 
   ctx.fillStyle = p.dashT > 0 ? '#ffffff' : '#f5cfa0';
-  ctx.fillRect(p.x - 12, p.y - 20, 24, 18);
-  ctx.strokeRect(p.x - 12, p.y - 20, 24, 18);
+  ctx.fillRect(p.x - 12, p.y - 21 - bob, 24, 18);
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.fillRect(p.x - 12, p.y - 21 - bob, 24, 4);
+  ctx.strokeRect(p.x - 12, p.y - 21 - bob, 24, 18);
 
   // Vincha / pelo del color del jugador para distinguir mejor entre 6.
   ctx.fillStyle = col;
-  ctx.fillRect(p.x - 12, p.y - 20, 24, 5);
+  ctx.fillRect(p.x - 12, p.y - 21 - bob, 24, 5);
 
   // Ojos mirando hacia aimX/aimY.
   const ex = p.aimX * 4;

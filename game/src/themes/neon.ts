@@ -12,8 +12,8 @@ const CYAN = 0x19e6ff, MAGENTA = 0xff2bd0, VIOLET = 0x7a5cff, AMBER = 0xffa020, 
 const CARBON = 0x111111, HUESO = 0xf1ede6;
 /** Los letreros de la avenida: texto, tinta y fondo. El de la marca no va acá: ese es un archivo. */
 const SIGNS: [string, number, number][] = [
-  ['nitro', 0xffffff, MAGENTA], ['cine', CYAN, 0x0a0a12], ['hotel', 0x0a0a12, AMBER], ['24 h', MAGENTA, 0x0a0a12],
-  ['arcade', 0xffffff, VIOLET], ['bar', RED, 0x0a0a12], ['ramen', 0x0a0a12, CYAN], ['radio', AMBER, 0x0a0a12],
+  ['CLAUDE', 0xf1ede6, 0x111111], ['SUPABASE', 0x3ecf8e, 0x0a0a12], ['VERCEL', 0x111111, 0xf1ede6], ['GROK', 0xe4a32b, 0x111111],
+  ['CODEX', 0x6cc4f0, 0x0a0a12], ['DEVIN', CYAN, 0x0a0a12], ['nitro', 0xffffff, MAGENTA], ['arcade', 0xffffff, VIOLET],
 ];
 /** Los carteles viales que cruzan la pista. */
 const ROUTES = ['Centro  ↑', 'Puerto  ↗', 'Salida 12', 'Costanera  ↑'];

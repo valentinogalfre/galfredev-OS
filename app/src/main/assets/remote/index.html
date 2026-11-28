@@ -1439,23 +1439,23 @@ async function watchRace() {
     : raceDoor.page === GRAVITY_PAGE ? 'Entrar a Gravedad'
     : raceDoor.page === BOXHEAD_PAGE ? 'Entrar a Boxhead'
     : 'Entrar a la carrera';
+  // Si sos quien maneja el proyector y se acaba de abrir un juego nuevo, entrá directo en esta misma pestaña.
+  if (open && hasControl() && raceDoor.code && sessionStorage.getItem('gd.seenGame') !== raceDoor.code) {
+    sessionStorage.setItem('gd.seenGame', raceDoor.code);
+    enterRace();
+    return;
+  }
   if (!document.hidden) raceTimer = setTimeout(watchRace, open ? 6000 : 3000);
 }
 function enterRace() {
-  // La sala es una sola y la abre el juego que esté en la pared: a cada juego se entra con su propio control.
-  // Solo el volante lleva además el mando y el nombre; cualquier otro juego recibe el código y el puerto.
-  if (raceDoor.page !== RACE_PAGE && /^[a-z0-9-]+\.html$/.test(raceDoor.page || '')) {
-    const where = new URLSearchParams({ r: raceDoor.code });
-    if (raceDoor.port) where.set('p', raceDoor.port);
-    location.href = '/carrera/' + raceDoor.page + '#' + where.toString();
-    return;
-  }
+  // La sala es una sola y la abre el juego que esté en la pared: a cada juego se entra en la misma pestaña.
+  const page = raceDoor.page && /^[a-z0-9-]+\.html$/.test(raceDoor.page) ? raceDoor.page : RACE_PAGE;
   const hash = new URLSearchParams({ r: raceDoor.code, c: '1' });
   if (raceDoor.port) hash.set('p', raceDoor.port);
   if (raceDoor.lead) hash.set('l', raceDoor.lead);
   const who = load('gd.jname');
   if (who) hash.set('n', who);
-  location.href = '/carrera/volante.html#' + hash.toString();
+  location.href = '/carrera/' + page + '#' + hash.toString();
 }
 $('#race').onclick = async () => {
   if (raceDoor && raceDoor.open) return enterRace();

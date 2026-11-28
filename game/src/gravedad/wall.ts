@@ -1,6 +1,7 @@
 import './wall.css';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
+import { SPONSORS, drawSponsorBoard } from '../sponsors';
 import {
   COLORS,
   MAPS,
@@ -405,6 +406,7 @@ function renderOverlay(): void {
           <div class="chips">${modeChips}<div class="chip">Bots: ${bots}</div></div>
           <div class="roster">${seatHtml}</div>
           <div class="hint-bar">El que tiene la estrella (★) elige mapa, modo y larga desde el celular.</div>
+          <div class="sponsors-strip"><b>SPONSORS</b>${SPONSORS.map((s) => s.name).join(' · ')}</div>
         </div>
         <div class="col-qr">
           <div class="qr-box">${qrSvg(qrCode)}</div>
@@ -507,6 +509,17 @@ function draw(dt: number): void {
     ctx.lineTo(WORLD_W, y);
   }
   ctx.stroke();
+
+  // Carteles de sponsors tech/IA en paralaje medio (livianos, sin costo de FPS).
+  const sponsorSpan = 420;
+  const totalSpan = sponsorSpan * SPONSORS.length;
+  const scroll = (cam * 0.25) % totalSpan;
+  for (let i = 0; i < SPONSORS.length; i++) {
+    let drawX = i * sponsorSpan - scroll;
+    if (drawX < -200) drawX += totalSpan;
+    if (drawX > WORLD_W + 40) continue;
+    drawSponsorBoard(ctx, SPONSORS[i], drawX, i % 2 === 0 ? 156 : 518, 168, 34, 0.52);
+  }
 
   if (!sim) return;
 

@@ -1,4 +1,5 @@
 import './phone.css';
+import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { goFull, holdStill } from '../futbol/touch';
 import {
@@ -19,6 +20,8 @@ goFull();
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const room = hash.get('r') ?? '';
+const fromRemote = hash.get('c') === '1';
+const presetName = hash.get('n') ?? '';
 const app = document.getElementById('app')!;
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
@@ -26,7 +29,9 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 let myId: number | null = null;
 let myKey = sessionStorage.getItem(`gd.boxhead.k.${room}`) || '';
-let myName = localStorage.getItem('gd.jname') || '';
+let myName = presetName || localStorage.getItem('gd.jname') || '';
+let lefty = localStorage.getItem('gd.boxhead.lefty') === '1';
+let vibeOn = localStorage.getItem('gd.boxhead.vibe') !== '0';
 let shared: Shared | null = null;
 let online = false;
 let menuOpen = false;
@@ -82,9 +87,9 @@ function sendInput(): void {
     s: 0,
     x: Math.round(joyX * 100) / 100,
     y: Math.round(joyY * 100) / 100,
-    b: alting,
-    n: dashing,
-    k: firing,
+    b: alting ? 1 : 0,
+    n: dashing ? 1 : 0,
+    k: firing ? 1 : 0,
   });
 }
 
@@ -178,16 +183,16 @@ function render(force: boolean): void {
           </div>
           <button class="wep-btn" id="open-menu">Menú</button>
         </div>
-        <div class="controls">
+        <div class="controls ${lefty ? 'lefty' : ''}">
           <div class="zone" id="joy-zone">
             <div class="stick-base" id="stick-base"><div class="stick-knob" id="stick-knob"></div></div>
           </div>
           <div class="actions">
             <div class="side-col">
-              <button class="act-btn small ready" id="btn-dash">DASH</button>
-              <button class="act-btn small" id="btn-alt">BARRIL</button>
+              <button class="act-btn small ready" id="btn-dash">ESQUIVE<small>Dash</small></button>
+              <button class="act-btn small" id="btn-alt">BARRIL<small>Explosivo</small></button>
             </div>
-            <button class="act-btn fire" id="btn-fire">DISPARAR</button>
+            <button class="act-btn fire" id="btn-fire">DISPARAR<small>Mantener</small></button>
           </div>
         </div>
       </div>
@@ -206,10 +211,14 @@ function render(force: boolean): void {
 
   app.innerHTML = `
     <div class="screen">
-      <div class="head">
-        <div class="title">Boxhead: Horda</div>
-        <div class="badge" style="color:${colorHex}">${isLead ? 'Líder ★' : online ? 'En sala' : 'Sin conexión'}</div>
-      </div>
+      <header>
+        <img src="${logoUrl}" alt="galfredev">
+        <div class="head-right">
+          ${fromRemote ? '<a class="back-remote" href="/">← Control</a>' : ''}
+          <span class="badge" style="color:${colorHex}">${isLead ? 'Líder' : online ? 'Conectado' : 'Sin conexión'}</span>
+        </div>
+      </header>
+      <div><span class="tag">Boxhead · Horda 6P</span><div class="title">Boxhead: Horda</div></div>
 
       ${shared.phase === 'over' ? `
         <div class="box">
@@ -225,6 +234,21 @@ function render(force: boolean): void {
           <button class="btn" id="save-name" style="margin:0 0 0 8px">Guardar</button>
         </div>
         <div class="swatches">${swatches}</div>
+      </div>
+
+      <div class="box">
+        <div class="label">Controles</div>
+        <div class="legend" style="margin-bottom:10px">
+          <div><b>DISPARAR</b> Tira hacia donde mirás</div>
+          <div><b>ESQUIVE</b> Impulso rápido sin daño</div>
+          <div><b>BARRIL</b> Planta barril o tira granada</div>
+          <div><b>‹ / ›</b> Cambia de arma</div>
+        </div>
+        <div class="row">
+          <button class="btn ${!lefty ? 'on' : ''}" id="hand-r">Diestro</button>
+          <button class="btn ${lefty ? 'on' : ''}" id="hand-l">Zurdo</button>
+          <button class="btn ${vibeOn ? 'on' : ''}" id="vibe-tog">Vibración: ${vibeOn ? 'Sí' : 'No'}</button>
+        </div>
       </div>
 
       ${isLead && shared.phase === 'lobby' ? `
@@ -263,6 +287,12 @@ function render(force: boolean): void {
   });
   const ffBtn = document.getElementById('toggle-ff');
   if (ffBtn) ffBtn.onclick = () => cmd({ a: 'ff', on: !shared!.friendlyFire });
+  const handR = document.getElementById('hand-r');
+  if (handR) handR.onclick = () => { lefty = false; try { localStorage.setItem('gd.boxhead.lefty', '0'); } catch { /* */ } render(true); };
+  const handL = document.getElementById('hand-l');
+  if (handL) handL.onclick = () => { lefty = true; try { localStorage.setItem('gd.boxhead.lefty', '1'); } catch { /* */ } render(true); };
+  const vibeBtn = document.getElementById('vibe-tog');
+  if (vibeBtn) vibeBtn.onclick = () => { vibeOn = !vibeOn; try { localStorage.setItem('gd.boxhead.vibe', vibeOn ? '1' : '0'); } catch { /* */ } render(true); };
   const startBtn = document.getElementById('start');
   if (startBtn) startBtn.onclick = () => cmd({ a: 'start' });
   const againBtn = document.getElementById('again');

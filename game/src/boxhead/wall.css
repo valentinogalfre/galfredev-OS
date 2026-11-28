@@ -1,95 +1,79 @@
-@font-face {
-  font-family: 'Sora';
-  src: url('../../../app/src/main/res/font/instrument_sans_medium.ttf') format('truetype');
-  font-weight: 400;
-}
-@font-face {
-  font-family: 'Sora';
-  src: url('../../../app/src/main/res/font/archivo_bold.ttf') format('truetype');
-  font-weight: 600;
-}
+@font-face { font-family: 'Archivo'; font-weight: 800; src: url('../../../app/src/main/res/font/archivo_extrabold.ttf') format('truetype'); }
+@font-face { font-family: 'Archivo'; font-weight: 700; src: url('../../../app/src/main/res/font/archivo_bold.ttf') format('truetype'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 500; src: url('../../../app/src/main/res/font/instrument_sans_medium.ttf') format('truetype'); }
+@font-face { font-family: 'Geist Mono'; font-weight: 500; src: url('../../../app/src/main/res/font/geist_mono_medium.ttf') format('truetype'); }
+
+/* Estética unificada galfredev OS (Chromium 66 safe) */
+:root { --carbon: #111111; --carbon2: #1b1b1a; --hueso: #f1ede6; --cinta: #e4a32b; --tenue: rgba(241, 237, 230, .6); --linea: rgba(241, 237, 230, .16); }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
   width: 100%; height: 100%; overflow: hidden;
-  background: #1a1a1a; color: #f4f4f4;
-  font-family: 'Sora', system-ui, sans-serif;
-  user-select: none; -webkit-user-select: none;
+  background: var(--carbon); color: var(--hueso);
+  font: 500 1.4vw/1.35 'Instrument Sans', sans-serif;
+  user-select: none; -webkit-user-select: none; cursor: none;
 }
-#arena {
-  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-  display: block;
-}
-.hud {
-  position: fixed; top: 14px; left: 22px; right: 22px;
-  display: flex; align-items: center; justify-content: space-between;
-  pointer-events: none; z-index: 4;
-}
+#escena { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+.hud { position: fixed; top: 14px; left: 20px; right: 20px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; z-index: 4; }
 .pill {
-  background: rgba(18, 18, 18, 0.86);
-  border: 2px solid rgba(255, 255, 255, 0.18);
-  border-radius: 10px;
-  padding: 7px 16px;
-  font-size: 18px; font-weight: 600;
+  background: rgba(17, 17, 17, .9); border: 1px solid var(--linea);
+  padding: 8px 15px; font: 800 17px/1 'Archivo', sans-serif; letter-spacing: .04em; text-transform: uppercase;
 }
-.pill small { opacity: 0.7; font-weight: 400; margin-left: 8px; font-size: 14px; }
-.combo-pill { border-color: #ff5533; color: #ffd447; }
+.pill small { color: var(--cinta); font: 500 13px/1 'Geist Mono', monospace; margin-left: 10px; letter-spacing: .08em; }
 .overlay {
   position: fixed; top: 0; right: 0; bottom: 0; left: 0;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(12, 12, 12, 0.84);
-  z-index: 6;
+  background: rgba(17, 17, 17, .88); z-index: 6;
 }
 .overlay.hidden { display: none; }
 .card {
-  width: 980px; max-width: 92vw;
-  background: #1c1d20;
-  border: 2px solid rgba(230, 57, 70, 0.5);
-  border-radius: 20px;
-  padding: 26px 32px;
-  display: flex; align-items: stretch; justify-content: space-between;
+  width: 1000px; max-width: 92vw; background: var(--carbon); border: 1px solid var(--linea);
+  padding: 28px 34px; display: flex; align-items: stretch; justify-content: space-between;
 }
-.col-main { flex: 1; padding-right: 26px; }
+.col-main { flex: 1; padding-right: 28px; border-right: 1px solid var(--linea); }
 .col-qr {
-  width: 240px; flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px; padding: 18px; text-align: center;
+  width: 245px; flex-shrink: 0; padding-left: 26px; text-align: center;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
 }
 .brand { display: flex; align-items: center; margin-bottom: 10px; }
-.brand img { width: 28px; height: 28px; margin-right: 10px; }
-.brand span { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.7; }
-h1 { font-size: 40px; font-weight: 600; margin-bottom: 6px; letter-spacing: -0.5px; }
-.sub { font-size: 16px; opacity: 0.78; margin-bottom: 16px; }
+.brand img { height: 22px; margin-right: 12px; }
+.brand span { font: 500 12px/1 'Geist Mono', monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--tenue); }
+h1 { font: 800 46px/1 'Archivo', sans-serif; letter-spacing: -.02em; margin-bottom: 8px; }
+.sub { font-size: 16px; color: var(--tenue); margin-bottom: 16px; }
 .chips { display: flex; flex-wrap: wrap; margin-bottom: 12px; }
 .chip {
-  padding: 8px 14px; border-radius: 10px; margin: 0 8px 8px 0;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 15px; font-weight: 600;
+  padding: 8px 14px; margin: 0 8px 8px 0;
+  background: transparent; border: 1px solid var(--linea);
+  font: 700 14px/1 'Instrument Sans', sans-serif; color: var(--tenue);
 }
-.chip.on { background: rgba(230, 57, 70, 0.25); border-color: #e63946; color: #fff; }
+.chip.on { background: var(--cinta); border-color: var(--cinta); color: var(--carbon); font-weight: 800; }
 .roster { display: flex; flex-wrap: wrap; margin-top: 8px; }
 .seat {
-  display: flex; align-items: center;
-  padding: 7px 13px; border-radius: 10px; margin: 0 8px 8px 0;
-  background: rgba(255, 255, 255, 0.07);
-  font-size: 15px; font-weight: 600;
+  display: flex; align-items: center; padding: 7px 13px; margin: 0 8px 8px 0;
+  background: var(--carbon2); border: 1px solid var(--linea);
+  font: 700 15px/1 'Instrument Sans', sans-serif;
 }
-.dot { width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; flex-shrink: 0; }
-.qr-box {
-  width: 176px; height: 176px; background: #fff; border-radius: 12px;
-  padding: 10px; margin-bottom: 12px;
-}
+.dot { width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; flex-shrink: 0; }
+.qr-box { width: 184px; height: 184px; background: var(--hueso); padding: 8px; margin-bottom: 12px; }
 .qr-box svg { width: 100%; height: 100%; display: block; }
-.qr-hint { font-size: 13px; opacity: 0.8; line-height: 1.35; }
-.hint-bar { margin-top: 12px; font-size: 14px; opacity: 0.65; }
+.qr-hint { font: 500 12px/1.4 'Geist Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+.hint-bar { margin-top: 14px; font: 500 12px/1.4 'Geist Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+.sponsors-strip { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--linea); font: 500 11px/1 'Geist Mono', monospace; letter-spacing: .16em; color: var(--tenue); }
+.sponsors-strip b { color: var(--cinta); margin-right: 8px; }
+.banner {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  font: 800 76px/1 'Archivo', sans-serif; color: var(--cinta);
+  text-shadow: 0 6px 0 var(--carbon), 0 0 32px rgba(0, 0, 0, .85);
+  pointer-events: none; z-index: 5; text-align: center; text-transform: uppercase;
+}
+.banner.hidden { display: none; }
+.banner small { display: block; margin-top: 10px; padding: 8px 16px; background: var(--carbon); color: var(--hueso); font: 700 19px/1 'Instrument Sans', sans-serif; letter-spacing: .04em; }
 .podium { width: 680px; max-width: 90vw; text-align: center; display: block; }
 .podium-list { margin: 18px 0; text-align: left; }
 .podium-row {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 11px 16px; border-radius: 12px; margin-bottom: 8px;
-  background: rgba(255, 255, 255, 0.06); font-size: 18px; font-weight: 600;
+  padding: 11px 16px; margin-bottom: 8px;
+  background: var(--carbon2); border: 1px solid var(--linea);
+  font: 700 18px/1 'Archivo', sans-serif;
 }
-.podium-row.first { background: rgba(244, 196, 48, 0.18); border: 1px solid rgba(244, 196, 48, 0.5); }
+.podium-row.first { background: rgba(228, 163, 43, .16); border-color: var(--cinta); }
 .podium-left { display: flex; align-items: center; }
