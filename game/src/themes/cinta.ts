@@ -170,6 +170,16 @@ export const cinta: Theme = {
       place(track, (k / sectors) * track.length + 90, h + 12, note);
       note.position.y = floor + 0.25;
       scene.add(note);
+      // Valla de sponsor tech/IA acompañando cada sector del circuito.
+      const sponsorNames = ['CLAUDE', 'SUPABASE', 'VERCEL', 'GROK', 'CODEX', 'DEVIN'];
+      const spBoard = new THREE.Mesh(
+        new THREE.PlaneGeometry(18, 4.6).rotateY(Math.PI),
+        new THREE.MeshBasicMaterial({ map: label(sponsorNames[k % sponsorNames.length], HUESO, CARBON, 512, 128) }),
+      );
+      place(track, (k / sectors) * track.length + 140, -(h + 15), spBoard);
+      spBoard.rotateY(-Math.PI / 2);
+      spBoard.position.y = floor + 3.2;
+      scene.add(spBoard);
     }
 
     // La marca: el pórtico de largada, un muro liso sobre la recta y el wordmark pintado en la mesa.

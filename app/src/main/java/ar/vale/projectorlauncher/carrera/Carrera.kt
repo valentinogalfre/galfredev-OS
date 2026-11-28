@@ -149,12 +149,13 @@ class Carrera(private val random: SecureRandom = SecureRandom(), private val now
                 val message = parse(channel.read() ?: break) ?: continue
                 if (!allow(player)) continue
                 when (message.optString("t")) {
-                    // El giro y la palanca del fútbol llegan acotados: la pared no tiene que desconfiar de cada número.
+                    // El giro y la palanca llegan acotados; los botones aceptan 0/1 o booleano.
                     "in" -> tellHost(
                         JSONObject().put("t", "in").put("id", player.id)
                             .put("s", unit(message, "s")).put("x", unit(message, "x")).put("y", unit(message, "y"))
-                            .put("b", message.optInt("b") != 0).put("n", message.optInt("n") != 0)
-                            .put("k", message.optInt("k") != 0).toString()
+                            .put("b", message.optBoolean("b") || message.optInt("b") != 0)
+                            .put("n", message.optBoolean("n") || message.optInt("n") != 0)
+                            .put("k", message.optBoolean("k") || message.optInt("k") != 0).toString()
                     )
                     "cmd" -> message.optJSONObject("d")?.let { tellHost(JSONObject().put("t", "cmd").put("id", player.id).put("d", it).toString()) }
                     "ping" -> channel.send(JSONObject().put("t", "pong").put("n", message.optLong("n")).toString())

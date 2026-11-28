@@ -62,6 +62,11 @@ export interface Player {
   speedMult: number;
   blastMult: number;
   ricochet: number;
+  // Aumentos temporales recogidos en el mapa
+  doubleT: number;
+  frenzyT: number;
+  shieldHp: number;
+  magnetT: number;
   perkChoices: PerkId[];
   pickedPerk: boolean;
   // Entradas actuales
@@ -126,9 +131,11 @@ export interface Prop {
   aimY: number;
 }
 
+export type CrateKind = 'ammo' | 'med' | 'supply' | 'double' | 'frenzy' | 'shield' | 'freeze' | 'magnet' | 'nuke';
+
 export interface Crate {
   id: number;
-  kind: 'ammo' | 'med' | 'supply';
+  kind: CrateKind;
   x: number;
   y: number;
   life: number;
@@ -237,6 +244,7 @@ export class BoxheadSim {
   props: Prop[] = [];
   crates: Crate[] = [];
   supplyBeacon: SupplyBeacon | null = null;
+  freezeT = 0;
   events: SimEvent[] = [];
 
   wave = 1;
@@ -303,6 +311,10 @@ export class BoxheadSim {
         speedMult: 1,
         blastMult: 1,
         ricochet: 0,
+        doubleT: 0,
+        frenzyT: 0,
+        shieldHp: 0,
+        magnetT: 0,
         perkChoices: [],
         pickedPerk: false,
         inX: 0,
@@ -527,6 +539,9 @@ export class BoxheadSim {
     if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
     if (p.fireCd > 0) p.fireCd = Math.max(0, p.fireCd - dt);
     if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
+    if (p.doubleT > 0) p.doubleT = Math.max(0, p.doubleT - dt);
+    if (p.frenzyT > 0) p.frenzyT = Math.max(0, p.frenzyT - dt);
+    if (p.magnetT > 0) p.magnetT = Math.max(0, p.magnetT - dt);
 
     // Estado herido: un compañero cerca te levanta.
     if (p.downed) {
@@ -645,10 +660,10 @@ export class BoxheadSim {
         p.weapon = 'pistol';
         return;
       }
-      p.ammo[wid]--;
+      if (p.frenzyT <= 0) p.ammo[wid]--;
     }
 
-    p.fireCd = spec.cooldown / p.rateMult;
+    p.fireCd = spec.cooldown / (p.rateMult * (p.frenzyT > 0 ? 2.1 : 1));
     const aim = this.assistedAim(p);
     this.events.push({ kind: 'shot', weapon: wid, x: p.x, y: p.y, ax: aim.x, ay: aim.y });
 
@@ -683,7 +698,7 @@ export class BoxheadSim {
         y: p.y + Math.sin(ang) * 18,
         vx: Math.cos(ang) * spec.speed,
         vy: Math.sin(ang) * spec.speed,
-        damage: spec.damage * (spec.blast > 0 ? p.blastMult : 1),
+        damage: spec.damage * (spec.blast > 0 ? p.blastMult : 1) * (p.doubleT > 0 ? 2 : 1),
         r: wid === 'rocket' ? 6 : wid === 'grenade' ? 6 : wid === 'railgun' ? 5 : 3.5,
         life: spec.grenade ? 0.72 : 1.35,
         blast: spec.blast * p.blastMult,
@@ -691,7 +706,7 @@ export class BoxheadSim {
         bounces: spec.grenade ? 2 : spec.blast > 0 ? 0 : p.ricochet,
         grenade: !!spec.grenade,
         enemyShot: false,
-        color: wid === 'railgun' ? '#38e8ff' : wid === 'rocket' ? '#ff7b33' : wid === 'grenade' ? '#7dff6b' : '#ffe566',
+        color: p.doubleT > 0 ? '#e4a32b' : wid === 'railgun' ? '#38e8ff' : wid === 'rocket' ? '#ff7b33' : wid === 'grenade' ? '#7dff6b' : '#ffe566',
         hitIds: [],
       });
     }
@@ -922,11 +937,17 @@ export class BoxheadSim {
       if (en.kind === 'bloater') {
         this.explode(en.x, en.y, 95, 70, ownerId);
       }
-      // Cajas de munición o botiquín (clásicas de Boxhead).
-      if (this.crates.length < 10 && this.rng() < (en.kind === 'boss' ? 1 : 0.2)) {
+      // Cajas de munición, botiquín y aumentos especiales para ir agarrando.
+      if (this.crates.length < 12 && this.rng() < (en.kind === 'boss' ? 1 : 0.24)) {
+        const roll = this.rng();
+        const powerups: CrateKind[] = ['double', 'frenzy', 'shield', 'freeze', 'magnet', 'nuke'];
+        const kind: CrateKind =
+          en.kind === 'boss' || roll < 0.36
+            ? powerups[Math.floor(this.rng() * powerups.length)]
+            : roll < 0.58 ? 'med' : 'ammo';
         this.crates.push({
           id: this.nextId++,
-          kind: this.rng() < 0.28 ? 'med' : 'ammo',
+          kind,
           x: en.x,
           y: en.y,
           life: 18,
@@ -937,6 +958,12 @@ export class BoxheadSim {
 
   private damagePlayer(p: Player, dmg: number): void {
     if (p.dead || p.downed || p.dashT > 0) return;
+    if (p.shieldHp > 0) {
+      const absorb = Math.min(p.shieldHp, dmg);
+      p.shieldHp -= absorb;
+      dmg -= absorb;
+      if (dmg <= 0) return;
+    }
     p.hp -= dmg;
     p.hitFlash = 0.18;
     this.events.push({ kind: 'blood', x: p.x, y: p.y, big: false, color: '#b31217' });
@@ -994,6 +1021,10 @@ export class BoxheadSim {
   }
 
   private stepEnemies(dt: number): void {
+    if (this.freezeT > 0) {
+      this.freezeT = Math.max(0, this.freezeT - dt);
+      return;
+    }
     for (let i = 0; i < this.enemies.length; i++) {
       const en = this.enemies[i];
       if (en.hitFlash > 0) en.hitFlash = Math.max(0, en.hitFlash - dt);
@@ -1098,7 +1129,13 @@ export class BoxheadSim {
         if (p.dead || p.downed) continue;
         const dx = p.x - c.x;
         const dy = p.y - c.y;
-        if (dx * dx + dy * dy <= (PLAYER_R + 18) * (PLAYER_R + 18)) {
+        const d2 = dx * dx + dy * dy;
+        if (p.magnetT > 0 && d2 < 260 * 260 && d2 > 4) {
+          const d = Math.sqrt(d2);
+          c.x += (dx / d) * 320 * dt;
+          c.y += (dy / d) * 320 * dt;
+        }
+        if (d2 <= (PLAYER_R + 20) * (PLAYER_R + 20)) {
           if (c.kind === 'supply') {
             p.hp = Math.min(p.maxHp, p.hp + 40);
             p.score += 150;
@@ -1108,7 +1145,28 @@ export class BoxheadSim {
               if (spec.maxAmmo > 0) p.ammo[wid] = Math.min(spec.maxAmmo, p.ammo[wid] + Math.ceil(spec.maxAmmo * 0.65));
             }
             if (p.unlocked.includes('barrel')) p.ammo.barrel = Math.min(WEAPON_BY_ID.barrel.maxAmmo, p.ammo.barrel + 2);
-            this.events.push({ kind: 'pickup', x: c.x, y: c.y, label: '¡SUMINISTRO +150!', color: '#ffd447' });
+            this.events.push({ kind: 'pickup', x: c.x, y: c.y, label: '¡SUMINISTRO +150!', color: '#e4a32b' });
+          } else if (c.kind === 'double') {
+            p.doubleT = 10;
+            this.events.push({ kind: 'pickup', x: c.x, y: c.y, label: '¡2X DAÑO!', color: '#e4a32b' });
+          } else if (c.kind === 'frenzy') {
+            p.frenzyT = 8;
+            this.events.push({ kind: 'pickup', x: c.x, y: c.y, label: '¡FRENESÍ!', color: '#ff7b33' });
+          } else if (c.kind === 'shield') {
+            p.shieldHp = Math.min(80, p.shieldHp + 60);
+            this.events.push({ kind: 'pickup', x: c.x, y: c.y, label: '¡ESCUDO!', color: '#38e8ff' });
+          } else if (c.kind === 'freeze') {
+            this.freezeT = 5;
+            this.events.push({ kind: 'pickup', x: c.x, y: c.y, label: '¡HORDA CONGELADA!', color: '#6cc4f0' });
+          } else if (c.kind === 'magnet') {
+            p.magnetT = 12;
+            this.events.push({ kind: 'pickup', x: c.x, y: c.y, label: '¡IMÁN!', color: '#c48bff' });
+          } else if (c.kind === 'nuke') {
+            this.events.push({ kind: 'boom', x: c.x, y: c.y, r: 420 });
+            this.events.push({ kind: 'pickup', x: c.x, y: c.y, label: '¡BOMBA NUCLEAR!', color: '#ff5555' });
+            for (let ei = this.enemies.length - 1; ei >= 0; ei--) {
+              this.damageEnemy(ei, 320, p.id);
+            }
           } else if (c.kind === 'med') {
             p.hp = Math.min(p.maxHp, p.hp + 45);
             this.events.push({ kind: 'pickup', x: c.x, y: c.y, label: '+45 HP', color: '#7dff6b' });

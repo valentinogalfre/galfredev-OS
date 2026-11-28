@@ -1,4 +1,5 @@
 import './phone.css';
+import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { goFull, holdStill } from '../futbol/touch';
 import { COLORS, MAPS, MODES, type Command, type FromRoom, type Seat, type Shared } from './protocol';
@@ -8,6 +9,8 @@ goFull();
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const room = hash.get('r') ?? '';
+const fromRemote = hash.get('c') === '1';
+const presetName = hash.get('n') ?? '';
 const app = document.getElementById('app')!;
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
@@ -15,7 +18,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 let myId: number | null = null;
 let myKey = sessionStorage.getItem(`gd.gravedad.k.${room}`) || '';
-let myName = localStorage.getItem('gd.jname') || localStorage.getItem('gd.gravedad.n') || '';
+let myName = presetName || localStorage.getItem('gd.jname') || localStorage.getItem('gd.gravedad.n') || '';
+let vibeOn = localStorage.getItem('gd.gravedad.vibe') !== '0';
 let shared: Shared | null = null;
 let online = false;
 let menuOpen = false;
@@ -51,9 +55,9 @@ function cmd(d: Command): void {
 }
 
 function triggerFlip(): void {
-  link.send({ t: 'in', s: 0, x: 0, y: 0, b: false, n: false, k: true });
-  setTimeout(() => link.send({ t: 'in', s: 0, x: 0, y: 0, b: false, n: false, k: false }), 45);
-  if (navigator.vibrate) navigator.vibrate(18);
+  link.send({ t: 'in', s: 0, x: 0, y: 0, b: 0, n: 0, k: 1 });
+  setTimeout(() => link.send({ t: 'in', s: 0, x: 0, y: 0, b: 0, n: 0, k: 0 }), 55);
+  if (vibeOn && navigator.vibrate) navigator.vibrate(18);
   pressPulse = true;
   const zone = document.getElementById('flip-zone');
   if (zone) {
@@ -94,11 +98,11 @@ function render(): void {
     if (seat?.turbo) powerBadges.push('Turbo');
     if (seat && seat.airFlips > 0) powerBadges.push(`Doble x${seat.airFlips}`);
 
-    const bg = !alive && shared.phase === 'play'
-      ? '#161117'
+  const bg = !alive && shared.phase === 'play'
+      ? '#111111'
       : dir === 1
-        ? `linear-gradient(180deg, #0b101c 0%, ${colorHex}33 100%)`
-        : `linear-gradient(0deg, #0b101c 0%, ${colorHex}33 100%)`;
+        ? `linear-gradient(180deg, #111111 0%, ${colorHex}2b 100%)`
+        : `linear-gradient(0deg, #111111 0%, ${colorHex}2b 100%)`;
 
     app.innerHTML = `
       <div class="pad" style="background:${bg}">
@@ -133,10 +137,14 @@ function render(): void {
 
   app.innerHTML = `
     <div class="screen">
-      <div class="head">
-        <div class="title">Gravedad</div>
-        <div class="badge" style="color:${colorHex}">${isLead ? 'Líder ★' : online ? 'En sala' : 'Sin conexión'}</div>
-      </div>
+      <header>
+        <img src="${logoUrl}" alt="galfredev">
+        <div class="head-right">
+          ${fromRemote ? '<a class="back-remote" href="/">← Control</a>' : ''}
+          <span class="badge" style="color:${colorHex}">${isLead ? 'Líder' : online ? 'Conectado' : 'Sin conexión'}</span>
+        </div>
+      </header>
+      <div><span class="tag">Gravedad · 1 botón</span><div class="title">Gravedad</div></div>
 
       ${shared.phase === 'over' ? `
         <div class="box">

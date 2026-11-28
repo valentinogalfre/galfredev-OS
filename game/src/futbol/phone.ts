@@ -4,7 +4,10 @@ import { connect, type Link } from '../net/link';
 import { KITS, cleanAvatar, type Command, type FromRoom, type Shared, type Team, type Wish } from './protocol';
 import { goFull, holdStill } from './touch';
 
-const room = new URLSearchParams(location.hash.slice(1)).get('r') ?? '';
+const hash = new URLSearchParams(location.hash.slice(1));
+const room = hash.get('r') ?? '';
+const fromRemote = hash.get('c') === '1';
+const presetName = hash.get('n') ?? '';
 const store = (key: string, value?: string): string => {
   try {
     if (value !== undefined) localStorage.setItem(`futbol.${key}`, value);
@@ -66,7 +69,7 @@ const STICK_PX: Record<PadPrefs['stickSize'], { ring: number; knob: number; reac
 };
 const KICK_PX: Record<PadPrefs['kickSize'], number> = { s: 112, m: 140, l: 168 };
 
-const head = () => `<header><img src="${logoUrl}" alt="galfredev"><span class="tag ${online ? 'up' : ''}"><i></i>${online ? 'Conectado' : 'Sin conexión'}</span></header>`;
+const head = () => `<header><img src="${logoUrl}" alt="galfredev"><div class="head-right">${fromRemote ? '<a class="back-remote" href="/">← Control</a>' : ''}<span class="tag ${online ? 'up' : ''}"><i></i>${online ? 'Conectado' : 'Sin conexión'}</span></div></header>`;
 const command = (c: Command | Wish) => link?.send({ t: 'cmd', d: c });
 
 function join(name: string): void {
@@ -415,3 +418,4 @@ holdStill();
 goFull();
 render();
 if (room && store('room') === room && store('key') && store('name')) join(store('name'));
+else if (room && fromRemote && (presetName || store('name'))) join(presetName || store('name'));

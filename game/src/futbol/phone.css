@@ -14,6 +14,8 @@ h1 { font: 800 34px/1.05 'Archivo', system-ui, sans-serif; letter-spacing: -.01e
 p { margin: 8px 0 0; color: var(--tenue); }
 header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--linea); }
 header img { height: 18px; display: block; }
+header .head-right { display: flex; align-items: center; gap: 12px; }
+header .back-remote { color: var(--cinta); text-decoration: none; font: 700 12px/1 'Geist Mono', monospace; letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--linea); padding: 6px 10px; }
 header .tag i { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--tenue); }
 header .tag.up i { background: var(--hueso); }
 
