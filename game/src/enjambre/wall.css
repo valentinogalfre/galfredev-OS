@@ -116,7 +116,8 @@ h1 { font: 800 46px/1 'Archivo', sans-serif; letter-spacing: -.02em; margin-bott
 .bsod b { display: block; font: 800 9vw/1 'Archivo', sans-serif; margin-bottom: 4vh; }
 .cartas { display: flex; margin-top: 6px; }
 .carta { flex: 1; margin-right: 6px; padding: 6px 8px; border: 1px solid var(--linea); border-left: 4px solid var(--c); font: 700 13px/1.2 'Instrument Sans', sans-serif; text-align: left; }
-.carta { border-top: 2px solid var(--r); }
+.carta { border-left-color: var(--r); }
+.carta small b { font-weight: 500; color: var(--c); }
 .carta small i { font-style: normal; color: var(--r); }
 .carta.r2 { background: rgba(163, 113, 247, .12); }
 .carta.r3 { background: rgba(228, 163, 43, .16); }

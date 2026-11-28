@@ -158,7 +158,8 @@ input[type="text"]:focus { border-color: var(--hueso); outline: 0; }
 .cardx small { display: block; font: 500 10px/1 'Geist Mono', monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--c); margin-bottom: 6px; }
 .cardx b { display: block; font: 800 20px/1.1 'Archivo', sans-serif; margin-bottom: 4px; }
 .cardx.evo { background: #26200f; }
-.cardx { border-top: 2px solid var(--r); }
+.cardx { border-left-color: var(--r); }
+.cardx small span { color: var(--c); }
 .cardx small { display: flex; justify-content: space-between; }
 .cardx small i { font-style: normal; color: var(--r); }
 .cardx em { display: block; margin-top: 6px; font-style: normal; font-weight: 700; color: var(--r); }

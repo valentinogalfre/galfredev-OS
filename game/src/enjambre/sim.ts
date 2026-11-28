@@ -1101,6 +1101,7 @@ export class EnjambreSim {
       if (s.alive) continue;
       s.alive = true; s.kind = kind; s.owner = owner; s.x = x; s.y = y; s.vx = vx; s.vy = vy;
       s.dmg = dmg; s.r = r; s.life = life; s.pierce = pierce; s.target = target; s.last = 0; s.flags = flags;
+      this.emit({ t: 'fire', x, y, x2: vx, y2: vy, c: kind });
       return;
     }
   }
@@ -1357,6 +1358,7 @@ export class EnjambreSim {
           const owner = s.owner;
           if (s.pierce > 0 && s.kind !== 4) s.pierce--;
           else if (s.kind !== 4 || !(s.flags & 4)) done = true;
+          this.emit({ t: 'imp', x: s.x, y: s.y, c: s.kind });
           this.hit(e, dmg, owner);
           break;
         }

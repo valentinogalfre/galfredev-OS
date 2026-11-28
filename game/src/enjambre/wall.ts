@@ -200,7 +200,9 @@ function handleCommand(id: number, cmd: Command): void {
   } else if (cmd.a === 'difficulty' && isLead && phase === 'lobby') {
     if (DIFFICULTIES.some((d) => d.id === cmd.difficulty)) difficulty = cmd.difficulty;
   } else if (cmd.a === 'pick' && sim && phase === 'pick') {
-    if (sim.choose(id, cmd.i | 0)) sound.pick();
+    const seat = sim.byId(id);
+    const card = seat ? seat.cards[cmd.i | 0] : undefined;
+    if (sim.choose(id, cmd.i | 0)) sound.pick(card ? card.rarity : 0);
     syncPhase();
   } else if (cmd.a === 'reroll' && sim && phase === 'pick') sim.reroll(id);
   else if ((cmd.a === 'start' && isLead && phase === 'lobby') || (cmd.a === 'again' && isLead && (phase === 'over' || phase === 'won'))) {
@@ -351,7 +353,7 @@ function cardHtml(c: Card): string {
   const t = cardText(c);
   if (!t) return '';
   const rar = RARITIES[c.rarity] || RARITIES[0];
-  return `<div class="carta r${c.rarity}" style="--c:${t.color};--r:${rar.color}"><small>${t.from} · <i>${c.kind === 'evo' ? 'EVOLUCIÓN' : rar.name}</i></small>${t.title}</div>`;
+  return `<div class="carta r${c.rarity}" style="--c:${t.color};--r:${rar.color}"><small><b>${t.from}</b> · <i>${c.kind === 'evo' ? 'EVOLUCIÓN' : rar.name}</i></small>${t.title}</div>`;
 }
 
 function renderOverlay(): void {
@@ -502,19 +504,30 @@ function onEvent(e: SimEvent): void {
       if (big || e.c) { fx.ring(x, z, (e.r || 1) * 3, DIE_COLOR[e.k || 'bug'], 0.5); shake = Math.max(shake, big ? 0.6 : 0.25); sound.boom(); } else sound.die();
       break;
     }
-    case 'hit': popNumber(x, z, String(e.d), !!e.c); break;
+    case 'hit': popNumber(x, z, String(e.d), !!e.c); if (e.c) { fx.burst(x, 1, z, 8, 0xffe08a, 9, 0.45); sound.crit(); } break;
+    case 'fire': {
+      // El fogonazo: una chispa en la boca y un trazo corto hacia donde sale.
+      const k = e.c || 0;
+      const sp = Math.hypot(e.x2 || 0, e.y2 || 1) || 1;
+      const len = k === 1 ? 0.9 : 1.6;
+      fx.bolt(x, z, x + ((e.x2 || 0) / sp) * len, z + ((e.y2 || 0) / sp) * len, SHOT_HEX[k], 0.5, 0.09, 0.9);
+      fx.burst(x, 0.9, z, 3, SHOT_HEX[k], 4, 0.35, 0.2);
+      sound.fire(k);
+      break;
+    }
+    case 'imp': fx.burst(x, 0.9, z, 5, SHOT_HEX[e.c || 0], 7, 0.4, 0.4); sound.impact(); break;
     case 'gem': fx.burst(x, 0.4, z, 3, e.c ? 0x4fd97a : 0x38e8ff, 3, 0.35); sound.gem(); break;
     case 'hurt': shake = Math.max(shake, 0.35); fx.burst(x, 1, z, 10, 0xff4438, 6, 0.5); sound.hurt(); break;
     case 'down': fx.ring(x, z, 4, 0xff4438, 0.7); say('COMPAÑERO CAÍDO', 'Párense al lado para levantarlo'); break;
     case 'up': fx.ring(x, z, 3, 0x4fd97a, 0.6); fx.burst(x, 1, z, 24, 0x4fd97a, 8, 0.6); sound.pick(); break;
     case 'dash': fx.burst(x, 0.6, z, 10, 0xf1ede6, 4, 0.5, 0.3); sound.dash(); break;
     case 'ult': fx.ring(x, z, 9, 0xe4a32b, 0.7); fx.ring(x, z, 5, 0xf1ede6, 0.5); fx.burst(x, 1, z, 50, 0xe4a32b, 12, 0.8); shake = 0.5; sound.ult(); break;
-    case 'nova': fx.ring(x, z, e.r || 3, SKILL_COLOR[e.c || 0], 0.4); if (e.s === 'cuac') sound.quack(); else if ((e.r || 0) > 4) sound.zap(); break;
+    case 'nova': fx.ring(x, z, e.r || 3, SKILL_COLOR[e.c || 0], 0.4); if (e.s === 'cuac') sound.quack(); else if ((e.r || 0) > 2.5) sound.pulse(); break;
     case 'boom': fx.ring(x, z, e.r || 2, SKILL_COLOR[e.c || 0], 0.35); fx.burst(x, 0.5, z, 14, SKILL_COLOR[e.c || 0], 9, 0.7); shake = Math.max(shake, 0.2); sound.boom(); break;
     case 'zap': fx.zap(e.p || [], 0xffa27a); sound.zap(); break;
-    case 'beam': fx.bolt(x, z, e.x2 || 0, e.y2 || 0, 0xffd27a, 0.7, 0.22); fx.bolt(x, z, e.x2 || 0, e.y2 || 0, 0xffffff, 0.2, 0.22); fx.burst(e.x2 || 0, 0.8, e.y2 || 0, 10, 0xe4a32b, 7, 0.6); sound.zap(); break;
-    case 'slash': fx.bolt(x, z, e.x2 || 0, e.y2 || 0, 0xf1ede6, 1.1, 0.14, 0.7); break;
-    case 'mark': fx.ring(x, z, 1.6, 0x635bff, 0.5); break;
+    case 'beam': fx.bolt(x, z, e.x2 || 0, e.y2 || 0, 0xffd27a, 0.7, 0.22); fx.bolt(x, z, e.x2 || 0, e.y2 || 0, 0xffffff, 0.2, 0.22); fx.burst(e.x2 || 0, 0.8, e.y2 || 0, 10, 0xe4a32b, 7, 0.6); sound.laser(); break;
+    case 'slash': sound.slash(); fx.burst(e.x2 || 0, 0.8, e.y2 || 0, 6, 0xf1ede6, 6, 0.4); fx.bolt(x, z, e.x2 || 0, e.y2 || 0, 0xf1ede6, 1.1, 0.14, 0.7); break;
+    case 'mark': fx.ring(x, z, 1.6, 0x635bff, 0.5); fx.burst(x, 1.4, z, 6, 0x635bff, 3, 0.4); sound.mark(); break;
     case 'spark': fx.burst(x, 1, z, 4, SKILL_COLOR[e.c || 0], 4, 0.4); break;
     case 'lvl': sound.level(); for (const p of sim!.players) { fx.ring(p.x, p.y, 4, 0xe4a32b, 0.6); fx.burst(p.x, 1, p.y, 20, 0xe4a32b, 7, 0.6); } break;
     case 'boss': say(SECTORS[sim!.sector].boss, 'Despertó el jefe del sector'); shake = 0.8; sound.boss(); fx.ring(x, z, 12, 0xff4438, 1); break;
@@ -548,6 +561,9 @@ const prevY = new Float32Array(MAX_ENEMIES);
 const counts = {} as Record<EnemyKind, number>;
 const SHOT_COLOR: readonly (readonly [number, number, number])[] = [[1, 0.95, 0.85], [0.4, 0.75, 1], [0.2, 0.9, 1], [0.64, 0.44, 0.97], [0.64, 0.44, 0.97], [1, 0.8, 0.3]];
 const SHOT_SIZE = [1, 0.9, 0.6, 1.1, 0.6, 1.5];
+const SHOT_HEX = SHOT_COLOR.map((c) => new THREE.Color(c[0], c[1], c[2]).getHex());
+/** Cuánto se estira cada tiro: los rápidos son trazos y el misil, un cuerpo corto. */
+const SHOT_LEN = [2.6, 1.3, 2.2, 1.6, 1.4, 2.4];
 
 function put(mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, angle: number, sx: number, sy: number, sz: number, a: number, b: number, c: number, d: number): void {
   q.setFromAxisAngle(up, angle);
@@ -693,7 +709,9 @@ function drawWorld(dt: number, t: number): void {
     if (!s.alive) continue;
     const c = SHOT_COLOR[s.kind];
     const k = SHOT_SIZE[s.kind];
-    put(shots, n++, s.x, 0.9, s.y, Math.atan2(s.vx, s.vy), k, k, k * 1.6, c[0], c[1], c[2], 0);
+    put(shots, n++, s.x, 0.9, s.y, Math.atan2(s.vx, s.vy), k, k, k * SHOT_LEN[s.kind], c[0], c[1], c[2], 0);
+    // La estela: una chispa quieta cada dos cuadros, alternando entre tiros para repartir el gasto.
+    if (((tick + i) & 1) === 0) fx.burst(s.x, 0.9, s.y, 1, SHOT_HEX[s.kind], s.kind === 1 ? 1.2 : 0.4, s.kind === 1 ? 0.5 : 0.3, 0);
   }
   flush(shots, n);
   n = 0;
@@ -767,6 +785,7 @@ let frames = 0;
 let since = last;
 let slow = 0;
 let clock = 0;
+let tick = 0;
 const showFps = query.has('fps');
 
 function loop(now: number): void {
@@ -774,6 +793,7 @@ function loop(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   clock += dt;
+  tick++;
   UNIFORMS.uTime.value = clock;
 
   if (sim && (phase === 'play' || phase === 'pick')) {
