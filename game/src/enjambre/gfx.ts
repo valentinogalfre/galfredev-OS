@@ -1,0 +1,416 @@
+/** Lo que comparte todo lo que se dibuja en Enjambre: los modelos, el material y las texturas. */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import modelsUrl from '../assets/enjambre.glb?url';
+
+/** Lo que cambia cuadro a cuadro y leen todos los materiales. */
+export const UNIFORMS = {
+  uTime: { value: 0 },
+  /** El centro del grupo: de ahí sale la luz. */
+  uFocus: { value: new THREE.Vector2() },
+  /** Hasta dónde llega esa luz, en metros. */
+  uReach: { value: 26 },
+};
+
+const VERT = /* glsl */ `
+attribute vec4 aColor;
+#ifdef USE_INSTANCING
+attribute vec4 aInst;
+#endif
+uniform float uTime;
+uniform float uWobble;
+uniform vec3 uTeam;
+varying vec3 vColor;
+varying float vGlow;
+varying float vFlash;
+varying vec3 vNormal;
+varying vec2 vGround;
+void main() {
+  vec3 p = position;
+  float flash = 0.0;
+  mat4 world = modelMatrix;
+  #ifdef USE_INSTANCING
+  world = modelMatrix * instanceMatrix;
+  flash = aInst.x;
+  // El bicho camina: se hamaca y sube y baja, cada uno a su tiempo.
+  float t = uTime * uWobble + aInst.y * 6.283;
+  p.y += abs(sin(t)) * 0.07 * uWobble * step(0.01, p.y) / 10.0;
+  p.x += sin(t + p.z * 4.0) * 0.012 * uWobble;
+  #endif
+  vec4 wp = world * vec4(p, 1.0);
+  vNormal = normalize(mat3(world) * normal);
+  vec3 c = aColor.rgb;
+  if (c.r > 0.9 && c.g < 0.05 && c.b > 0.9) c = uTeam;
+  vColor = c;
+  vGlow = 1.0 - aColor.a;
+  vFlash = flash;
+  vGround = wp.xz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+
+const FRAG = /* glsl */ `
+uniform vec2 uFocus;
+uniform float uReach;
+uniform float uDim;
+varying vec3 vColor;
+varying float vGlow;
+varying float vFlash;
+varying vec3 vNormal;
+varying vec2 vGround;
+void main() {
+  vec3 n = normalize(vNormal);
+  float sun = max(dot(n, normalize(vec3(-0.35, 0.8, 0.5))), 0.0);
+  vec3 sky = mix(vec3(0.16, 0.17, 0.24), vec3(0.5, 0.56, 0.7), n.y * 0.5 + 0.5);
+  vec3 lit = vColor * (sky + sun * vec3(1.15, 1.05, 0.9));
+  float d = distance(vGround, uFocus);
+  float near = 1.0 - smoothstep(uReach * 0.45, uReach, d);
+  lit *= 0.16 + 0.84 * near;
+  vec3 col = mix(lit, vColor * 1.7 * (0.5 + 0.5 * near), vGlow);
+  col = mix(col, vec3(1.0), vFlash) * uDim;
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+/** El material de todos los modelos. [wobble] es qué tan rápido camina (0, quieto). */
+export function modelMaterial(wobble = 0, team = 0xff00ff): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    uniforms: {
+      uTime: UNIFORMS.uTime,
+      uFocus: UNIFORMS.uFocus,
+      uReach: UNIFORMS.uReach,
+      uWobble: { value: wobble },
+      uTeam: { value: new THREE.Color(team) },
+      uDim: { value: 1 },
+    },
+  });
+}
+
+export type Models = Record<string, THREE.BufferGeometry>;
+
+/** Carga los modelos y devuelve cada malla por su nombre, ya en su lugar respecto del origen de la pieza. */
+export async function loadModels(): Promise<{ geo: Models; pivot: Record<string, THREE.Vector3> }> {
+  const gltf = await new GLTFLoader().loadAsync(modelsUrl);
+  const geo: Models = {};
+  const pivot: Record<string, THREE.Vector3> = {};
+  gltf.scene.traverse((node) => {
+    const mesh = node as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const g = mesh.geometry;
+    const color = g.getAttribute('color');
+    if (color) {
+      g.setAttribute('aColor', color);
+      g.deleteAttribute('color');
+    }
+    geo[mesh.name] = g;
+    pivot[mesh.name] = mesh.position.clone();
+  });
+  return { geo, pivot };
+}
+
+/** Un instanciado listo para llenar: con su atributo de destello y fase, y sin recorte por cámara. */
+export function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number): THREE.InstancedMesh {
+  const g = geometry.clone();
+  g.setAttribute('aInst', new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4));
+  const mesh = new THREE.InstancedMesh(g, material, count);
+  mesh.count = 0;
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  (g.getAttribute('aInst') as THREE.InstancedBufferAttribute).setUsage(THREE.DynamicDrawUsage);
+  return mesh;
+}
+
+/** Un material sin luz y con color por instancia, para lo que brilla: tiros, gemas, orbes. */
+export function glowMaterial(additive = true): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: /* glsl */ `
+      attribute vec4 aInst;
+      uniform float uTime;
+      varying vec3 vColor;
+      varying float vEdge;
+      void main() {
+        vColor = aInst.rgb;
+        vec3 p = position;
+        float a = uTime * aInst.w;
+        p.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.xz;
+        vEdge = normal.y * 0.5 + 0.5;
+        gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vColor;
+      varying float vEdge;
+      void main() {
+        gl_FragColor = vec4(vColor * (0.7 + 0.6 * vEdge), 1.0);
+        #include <colorspace_fragment>
+      }`,
+    uniforms: { uTime: UNIFORMS.uTime },
+    transparent: additive,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    depthWrite: !additive,
+  });
+}
+
+let glowTex: THREE.Texture | null = null;
+
+/** Un resplandor redondo, para partículas y halos. */
+export function glowTexture(): THREE.Texture {
+  if (glowTex) return glowTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.25, 'rgba(255,255,255,.7)');
+  g.addColorStop(0.6, 'rgba(255,255,255,.16)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  glowTex = new THREE.CanvasTexture(c);
+  return glowTex;
+}
+
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+
+/** El piso del datacenter: placas técnicas con juntas, tornillos y una rejilla cada tanto. */
+export function floorTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#2b2c33';
+  ctx.fillRect(0, 0, 512, 512);
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let ty = 0; ty < 4; ty++) {
+    for (let tx = 0; tx < 4; tx++) {
+      const x = tx * 128;
+      const y = ty * 128;
+      const shade = 40 + Math.floor(rnd() * 12);
+      ctx.fillStyle = `rgb(${shade},${shade + 1},${shade + 8})`;
+      ctx.fillRect(x + 2, y + 2, 124, 124);
+      ctx.fillStyle = 'rgba(255,255,255,.05)';
+      ctx.fillRect(x + 2, y + 2, 124, 2);
+      ctx.fillRect(x + 2, y + 2, 2, 124);
+      ctx.fillStyle = 'rgba(0,0,0,.35)';
+      ctx.fillRect(x + 2, y + 124, 124, 2);
+      ctx.fillRect(x + 124, y + 2, 2, 124);
+      ctx.fillStyle = 'rgba(0,0,0,.5)';
+      for (const [sx, sy] of [[12, 12], [116, 12], [12, 116], [116, 116]]) {
+        ctx.beginPath();
+        ctx.arc(x + sx, y + sy, 3, 0, 7);
+        ctx.fill();
+      }
+      const kind = rnd();
+      if (kind < 0.22) {
+        ctx.fillStyle = 'rgba(0,0,0,.55)';
+        for (let i = 0; i < 7; i++) ctx.fillRect(x + 28, y + 30 + i * 10, 72, 5);
+      } else if (kind < 0.34) {
+        ctx.strokeStyle = 'rgba(228,163,43,.5)';
+        ctx.lineWidth = 6;
+        ctx.setLineDash([12, 10]);
+        ctx.strokeRect(x + 22, y + 22, 84, 84);
+        ctx.setLineDash([]);
+      } else if (kind < 0.5) {
+        ctx.strokeStyle = 'rgba(56,232,255,.22)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x + 2, y + 64);
+        ctx.lineTo(x + 50, y + 64);
+        ctx.lineTo(x + 78, y + 36);
+        ctx.lineTo(x + 126, y + 36);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 26; i++) {
+        ctx.fillStyle = `rgba(0,0,0,${0.04 + rnd() * 0.08})`;
+        ctx.fillRect(x + rnd() * 120, y + rnd() * 120, 2 + rnd() * 10, 1 + rnd() * 3);
+      }
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/**
+ * El frente de las paredes, cuatro estilos apilados: rack de servidores, caños de refrigeración, paneles
+ * de red y blindaje del kernel. El alfa marca los leds: el material los hace titilar.
+ */
+export function wallTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 1024;
+  const ctx = c.getContext('2d')!;
+  let seed = 5;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const leds: [number, number, number, number, string][] = [];
+  const led = (x: number, y: number, w: number, h: number, color: string) => leds.push([x, y, w, h, color]);
+  for (let s = 0; s < 4; s++) {
+    const y0 = s * 256;
+    ctx.fillStyle = ['#1c1d22', '#1a2530', '#221a2c', '#2a1618'][s];
+    ctx.fillRect(0, y0, 256, 256);
+    if (s === 0) {
+      for (let col = 0; col < 2; col++) {
+        const x = col * 128;
+        ctx.fillStyle = '#0f1013';
+        ctx.fillRect(x + 6, y0 + 8, 116, 240);
+        for (let u = 0; u < 9; u++) {
+          const y = y0 + 14 + u * 26;
+          ctx.fillStyle = u % 3 === 2 ? '#2a2c34' : '#22242b';
+          ctx.fillRect(x + 10, y, 108, 22);
+          ctx.fillStyle = '#0a0a0c';
+          for (let v = 0; v < 6; v++) ctx.fillRect(x + 40 + v * 12, y + 5, 8, 12);
+          led(x + 15, y + 5, 5, 4, rnd() < 0.2 ? '#e4a32b' : '#3ecf8e');
+          led(x + 24, y + 5, 5, 4, rnd() < 0.12 ? '#ff4438' : '#38e8ff');
+          if (rnd() < 0.5) led(x + 15, y + 13, 14, 3, '#38e8ff');
+        }
+      }
+    } else if (s === 1) {
+      for (let p = 0; p < 4; p++) {
+        const y = y0 + 10 + p * 62;
+        const g = ctx.createLinearGradient(0, y, 0, y + 46);
+        g.addColorStop(0, '#5d7d92');
+        g.addColorStop(0.4, '#2f4758');
+        g.addColorStop(1, '#152330');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, y, 256, 46);
+        ctx.fillStyle = '#0d1820';
+        for (const fx of [40, 168]) ctx.fillRect(fx, y - 4, 18, 54);
+        led(100, y + 18, 40, 6, '#38e8ff');
+      }
+    } else if (s === 2) {
+      for (let r = 0; r < 4; r++) {
+        for (let col = 0; col < 4; col++) {
+          const x = col * 64 + 6;
+          const y = y0 + r * 64 + 6;
+          ctx.fillStyle = '#15101c';
+          ctx.fillRect(x, y, 52, 52);
+          ctx.strokeStyle = '#3a2b4d';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 1, y + 1, 50, 50);
+          for (let k = 0; k < 4; k++) {
+            ctx.fillStyle = '#07050a';
+            ctx.fillRect(x + 6 + k * 11, y + 30, 8, 10);
+            led(x + 7 + k * 11, y + 22, 6, 4, rnd() < 0.5 ? '#ff3df0' : '#38e8ff');
+          }
+          led(x + 6, y + 8, 40, 3, '#ff3df0');
+        }
+      }
+    } else {
+      for (let r = 0; r < 2; r++) {
+        for (let col = 0; col < 2; col++) {
+          const x = col * 128 + 6;
+          const y = y0 + r * 128 + 6;
+          ctx.fillStyle = '#1b0e10';
+          ctx.fillRect(x, y, 116, 116);
+          ctx.strokeStyle = '#4a2326';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(x + 2, y + 2, 112, 112);
+          ctx.beginPath();
+          ctx.moveTo(x + 8, y + 8);
+          ctx.lineTo(x + 108, y + 108);
+          ctx.moveTo(x + 108, y + 8);
+          ctx.lineTo(x + 8, y + 108);
+          ctx.stroke();
+          led(x + 46, y + 52, 24, 12, '#ff4438');
+        }
+      }
+    }
+    ctx.fillStyle = 'rgba(0,0,0,.45)';
+    ctx.fillRect(0, y0 + 246, 256, 10);
+  }
+  // Los leds van al final, con el alfa en casi cero: así el material sabe cuáles son.
+  const img = ctx.getImageData(0, 0, 256, 1024);
+  const paint = document.createElement('canvas').getContext('2d')!;
+  for (const [x, y, w, h, color] of leds) {
+    paint.fillStyle = color;
+    paint.fillRect(0, 0, 1, 1);
+    const px = paint.getImageData(0, 0, 1, 1).data;
+    for (let j = y; j < y + h; j++) {
+      for (let i = x; i < x + w; i++) {
+        const o = (j * 256 + i) * 4;
+        img.data[o] = px[0];
+        img.data[o + 1] = px[1];
+        img.data[o + 2] = px[2];
+        img.data[o + 3] = 40;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.premultiplyAlpha = false;
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearFilter;
+  return t;
+}
+
+/** El material del piso y de las paredes: una textura, el color del vértice y la luz del grupo. */
+export function stageMaterial(map: THREE.Texture, leds: boolean): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: /* glsl */ `
+      attribute vec3 aTint;
+      varying vec2 vUv;
+      varying vec3 vTint;
+      varying vec2 vGround;
+      varying float vUp;
+      void main() {
+        vUv = uv;
+        vTint = aTint;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vGround = wp.xz;
+        vUp = normal.y;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform vec2 uFocus;
+      uniform float uReach;
+      uniform float uTime;
+      varying vec2 vUv;
+      varying vec3 vTint;
+      varying vec2 vGround;
+      varying float vUp;
+      void main() {
+        vec4 tex = texture2D(uMap, vUv);
+        float d = distance(vGround, uFocus);
+        float near = 1.0 - smoothstep(uReach * 0.45, uReach, d);
+        vec3 col = tex.rgb * vTint * (0.14 + 0.86 * near) * (0.75 + 0.45 * vUp);
+        ${leds ? `
+        float isLed = 1.0 - step(0.5, tex.a);
+        float blink = 0.55 + 0.45 * sin(uTime * 3.0 + floor(vGround.x * 1.7) * 2.3 + floor(vUv.y * 40.0) * 1.3);
+        col = mix(col, tex.rgb * (1.2 + blink) * (0.35 + 0.65 * near), isLed);` : ''}
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }`,
+    uniforms: { uMap: { value: map }, uFocus: UNIFORMS.uFocus, uReach: UNIFORMS.uReach, uTime: UNIFORMS.uTime },
+  });
+}
+
+/** Una textura con un cartel pintado: para los sponsors del piso. */
+export function boardTexture(name: string, tag: string, accent: string): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#111111';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = 'rgba(241,237,230,.3)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(2, 2, 508, 124);
+  ctx.fillStyle = accent;
+  ctx.fillRect(0, 0, 14, 128);
+  ctx.fillStyle = '#f1ede6';
+  ctx.font = '800 64px Archivo, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(name, 36, 54);
+  ctx.fillStyle = accent;
+  ctx.font = '500 22px "Geist Mono", monospace';
+  ctx.fillText(tag, 38, 104);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export { hex };
