@@ -1,0 +1,378 @@
+/** El celular de Enjambre: un trackpad para moverse, dos botones y las cartas de mejora. */
+import './phone.css';
+import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
+import { connect } from '../net/link';
+import { goFull, holdStill } from '../futbol/touch';
+import { DIFFICULTIES, HEROES, ITEMS, SECTORS, SKILLS, type Card, type Command, type Difficulty, type FromRoom, type HeroId, type SeatState, type Shared } from './protocol';
+
+holdStill();
+goFull();
+
+const hash = new URLSearchParams(location.hash.slice(1));
+const room = hash.get('r') ?? '';
+const fromRemote = hash.get('c') === '1';
+const app = document.getElementById('app')!;
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const store = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
+const buzz = (ms: number) => { if (navigator.vibrate) navigator.vibrate(ms); };
+
+let myId: number | null = null;
+let myKey = sessionStorage.getItem(`gd.enjambre.k.${room}`) || '';
+let myName = hash.get('n') || localStorage.getItem('gd.jname') || '';
+let lefty = localStorage.getItem('gd.enjambre.lefty') === '1';
+let shared: Shared | null = null;
+let online = false;
+let menuOpen = false;
+let screen = '';
+/** Lo que ya se dibujó en la pantalla de cartas: no se redibuja si no cambió, para no perder un toque. */
+let drawn = '';
+let joyX = 0;
+let joyY = 0;
+let dashing = false;
+let ulting = false;
+let wasDown = false;
+
+const link = connect<FromRoom>(
+  () => ({ t: 'join', room, name: myName || 'Jugador', key: myKey }),
+  (msg) => {
+    if (msg.t === 'joined') {
+      myId = msg.id;
+      myKey = msg.key;
+      if (!myName) myName = msg.name;
+      try { sessionStorage.setItem(`gd.enjambre.k.${room}`, myKey); } catch { /* sin almacenamiento */ }
+      const hero = localStorage.getItem('gd.enjambre.hero');
+      if (hero) cmd({ a: 'hero', hero: hero as HeroId });
+      render();
+    } else if (msg.t === 'all') {
+      shared = msg.d;
+      render();
+    }
+  },
+  (up) => {
+    online = up;
+    render();
+  },
+);
+
+function cmd(d: Command): void {
+  link.send({ t: 'cmd', d });
+}
+
+function sendInput(): void {
+  if (!shared || shared.phase !== 'play') return;
+  link.send({ t: 'in', s: 0, x: Math.round(joyX * 100) / 100, y: Math.round(joyY * 100) / 100, b: 0, n: dashing ? 1 : 0, k: ulting ? 1 : 0 });
+}
+setInterval(sendInput, 40);
+
+function me(): SeatState | undefined {
+  if (!shared || myId === null) return undefined;
+  return shared.seats.find((s) => s.id === myId);
+}
+
+function cardHtml(c: Card, i: number): string {
+  if (c.kind === 'heal') return `<button class="cardx" data-card="${i}" style="--c:#4fd97a"><small>Mantenimiento</small><b>Reparar</b>Recuperás la mitad de la vida</button>`;
+  if (c.kind === 'item') {
+    const it = ITEMS.find((x) => x.id === c.id);
+    if (!it) return '';
+    return `<button class="cardx" data-card="${i}" style="--c:#f1ede6"><small>Objeto · nivel ${c.level}</small><b>${it.name}</b>${it.per}</button>`;
+  }
+  const sk = SKILLS.find((x) => x.id === c.id);
+  if (!sk) return '';
+  if (c.kind === 'evo') return `<button class="cardx evo" data-card="${i}" style="--c:${sk.color}"><small>${sk.sponsor} · evolución</small><b>${sk.evo}</b>${sk.evoDesc}</button>`;
+  return `<button class="cardx" data-card="${i}" style="--c:${sk.color}"><small>${sk.sponsor} · ${c.level === 1 ? 'nueva' : `nivel ${c.level}`}</small><b>${sk.name}</b>${c.level === 1 ? sk.desc : sk.levels[c.level - 2]}</button>`;
+}
+
+function render(): void {
+  if (!shared) {
+    screen = 'wait';
+    app.innerHTML = `<div class="screen"><div class="box"><div class="title">Enjambre</div><div style="margin-top:8px;opacity:.75">${online ? 'Entrando a la sala…' : 'Buscando el proyector…'}</div></div></div>`;
+    return;
+  }
+  document.body.classList.toggle('playing', shared.phase === 'play');
+  const seat = me();
+  const isLead = myId !== null && shared.lead === myId;
+  if (shared.phase === 'play' && seat) {
+    if (screen !== 'play') {
+      screen = 'play';
+      drawPad(seat, isLead);
+    }
+    updatePad(seat);
+    return;
+  }
+  if (shared.phase === 'pick' && seat) {
+    screen = 'pick';
+    const why = shared.pickWhy === 'cofre' ? 'Cofre escondido' : shared.pickWhy === 'token' ? 'Cayó el jefe' : `Nivel ${shared.level}`;
+    const key = `pick|${seat.picked}|${JSON.stringify(seat.cards)}|${seat.rerolls}`;
+    if (key !== drawn) {
+      drawn = key;
+      buzz(30);
+      app.innerHTML = `
+        <div class="screen">
+          <div class="head" style="display:flex;justify-content:space-between;align-items:center">
+            <div><span class="tag">${why}</span><div class="title">Elegí tu mejora</div></div>
+            <div class="badge" id="pick-time">${shared.pickTime} s</div>
+          </div>
+          ${seat.picked
+            ? '<div class="box" style="text-align:center;font-size:16px">Listo. Esperando al resto…</div>'
+            : `<div class="cards">${seat.cards.map(cardHtml).join('')}</div>
+               <button class="btn" id="reroll" ${seat.rerolls > 0 ? '' : 'disabled style="opacity:.4"'}>Cambiar cartas (${seat.rerolls})</button>`}
+        </div>`;
+      app.querySelectorAll<HTMLElement>('[data-card]').forEach((node) => {
+        node.onclick = () => { buzz(15); cmd({ a: 'pick', i: Number(node.dataset.card) }); };
+      });
+      const reroll = document.getElementById('reroll');
+      if (reroll) reroll.onclick = () => cmd({ a: 'reroll' });
+    } else {
+      const time = document.getElementById('pick-time');
+      if (time) time.textContent = `${shared.pickTime} s`;
+    }
+    return;
+  }
+  drawn = '';
+  drawLobby(seat, isLead);
+}
+
+function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
+  const s = shared!;
+  const key = `${s.phase}|${isLead}|${online}|${s.difficulty}|${seat ? `${seat.hero}${seat.name}${seat.color}` : 'x'}|${s.seats.length}|${lefty}`;
+  if (screen === 'lobby' && key === drawn) return;
+  // Mientras se escribe el nombre no se redibuja: se perdería lo escrito.
+  if (screen === 'lobby' && document.activeElement && document.activeElement.id === 'name-in') return;
+  screen = 'lobby';
+  drawn = key;
+  const ended = s.phase === 'over' || s.phase === 'won';
+  const full = !seat && myId !== null;
+  app.innerHTML = `
+    <div class="screen">
+      <header>
+        <img src="${logoUrl}" alt="galfredev">
+        <div class="head-right">
+          ${fromRemote ? '<a class="back-remote" href="/">← Control</a>' : ''}
+          <span class="badge" style="color:${seat ? hex(seat.color) : '#f1ede6'}">${isLead ? 'Líder' : online ? 'Conectado' : 'Sin conexión'}</span>
+        </div>
+      </header>
+      <div><span class="tag">Cooperativo · hasta 4</span><div class="title">Enjambre</div></div>
+      ${full ? '<div class="box">La sala ya tiene cuatro jugadores. Mirá la partida desde el sillón.</div>' : ''}
+      ${ended ? `
+        <div class="box">
+          <div class="label">${s.phase === 'won' ? 'Datacenter recuperado' : `Cayeron en ${SECTORS[s.sector].name}`}</div>
+          <div style="font-size:19px;font-weight:600;margin-bottom:6px">Nivel ${s.level} · ${seat ? seat.kills : 0} bajas · ${s.secrets} secretos</div>
+          ${isLead ? '<button class="btn primary" id="again">Jugar otra vez</button><button class="btn" id="to-lobby" style="width:100%;margin-top:8px">Volver a la sala</button>' : '<div style="opacity:.75">Esperando al líder…</div>'}
+        </div>` : ''}
+      ${seat ? `
+      <div class="box">
+        <div class="label">Tu nombre</div>
+        <div class="row">
+          <input type="text" id="name-in" maxlength="14" value="${esc(seat.name)}" placeholder="Tu nombre">
+          <button class="btn" id="save-name">Guardar</button>
+        </div>
+      </div>` : ''}
+      ${seat && s.phase === 'lobby' ? `
+      <div class="box">
+        <div class="label">Tu personaje</div>
+        <div class="heroes">${HEROES.map((h) => `<button class="hero ${seat.hero === h.id ? 'on' : ''}" data-hero="${h.id}"><b>${h.name}</b><small>${h.role}</small>${h.passive}</button>`).join('')}</div>
+      </div>` : ''}
+      <div class="box">
+        <div class="label">Cómo se juega</div>
+        <div class="legend" style="margin-bottom:10px">
+          <div><b>TRACKPAD</b> Arrastrá para moverte</div>
+          <div><b>ATAQUES</b> Salen solos</div>
+          <div><b>ESQUIVE</b> Impulso sin daño; rompe paredes rajadas</div>
+          <div><b>DEFINITIVA</b> Se carga matando bichos</div>
+        </div>
+        <div class="row">
+          <button class="btn ${!lefty ? 'on' : ''}" id="hand-r">Diestro</button>
+          <button class="btn ${lefty ? 'on' : ''}" id="hand-l">Zurdo</button>
+        </div>
+      </div>
+      ${isLead && s.phase === 'lobby' ? `
+        <div class="box">
+          <div class="label">Dificultad</div>
+          <div class="row">${DIFFICULTIES.map((d) => `<button class="btn ${s.difficulty === d.id ? 'on' : ''}" data-diff="${d.id}">${d.name}</button>`).join('')}</div>
+          <button class="btn primary" id="start">Entrar al datacenter</button>
+        </div>
+        <button class="btn danger" id="exit-game" style="width:100%">Cerrar juego en el proyector</button>
+      ` : s.phase === 'lobby' ? '<div class="box" style="text-align:center;opacity:.8">Esperando a que el líder arranque…</div>' : ''}
+    </div>`;
+  const on = (id: string, fn: () => void) => {
+    const node = document.getElementById(id);
+    if (node) node.onclick = fn;
+  };
+  on('save-name', () => {
+    const val = (document.getElementById('name-in') as HTMLInputElement).value.trim().slice(0, 14);
+    if (!val) return;
+    myName = val;
+    store('gd.jname', val);
+    (document.activeElement as HTMLElement | null)?.blur();
+    cmd({ a: 'name', name: val });
+  });
+  app.querySelectorAll<HTMLElement>('[data-hero]').forEach((node) => {
+    node.onclick = () => {
+      store('gd.enjambre.hero', node.dataset.hero!);
+      cmd({ a: 'hero', hero: node.dataset.hero as HeroId });
+    };
+  });
+  app.querySelectorAll<HTMLElement>('[data-diff]').forEach((node) => {
+    node.onclick = () => cmd({ a: 'difficulty', difficulty: node.dataset.diff as Difficulty });
+  });
+  const hand = (value: boolean) => () => {
+    lefty = value;
+    store('gd.enjambre.lefty', value ? '1' : '0');
+    render();
+  };
+  on('hand-r', hand(false));
+  on('hand-l', hand(true));
+  on('start', () => cmd({ a: 'start' }));
+  on('again', () => cmd({ a: 'again' }));
+  on('to-lobby', () => cmd({ a: 'lobby' }));
+  on('exit-game', () => cmd({ a: 'exit' }));
+}
+
+function drawPad(seat: SeatState, isLead: boolean): void {
+  joyX = joyY = 0;
+  app.innerHTML = `
+    <div class="pad" id="pad">
+      <div class="hud-bar">
+        <div class="hp-wrap">
+          <span id="my-name" style="font-size:13px;font-weight:700;color:${hex(seat.color)}">${esc(seat.name)}</span>
+          <div class="hp-bar"><div class="hp-fill" id="hp-fill"></div></div>
+        </div>
+        <div class="mis" id="mis"></div>
+        <button class="wep-btn" id="open-menu">Menú</button>
+      </div>
+      <div class="controls ${lefty ? 'lefty' : ''}">
+        <div class="track" id="track">
+          <div class="track-hint">Arrastrá para moverte</div>
+          <div class="stick-base" id="stick-base"><div class="stick-knob" id="stick-knob"></div></div>
+          <div class="caido">Caíste<br>Esperá a un compañero</div>
+        </div>
+        <div class="botones">
+          <button class="act-btn" id="btn-ult">DEFINITIVA<small id="ult-txt">Cargando</small><i id="ult-fill"></i></button>
+          <button class="act-btn ready" id="btn-dash">ESQUIVE<small>Rompe paredes rajadas</small></button>
+        </div>
+      </div>
+    </div>
+    ${menuOpen ? `
+    <div class="modal"><div class="modal-card">
+      <div class="title" style="margin-bottom:14px">Menú</div>
+      <button class="btn on" id="m-resume">Seguir</button>
+      ${isLead ? '<button class="btn" id="m-again">Reiniciar partida</button><button class="btn" id="m-lobby">Volver a la sala</button><button class="btn danger" id="m-exit">Cerrar en el proyector</button>' : ''}
+    </div></div>` : ''}`;
+
+  const track = document.getElementById('track')!;
+  const base = document.getElementById('stick-base')!;
+  const knob = document.getElementById('stick-knob')!;
+  const reach = 56;
+  let pid: number | null = null;
+  let ox = 0;
+  let oy = 0;
+  const move = (e: PointerEvent) => {
+    let dx = e.clientX - ox;
+    let dy = e.clientY - oy;
+    const d = Math.hypot(dx, dy);
+    // Si el dedo se aleja, el centro lo sigue: nunca hay que volver para cambiar de dirección.
+    if (d > reach) {
+      ox += (dx / d) * (d - reach);
+      oy += (dy / d) * (d - reach);
+      dx = (dx / d) * reach;
+      dy = (dy / d) * reach;
+      place();
+    }
+    const dead = d < 6;
+    joyX = dead ? 0 : dx / reach;
+    joyY = dead ? 0 : dy / reach;
+    knob.style.transform = `translate(${dx}px,${dy}px)`;
+  };
+  const place = () => {
+    const r = track.getBoundingClientRect();
+    base.style.transform = `translate(${ox - r.left}px,${oy - r.top}px)`;
+  };
+  track.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (pid !== null) return;
+    pid = e.pointerId;
+    track.setPointerCapture(e.pointerId);
+    ox = e.clientX;
+    oy = e.clientY;
+    place();
+    track.classList.add('on');
+    move(e);
+  });
+  track.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== pid) return;
+    e.preventDefault();
+    move(e);
+  });
+  const end = (e: PointerEvent) => {
+    if (e.pointerId !== pid) return;
+    pid = null;
+    joyX = joyY = 0;
+    track.classList.remove('on');
+    sendInput();
+  };
+  track.addEventListener('pointerup', end);
+  track.addEventListener('pointercancel', end);
+
+  const press = (id: string, set: (v: boolean) => void, ms: number) => {
+    const b = document.getElementById(id)!;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      set(true);
+      b.classList.add('on');
+      buzz(ms);
+      sendInput();
+      setTimeout(() => {
+        set(false);
+        b.classList.remove('on');
+      }, 120);
+    });
+  };
+  press('btn-dash', (v) => { dashing = v; }, 20);
+  press('btn-ult', (v) => { ulting = v; }, 40);
+
+  const on = (id: string, fn: () => void) => {
+    const node = document.getElementById(id);
+    if (node) node.onclick = fn;
+  };
+  const redraw = (open: boolean) => () => {
+    menuOpen = open;
+    screen = '';
+    render();
+  };
+  on('open-menu', redraw(true));
+  on('m-resume', redraw(false));
+  on('m-again', () => { menuOpen = false; cmd({ a: 'again' }); });
+  on('m-lobby', () => { menuOpen = false; cmd({ a: 'lobby' }); });
+  on('m-exit', () => { menuOpen = false; cmd({ a: 'exit' }); });
+}
+
+let skillsKey = '';
+function updatePad(seat: SeatState): void {
+  const fill = document.getElementById('hp-fill');
+  if (fill) {
+    const k = seat.hp / seat.maxHp;
+    fill.style.width = `${Math.max(0, Math.min(100, k * 100))}%`;
+    fill.style.background = seat.downed ? '#ff9f1c' : k > 0.4 ? '#7dff6b' : '#ff5555';
+  }
+  const pad = document.getElementById('pad');
+  if (pad) pad.classList.toggle('down', seat.downed);
+  if (seat.downed && !wasDown) buzz(200);
+  wasDown = seat.downed;
+  const dash = document.getElementById('btn-dash');
+  if (dash) dash.classList.toggle('ready', seat.dashReady);
+  const ult = document.getElementById('btn-ult');
+  if (ult) ult.classList.toggle('ready', seat.ult >= 1);
+  const ultFill = document.getElementById('ult-fill');
+  if (ultFill) ultFill.style.width = seat.ult >= 1 ? '0' : `${Math.round(seat.ult * 100)}%`;
+  const ultTxt = document.getElementById('ult-txt');
+  if (ultTxt) ultTxt.textContent = seat.ult >= 1 ? '¡Lista!' : `${Math.round(seat.ult * 100)}%`;
+  const key = seat.skills.map((s) => `${s.id}${s.lv}${s.evo}`).join();
+  const mis = document.getElementById('mis');
+  if (mis && (key !== skillsKey || !mis.firstChild)) {
+    skillsKey = key;
+    mis.innerHTML = seat.skills.map((s) => `<span class="${s.evo ? 'evo' : ''}" style="background:${SKILLS.find((x) => x.id === s.id)!.color}">${s.lv}</span>`).join('');
+  }
+}
+
+render();
