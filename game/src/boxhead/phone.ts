@@ -1,4 +1,5 @@
 import { weaponSprite } from './armory';
+import { drawFighter } from './fighter';
 import './phone.css';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
@@ -14,6 +15,7 @@ import {
   type PerkId,
   type SeatState,
   type Shared,
+  CHARACTERS,
 } from './protocol';
 
 holdStill();
@@ -214,6 +216,7 @@ function render(force: boolean): void {
   // Lobby o Game Over.
   lastScreen = shared.phase;
   const swatches = PLAYER_COLORS.map((c) => `<div class="swatch ${seat && seat.color === c ? 'on' : ''}" data-color="${c}" style="background:${hex(c)}"></div>`).join('');
+  const looks = CHARACTERS.map((ch, i) => `<button class="look ${seat && seat.look === i ? 'on' : ''}" data-look="${i}"><canvas width="132" height="132"></canvas><b>${ch.name}</b><span>${ch.tag}</span></button>`).join('');
   const arenaBtns = ARENAS.map((a) => `<button class="btn ${shared!.arena === a.id ? 'on' : ''}" data-arena="${a.id}">${a.name}</button>`).join('');
   const modeBtns = MODES.map((m) => `<button class="btn ${shared!.mode === m.id ? 'on' : ''}" data-mode="${m.id}">${m.name}</button>`).join('');
 
@@ -242,6 +245,8 @@ function render(force: boolean): void {
           <button class="btn" id="save-name" style="margin:0 0 0 8px">Guardar</button>
         </div>
         <div class="swatches">${swatches}</div>
+        <div class="label" style="margin-top:12px">Quién sos</div>
+        <div class="looks">${looks}</div>
       </div>
 
       <div class="box">
@@ -290,6 +295,16 @@ function render(force: boolean): void {
       cmd({ a: 'name', name: val });
     };
   }
+  app.querySelectorAll<HTMLElement>('[data-look]').forEach((el) => {
+    const look = Number(el.dataset.look);
+    const c = el.querySelector('canvas')!.getContext('2d')!;
+    c.setTransform(2.4, 0, 0, 2.4, 0, 0);
+    drawFighter(c, 20, 33, {
+      look, color: colorHex, aimX: 0.94, aimY: 0.34, bob: 0, stride: 0,
+      weapon: (['shotgun', 'uzi', 'railgun', 'rocket', 'pistol', 'uzi'] as const)[look], recoil: 0, flash: 0, hit: false, dash: false,
+    });
+    el.onclick = () => cmd({ a: 'look', look });
+  });
   app.querySelectorAll<HTMLElement>('[data-color]').forEach((el) => {
     el.onclick = () => cmd({ a: 'color', color: Number(el.dataset.color) });
   });
