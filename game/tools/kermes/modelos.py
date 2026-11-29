@@ -216,7 +216,9 @@ def cosas():
     # Patos
     pieza('pato', lambda m: (m.bola((0, 0, 0.2), (0.62, 0.8, 0.46), 'liso', 'f4c430'), m.bola((0, -0.26, 0.5), 0.36, 'liso', 'f4c430', sub=1), m.caja((0, -0.48, 0.47), (0.18, 0.18, 0.07), 'liso', 'f07a1a', bisel=0.02),
                               m.bola((0.1, -0.4, 0.57), 0.06, 'liso', NEGRO, sub=1), m.bola((-0.1, -0.4, 0.57), 0.06, 'liso', NEGRO, sub=1), m.cil((0, 0.36, 0.3), 0.12, 0.2, 'liso', 'f4c430', lados=4, r2=0.0, rot=(-60, 0, 0))))
-    pieza('cana', lambda m: (m.cil((0, 0, 1.3), 0.045, 2.6, 'cruda', lados=6), m.cil((0, 0, 0.0), 0.012, 1.0, 'liso', HUESO, lados=4), m.cil((0, 0, -0.5), 0.1, 0.05, 'gris', equipo=True, rot=(90, 0, 0), lados=8)))
+    pieza('cana', lambda m: (m.cil((0, 0, 1.3), 0.045, 2.6, 'cruda', lados=6), m.cil((0, 0, 0.25), 0.07, 0.5, 'gris', equipo=True, lados=6)))
+    pieza('anzuelo', lambda m: (m.cil((0, 0, 1.1), 0.012, 2.2, 'liso', HUESO, lados=4, luz=False), m.cil((0, 0, 0), 0.1, 0.06, 'gris', equipo=True, rot=(90, 0, 0), lados=8, luz=False)))
+    pieza('nota', lambda m: (m.bola((0, 0, 0), (0.3, 0.1, 0.22), 'liso', HUESO, sub=1, luz=False), m.caja((0.13, 0, 0.3), (0.04, 0.04, 0.6), 'liso', HUESO, luz=False)))
     # Sillas
     pieza('silla', lambda m: [m.caja((0, 0, 0.5), (0.6, 0.6, 0.08), 'hueso', bisel=0.02), m.caja((0, 0.27, 0.95), (0.6, 0.07, 0.5), 'hueso', bisel=0.02)] + [m.caja((x, y, 0.25), (0.07, 0.07, 0.5), 'cruda') for x in (-0.25, 0.25) for y in (-0.25, 0.25)])
     # Sortija
