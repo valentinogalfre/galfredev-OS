@@ -12,20 +12,33 @@ export const MAPS: readonly { id: MapId; name: string; tag: string; accent: stri
   { id: 'caos', name: 'Caos', tag: 'Pisos frágiles y velocidad', accent: '#ff5555', accent2: '#ffd447', bgTop: '#190a0d', bgBot: '#291116' },
 ];
 
-export const COURSE_METERS: Record<MapId, number> = { lab: 320, reactor: 420, inversor: 480, caos: 540 };
+export const COURSE_METERS: Record<MapId, number> = { lab: 800, reactor: 950, inversor: 1100, caos: 1250 };
 
 export const MODES: readonly { id: ModeId; name: string; tag: string }[] = [
   { id: 'rondas', name: 'Rondas', tag: 'Cinco circuitos por puntos' },
   { id: 'distancia', name: 'Distancia', tag: 'Un intento hasta la meta' },
 ];
 
-export const POWERS: Record<PowerKind, { label: string; color: string; short: string }> = {
-  escudo: { label: 'Escudo', color: '#4de8ff', short: 'E' },
-  pulso: { label: 'Pulso', color: '#ff55d8', short: 'P' },
-  turbo: { label: 'Turbo', color: '#ffad33', short: 'T' },
-  doble: { label: 'Doble salto', color: '#7dff6b', short: '2' },
-  quiebre: { label: 'Quiebre', color: '#ff5c5c', short: 'Q' },
+export const POWERS: Record<PowerKind, { label: string; color: string; short: string; what: string; tip: string }> = {
+  escudo: { label: 'Escudo', color: '#4de8ff', short: 'E', what: 'Te salva de una caída o de un pulso.', tip: 'Se gasta solo. Guardalo para el tramo difícil.' },
+  pulso: { label: 'Pulso', color: '#ff55d8', short: 'P', what: 'Da vuelta la gravedad de los rivales cercanos.', tip: 'Si te lo tiran, volvé a tocar enseguida.' },
+  turbo: { label: 'Turbo', color: '#ffad33', short: 'T', what: 'Corrés más rápido un rato.', tip: 'Los saltos quedan más largos: tocá un toque antes.' },
+  doble: { label: 'Doble salto', color: '#7dff6b', short: '2', what: 'Podés cambiar de lado una vez más en el aire.', tip: 'Sirve para arrepentirte a mitad de un salto.' },
+  quiebre: { label: 'Quiebre', color: '#ff5c5c', short: 'Q', what: 'Rompe el piso que pisan los rivales.', tip: 'Si el piso tiembla, cambiá de lado ya.' },
 };
+
+/** Lo que se ve en la pista además de los poderes, para la guía. */
+export const TRACK_GUIDE: { name: string; color: string; what: string }[] = [
+  { name: 'Chispa', color: '#ffd76a', what: 'Cada una suma 1 punto.' },
+  { name: 'Piso naranja', color: '#ffad33', what: 'Te da un envión de velocidad.' },
+  { name: 'Piso rajado', color: '#ff5c5c', what: 'Se cae poco después de pisarlo.' },
+  { name: 'Piso que se mueve', color: '#9a7bff', what: 'Sube y baja: mirá dónde va a estar.' },
+  { name: 'Zona violeta', color: '#c07cff', what: 'Gravedad baja: flotás y llegás más lejos.' },
+  { name: 'Portal', color: '#4de8ff', what: 'Te pasa al otro lado de la pista.' },
+];
+
+/** Puntos extra por orden de llegada a la meta. */
+export const ARRIVE_BONUS = [30, 20, 10, 5];
 
 export const COLORS = [
   0x38e8ff, // cian
@@ -53,6 +66,8 @@ export interface Seat {
   shield: boolean;
   turbo: boolean;
   airFlips: number;
+  lives: number;
+  sparks: number;
 }
 
 export interface Shared {

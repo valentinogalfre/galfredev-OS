@@ -6,6 +6,7 @@ import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { SPONSORS, drawSponsorBoard, sponsorStrip } from '../sponsors';
 import {
+  ARRIVE_BONUS,
   COURSE_METERS,
   COLORS,
   MAPS,
@@ -22,7 +23,7 @@ import {
   type Seat,
   type Shared,
 } from './protocol';
-import { GravitySim, TICK, WORLD_H, WORLD_W, type RosterSeed } from './sim';
+import { GravitySim, LIVES, TICK, WORLD_H, WORLD_W, type RosterSeed } from './sim';
 import { Sound } from './sound';
 
 const hash = new URLSearchParams(location.hash.slice(1));
@@ -84,7 +85,7 @@ interface PlayerSlot {
   lastK: boolean;
 }
 const players = new Map<number, PlayerSlot>();
-const standings = new Map<number, { id: number; name: string; color: number; percent: number; points: number; distance: number }>();
+const standings = new Map<number, { id: number; name: string; color: number; percent: number; points: number; distance: number; gained: number; sparks: number; bonus: number }>();
 function podium() {
   return Array.from(standings.values()).sort((a,b) => b.points-a.points || b.distance-a.distance);
 }
@@ -184,6 +185,8 @@ function makeShared(): Shared {
         shield: r.shield,
         turbo: r.turboT > 0,
         airFlips: r.airFlips,
+        lives: r.lives,
+        sparks: r.sparks,
       });
     }
   } else {
@@ -198,6 +201,8 @@ function makeShared(): Shared {
         shield: false,
         turbo: false,
         airFlips: 0,
+        lives: LIVES,
+        sparks: 0,
       });
     }
   }
@@ -251,11 +256,14 @@ function finishRound(): void {
     record = Math.floor(sim.meters);
     try { localStorage.setItem('gd.gravedad.rec', String(record)); } catch { /* sin storage */ }
   }
+  const arrivedOrder = rank.filter((r) => r.arrived).sort((a, b) => a.arrivedAt - b.arrivedAt).map((r) => r.id);
   for (const r of rank) {
     const prev = standings.get(r.id);
     const percent = sim.percent(r.meters);
-    standings.set(r.id, { id: r.id, name: r.name, color: r.color, percent,
-      points: (prev?.points ?? 0) + percent, distance: (prev?.distance ?? 0) + r.meters });
+    const bonus = r.arrived ? ARRIVE_BONUS[arrivedOrder.indexOf(r.id)] || 0 : 0;
+    const gained = percent + bonus + r.sparks;
+    standings.set(r.id, { id: r.id, name: r.name, color: r.color, percent, gained, sparks: r.sparks, bonus,
+      points: (prev?.points ?? 0) + gained, distance: (prev?.distance ?? 0) + r.meters });
   }
 
   if (modeId === 'distancia' || round >= MAX_ROUNDS) {
@@ -412,7 +420,7 @@ function renderOverlay(): void {
     const rows = (phase === 'over' ? podium() : (sim?.ranking() ?? []).map(r => standings.get(r.id)!)).map((p, idx) => `
       <div class="podium-row ${idx === 0 ? 'first' : ''}">
         <div class="podium-left"><span class="dot" style="background:${hex(p.color)}"></span>${idx + 1}. ${esc(p.name)}</div>
-        <div>${p.percent}% · +${p.percent} pts · Total ${p.points}</div>
+        <div>${p.percent}%${p.bonus ? ` · meta +${p.bonus}` : ''}${p.sparks ? ` · ${p.sparks} chispas` : ''} · +${p.gained} pts · Total ${p.points}</div>
       </div>`).join('');
     overlay.innerHTML = `
       <div class="card podium">
@@ -641,33 +649,30 @@ function draw(dt: number): void {
     }
   }
 
-  // Poderes flotantes con halo pulsante.
+  // Chispas: rombos dorados que giran y titilan.
+  for (let i = 0; i < sim.sparks.length; i++) {
+    const sp = sim.sparks[i];
+    if (sp.taken || sp.x < sim.camX - 20 || sp.x > sim.camX + WORLD_W + 20) continue;
+    const turn = Math.abs(Math.cos(bgTime * 4 + sp.x * 0.01));
+    const y = sp.y + Math.sin(bgTime * 4 + sp.x * 0.02) * 3;
+    const w = 2 + 6 * turn;
+    ctx.fillStyle = '#ffd76a';
+    ctx.beginPath();
+    ctx.moveTo(sp.x, y - 9); ctx.lineTo(sp.x + w, y); ctx.lineTo(sp.x, y + 9); ctx.lineTo(sp.x - w, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff6d6';
+    ctx.beginPath();
+    ctx.moveTo(sp.x, y - 5); ctx.lineTo(sp.x + w * 0.45, y); ctx.lineTo(sp.x, y + 5); ctx.lineTo(sp.x - w * 0.45, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Poderes: fichas que giran sobre su eje, con canto, brillo y destellos en órbita.
   for (let i = 0; i < sim.pickups.length; i++) {
     const pk = sim.pickups[i];
-    if (pk.taken || pk.x < sim.camX - 40 || pk.x > sim.camX + WORLD_W + 40) continue;
-    const info = POWERS[pk.kind];
-    const bob = Math.sin(bgTime * 5 + pk.id) * 6;
-    const pulseR = 23 + Math.sin(bgTime * 8 + pk.id) * 3;
-    ctx.beginPath();
-    ctx.arc(pk.x, pk.y + bob, pulseR, 0, Math.PI * 2);
-    ctx.strokeStyle = info.color;
-    ctx.globalAlpha = 0.32;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-
-    ctx.beginPath();
-    ctx.arc(pk.x, pk.y + bob, 18, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(10, 16, 28, 0.92)';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = info.color;
-    ctx.stroke();
-    ctx.fillStyle = info.color;
-    ctx.font = '600 16px Archivo, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(info.short, pk.x, pk.y + bob + 1);
+    if (pk.taken || pk.x < sim.camX - 60 || pk.x > sim.camX + WORLD_W + 60) continue;
+    drawToken(ctx, pk.kind, pk.x, pk.y + Math.sin(bgTime * 3 + pk.id) * 7, 26, bgTime * 2.6 + pk.id, bgTime);
   }
 
   // Encontrar líder actual para dibujarle corona.
@@ -685,6 +690,8 @@ function draw(dt: number): void {
   for (let i = 0; i < sim.runners.length; i++) {
     const r = sim.runners[i];
     if (!r.alive) continue;
+    // Recién rescatado: titila mientras no puede caerse.
+    if (r.invulnT > 0 && Math.floor(bgTime * 14) % 2 === 1) continue;
     const col = hex(r.color);
 
     // Estela luminosa doble.
@@ -761,6 +768,15 @@ function draw(dt: number): void {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     ctx.fillText(r.name, r.x, r.y - 22);
+    // Vidas: puntitos al lado del nombre.
+    for (let l = 0; l < LIVES; l++) {
+      ctx.globalAlpha = l < r.lives ? 1 : 0.22;
+      ctx.fillStyle = l < r.lives ? col : '#8b96ad';
+      ctx.beginPath();
+      ctx.arc(r.x - (LIVES - 1) * 5 + l * 10, r.y - 42, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
 
   // Ondas expansivas.
@@ -859,6 +875,105 @@ function draw(dt: number): void {
   if (hudText !== lastHud) { hud.innerHTML = hudText; lastHud = hudText; }
 }
 
+function drawToken(c: CanvasRenderingContext2D, kind: PowerKind, x: number, y: number, r: number, spin: number, t: number): void {
+  const info = POWERS[kind];
+  const face = Math.cos(spin);
+  const sx = Math.max(0.12, Math.abs(face));
+  // Halo.
+  c.globalAlpha = 0.16 + 0.08 * Math.sin(t * 6);
+  c.fillStyle = info.color;
+  c.beginPath();
+  c.arc(x, y, r * 1.55, 0, Math.PI * 2);
+  c.fill();
+  c.globalAlpha = 1;
+  // Canto de la ficha: se ve cuando está de perfil.
+  const edge = (1 - sx) * r * 0.32;
+  c.fillStyle = TOKEN_EDGE;
+  c.beginPath();
+  c.ellipse(x + (face > 0 ? -edge : edge), y, r * sx, r, 0, 0, Math.PI * 2);
+  c.fill();
+  // Cara.
+  c.save();
+  c.translate(x, y);
+  c.scale(sx, 1);
+  c.fillStyle = TOKEN_FACE;
+  c.beginPath();
+  c.arc(0, 0, r, 0, Math.PI * 2);
+  c.fill();
+  c.lineWidth = 4;
+  c.strokeStyle = info.color;
+  c.stroke();
+  c.lineWidth = 1.5;
+  c.globalAlpha = 0.5;
+  c.beginPath();
+  c.arc(0, 0, r - 6, 0, Math.PI * 2);
+  c.stroke();
+  c.globalAlpha = 1;
+  drawGlyph(c, kind, r * 0.5, info.color);
+  // Brillo que cruza la cara.
+  c.globalAlpha = 0.22;
+  c.fillStyle = '#ffffff';
+  c.beginPath();
+  c.arc(0, 0, r - 3, Math.PI * 1.08, Math.PI * 1.62);
+  c.arc(0, r * 0.5, r * 1.1, Math.PI * 1.62, Math.PI * 1.2, true);
+  c.fill();
+  c.globalAlpha = 1;
+  c.restore();
+  // Dos destellos en órbita.
+  c.fillStyle = info.color;
+  for (let k = 0; k < 2; k++) {
+    const a = t * 2.2 + k * Math.PI;
+    c.globalAlpha = 0.55 + 0.35 * Math.sin(a);
+    c.beginPath();
+    c.arc(x + Math.cos(a) * r * 1.5, y + Math.sin(a) * r * 0.55, 2.6, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.globalAlpha = 1;
+}
+
+const TOKEN_FACE = '#0c1322';
+const TOKEN_EDGE = '#26324a';
+
+/** El dibujo de cada poder, centrado en el origen; [s] es medio lado. */
+function drawGlyph(c: CanvasRenderingContext2D, kind: PowerKind, s: number, color: string): void {
+  c.strokeStyle = color;
+  c.fillStyle = color;
+  c.lineWidth = Math.max(2, s * 0.26);
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.beginPath();
+  if (kind === 'escudo') {
+    c.moveTo(0, -s); c.lineTo(s * 0.85, -s * 0.6); c.lineTo(s * 0.85, 0);
+    c.quadraticCurveTo(s * 0.8, s * 0.7, 0, s * 1.05);
+    c.quadraticCurveTo(-s * 0.8, s * 0.7, -s * 0.85, 0);
+    c.lineTo(-s * 0.85, -s * 0.6); c.closePath();
+    c.stroke();
+  } else if (kind === 'pulso') {
+    c.arc(0, 0, s * 0.28, 0, Math.PI * 2);
+    c.fill();
+    c.beginPath();
+    c.arc(0, 0, s * 0.68, 0, Math.PI * 2);
+    c.stroke();
+    c.globalAlpha = 0.55;
+    c.beginPath();
+    c.arc(0, 0, s * 1.08, 0, Math.PI * 2);
+    c.stroke();
+    c.globalAlpha = 1;
+  } else if (kind === 'turbo') {
+    c.moveTo(s * 0.3, -s * 1.05); c.lineTo(-s * 0.65, s * 0.15); c.lineTo(-s * 0.05, s * 0.15);
+    c.lineTo(-s * 0.3, s * 1.05); c.lineTo(s * 0.65, -s * 0.15); c.lineTo(s * 0.05, -s * 0.15); c.closePath();
+    c.fill();
+  } else if (kind === 'doble') {
+    c.moveTo(-s * 0.75, -s * 0.1); c.lineTo(0, -s * 0.85); c.lineTo(s * 0.75, -s * 0.1);
+    c.moveTo(-s * 0.75, s * 0.75); c.lineTo(0, 0); c.lineTo(s * 0.75, s * 0.75);
+    c.stroke();
+  } else {
+    c.moveTo(-s, -s * 0.45); c.lineTo(-s * 0.3, -s * 0.45); c.lineTo(-s * 0.05, s * 0.05); c.lineTo(-s * 0.45, s * 0.45); c.lineTo(-s, s * 0.45);
+    c.moveTo(s, -s * 0.45); c.lineTo(s * 0.35, -s * 0.45); c.lineTo(s * 0.55, 0); c.lineTo(s * 0.15, s * 0.45); c.lineTo(s, s * 0.45);
+    c.stroke();
+  }
+}
+
 function drawPortal(x: number, y: number, r: number, color: string, spin: number): void {
   ctx.save();
   ctx.translate(x, y);
@@ -934,6 +1049,22 @@ function loop(ts: number): void {
         } else if (ev.kind === 'portal') {
           sound.power();
           spawnWave(ev.toX, ev.toY, '#9a7bff');
+        } else if (ev.kind === 'spark') {
+          sound.spark();
+          spawnBurst(ev.x, ev.y, '#ffd76a', 5, 130);
+        } else if (ev.kind === 'fall') {
+          sound.fall();
+          shake = 0.3;
+          spawnBurst(ev.x, ev.y, hex(ev.color), 12, 220);
+          spawnCallout(ev.x, Math.max(80, Math.min(WORLD_H - 80, ev.y)), ev.lives === 1 ? '¡ÚLTIMA VIDA!' : `QUEDAN ${ev.lives}`, hex(ev.color));
+          broadcast(true);
+        } else if (ev.kind === 'arrive') {
+          sound.arrive();
+          spawnWave(ev.x, ev.y, hex(ev.color));
+          spawnBurst(ev.x, ev.y, hex(ev.color), 20, 280);
+          spawnBurst(ev.x, ev.y, '#ffd76a', 14, 200);
+          spawnCallout(ev.x - 60, ev.y - 30, `¡META! +${ARRIVE_BONUS[ev.place - 1] || 0}`, '#ffd76a');
+          broadcast(true);
         } else if (ev.kind === 'die') {
           sound.die();
           shake = 0.5;
@@ -956,6 +1087,14 @@ function loop(ts: number): void {
 
   draw(dt);
   requestAnimationFrame(loop);
+}
+
+// gravedad.html?demo=caos larga una partida de bots sin celulares, para mirar una pista.
+const demoMap = new URLSearchParams(location.search).get('demo');
+if (demoMap !== null) {
+  if (MAPS.some((m) => m.id === demoMap)) mapId = demoMap as MapId;
+  bots = 4;
+  setTimeout(startMatch, 400);
 }
 
 renderOverlay();

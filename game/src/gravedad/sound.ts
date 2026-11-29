@@ -55,6 +55,19 @@ export class Sound {
     this.tone(520, 980, 0.18, 'sine', 0.16);
   }
 
+  spark(): void {
+    this.tone(1320, 1760, 0.05, 'sine', 0.07);
+  }
+
+  fall(): void {
+    this.tone(420, 110, 0.2, 'triangle', 0.14);
+  }
+
+  arrive(): void {
+    this.tone(660, 990, 0.12, 'triangle', 0.14);
+    setTimeout(() => this.tone(990, 1320, 0.2, 'triangle', 0.13), 100);
+  }
+
   die(): void {
     this.tone(240, 62, 0.22, 'sawtooth', 0.14);
   }

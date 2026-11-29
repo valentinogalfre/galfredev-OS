@@ -1,5 +1,7 @@
 import { COURSE_METERS, COLORS, MAX_PLAYERS, type MapId, type ModeId, type PowerKind } from './protocol.ts';
 
+const DIFFICULTY: Record<MapId, [number, number]> = { lab: [0, 0.55], reactor: [0.1, 0.7], inversor: [0.2, 0.85], caos: [0.3, 1] };
+
 export const WORLD_W = 1280;
 export const WORLD_H = 720;
 export const TICK = 1 / 60;
@@ -7,10 +9,17 @@ export const TICK = 1 / 60;
 const RUNNER_R = 16;
 const GRAVITY = 2150;
 const MAX_VY = 1080;
-const BASE_SPEED = 365;
-const MAX_SPEED = 640;
-const COYOTE_S = 0.09;
-const BUFFER_S = 0.12;
+const BASE_SPEED = 300;
+const MAX_SPEED = 480;
+const COYOTE_S = 0.14;
+const BUFFER_S = 0.18;
+/** Caídas que se perdonan por ronda: a la tercera quedás afuera. */
+export const LIVES = 3;
+/** Lo que mira para adelante un bot: 1,4 segundos, al mismo paso que la partida. */
+const GHOST_DT = 1 / 60;
+const GHOST_STEPS = 84;
+/** Cuánto por debajo del borde de una plataforma todavía se trepa solo. */
+const LEDGE = 50;
 const FLOOR_Y = 588;
 const CEIL_Y = 132;
 const MID_Y = 360;
@@ -50,6 +59,12 @@ export interface Portal {
   r: number;
 }
 
+export interface Spark {
+  x: number;
+  y: number;
+  taken: boolean;
+}
+
 export interface Pickup {
   id: number;
   x: number;
@@ -78,6 +93,11 @@ export interface Runner {
   turboT: number;
   invulnT: number;
   airFlips: number;
+  lives: number;
+  falls: number;
+  sparks: number;
+  /** Segundo de la ronda en que cruzó la meta; -1 si no llegó. */
+  arrivedAt: number;
   portalCd: number;
   flipZoneId: number;
   meters: number;
@@ -96,6 +116,9 @@ export type SimEvent =
   | { kind: 'shield'; id: number; x: number; y: number; color: number }
   | { kind: 'portal'; id: number; x: number; y: number; toX: number; toY: number; color: number }
   | { kind: 'die'; id: number; x: number; y: number; color: number }
+  | { kind: 'fall'; id: number; x: number; y: number; color: number; lives: number }
+  | { kind: 'spark'; id: number; x: number; y: number; color: number }
+  | { kind: 'arrive'; id: number; x: number; y: number; color: number; place: number }
   | { kind: 'roundEnd'; winnerId: number | null };
 
 export interface RosterSeed {
@@ -124,6 +147,8 @@ export class GravitySim {
   zones: Zone[] = [];
   portals: Portal[] = [];
   pickups: Pickup[] = [];
+  sparks: Spark[] = [];
+  arrivals = 0;
   events: SimEvent[] = [];
 
   camX = 0;
@@ -137,6 +162,7 @@ export class GravitySim {
   private rng: () => number;
   private nextId = 1;
   private genX = 0;
+  private pieces = 0;
   readonly finishX: number;
   readonly lengthMeters: number;
   private lastSafeSide: 1 | -1 = 1;
@@ -185,10 +211,14 @@ export class GravitySim {
         turboT: 0,
         invulnT: 0,
         airFlips: 0,
+        lives: LIVES,
+        falls: 0,
+        sparks: 0,
+        arrivedAt: -1,
         portalCd: 0,
         flipZoneId: 0,
         meters: 0,
-        botSkill: 0.72 + (i % 4) * 0.08,
+        botSkill: 0.5 + (i % 4) * 0.12,
         botCd: 0,
         trailX: new Float32Array(trailLen),
         trailY: new Float32Array(trailLen),
@@ -196,6 +226,11 @@ export class GravitySim {
         trailCount: 0,
       });
     }
+  }
+
+  private ghosting = false;
+  private emit(ev: SimEvent): void {
+    if (!this.ghosting) this.events.push(ev);
   }
 
   private addPlatform(x: number, y: number, w: number, h: number, kind: PlatKind, amp = 0, freq = 0): Platform {
@@ -225,31 +260,95 @@ export class GravitySim {
   /** Genera bloques de obstáculos diseñados a mano por mapa, siempre garantizando un camino jugable. */
   ensureAhead(targetX: number): void {
     while (this.genX < Math.min(targetX, this.finishX)) {
-      const difficulty = Math.min(1, this.genX / 13000);
+      // La pista arranca mansa y aprieta hacia la meta; cada mapa tiene su piso y su techo.
+      const span = DIFFICULTY[this.map];
+      const difficulty = span[0] + (span[1] - span[0]) * Math.min(1, this.genX / this.finishX);
       const roll = this.rng();
+      const from = this.platforms.length;
+      this.pieces++;
 
-      // Cada mapa favorece sus propios set-pieces memorables.
-      if (this.map === 'reactor' && roll < 0.34) {
+      // Cada cinco piezas, una recta para respirar y juntar.
+      if (this.pieces % 5 === 0) {
+        this.genBreather();
+      } else if (this.map === 'reactor' && roll < 0.3) {
         this.genReactorElevator(difficulty);
-      } else if (this.map === 'inversor' && roll < 0.36) {
+      } else if (this.map === 'inversor' && roll < 0.3) {
         this.genPortalChasm(difficulty);
-      } else if (this.map === 'caos' && roll < 0.36) {
+      } else if (this.map === 'caos' && roll < 0.3) {
         this.genFragileBridge(difficulty);
-      } else if (roll < 0.52) {
+      } else if (roll < 0.46) {
         this.genDualRoute(difficulty);
-      } else if (roll < 0.68) {
+      } else if (roll < 0.6) {
         this.genSlalom(difficulty);
-      } else if (roll < 0.84) {
+      } else if (roll < 0.74) {
         this.genGravityStairs(difficulty);
+      } else if (roll < 0.88) {
+        this.genPillars(difficulty);
       } else {
         this.genLowGVault(difficulty);
       }
+      this.laySparks(from);
+      // Entre pieza y pieza, piso y techo enteros: se llega de cualquier lado y se elige por dónde entrar.
+      if (this.platforms.length - from > 2 || this.zones.length) this.strip();
     }
+  }
+
+  /** Chispas sobre las plataformas de la pieza: lo que se junta siempre está donde se puede pisar. */
+  private laySparks(from: number): void {
+    let rows = 0;
+    for (let i = from; i < this.platforms.length && rows < 2; i++) {
+      const p = this.platforms[i];
+      if (p.w < 170 || p.h > 40 || p.kind === 'crumble' || p.kind === 'moving' || this.rng() < 0.35) continue;
+      const y = p.y + p.h * 0.5 > MID_Y + 40 ? p.y - 30 : p.y + p.h * 0.5 < MID_Y - 40 ? p.y + p.h + 30 : p.y - 30;
+      const cx = p.x + p.w * 0.5;
+      for (let k = -1; k <= 1; k++) this.sparks.push({ x: cx + k * 44, y, taken: false });
+      rows++;
+    }
+  }
+
+  private gap(difficulty: number): number {
+    return Math.round(20 + difficulty * 110);
+  }
+
+  private strip(): void {
+    const x0 = this.genX - 30;
+    this.addPlatform(x0, FLOOR_Y, 370, 32, 'solid');
+    this.addPlatform(x0, CEIL_Y - 32, 370, 32, 'solid');
+    this.genX = x0 + 370;
+  }
+
+  /** Recta de respiro: piso y techo enteros, y un poder en el medio para el que cruce. */
+  private genBreather(): void {
+    const x0 = this.genX - 12;
+    this.addPlatform(x0, FLOOR_Y, 560, 32, 'solid');
+    this.addPlatform(x0, CEIL_Y - 32, 560, 32, 'solid');
+    this.pickups.push({ id: this.nextId++, x: x0 + 300, y: MID_Y, kind: this.pickPower(), taken: false });
+    this.genX = x0 + 560;
+  }
+
+  /** Peine: no hay huecos, hay pilares. Uno en el piso, otro en el techo: se pasa cambiando de lado. */
+  private genPillars(difficulty: number): void {
+    const n = 3;
+    const spacing = Math.round(380 - difficulty * 40);
+    const x0 = this.genX - 12;
+    const len = 300 + n * spacing;
+    this.addPlatform(x0, FLOOR_Y, len, 32, 'solid');
+    this.addPlatform(x0, CEIL_Y - 32, len, 32, 'solid');
+    let side: 1 | -1 = this.rng() < 0.5 ? 1 : -1;
+    const tall = Math.round(120 + difficulty * 50);
+    for (let i = 0; i < n; i++) {
+      const px = x0 + 330 + i * spacing;
+      if (side === 1) this.addPlatform(px, FLOOR_Y - tall, 44, tall, 'solid');
+      else this.addPlatform(px, CEIL_Y, 44, tall, 'solid');
+      side = side === 1 ? -1 : 1;
+    }
+    this.lastSafeSide = side;
+    this.genX = x0 + len;
   }
 
   /** Set-piece 1: Doble ruta riesgo/recompensa (camino seguro + isla central con poder garantizado). */
   private genDualRoute(difficulty: number): void {
-    const gap = Math.round(115 + difficulty * 45);
+    const gap = this.gap(difficulty);
     const x0 = this.genX + gap;
     const segW = 460;
     const safeSide = this.lastSafeSide === 1 ? -1 : 1;
@@ -280,7 +379,7 @@ export class GravitySim {
     let side = this.lastSafeSide;
     for (let s = 0; s < steps; s++) {
       side = side === 1 ? -1 : 1;
-      const gap = Math.round(110 + difficulty * 40);
+      const gap = this.gap(difficulty);
       const w = Math.round(230 - difficulty * 35);
       x += gap;
       const y = side === 1 ? FLOOR_Y - (s % 2) * 26 : CEIL_Y - 28 + (s % 2) * 26;
@@ -297,7 +396,7 @@ export class GravitySim {
 
   /** Set-piece 3: Escaleras de gravedad (terrazas ascendentes/descendentes con poder en la cima). */
   private genGravityStairs(difficulty: number): void {
-    const gap = Math.round(110 + difficulty * 40);
+    const gap = this.gap(difficulty);
     const x0 = this.genX + gap;
     const side: 1 | -1 = this.rng() < 0.5 ? 1 : -1;
     this.lastSafeSide = side;
@@ -324,12 +423,13 @@ export class GravitySim {
 
   /** Set-piece 4: Ascensor del Reactor (plataformas móviles en contrafase + campo baja-G). */
   private genReactorElevator(difficulty: number): void {
-    const gap = Math.round(110 + difficulty * 35);
+    const gap = this.gap(difficulty);
     const x0 = this.genX + gap;
     this.zones.push({ id: this.nextId++, x: x0, y: CEIL_Y, w: 540, h: FLOOR_Y - CEIL_Y, kind: 'lowg' });
 
-    this.addPlatform(x0 - 40, FLOOR_Y - 18, 220, 28, 'moving', 44, 1.9);
-    this.addPlatform(x0 + 180, CEIL_Y - 10, 240, 28, 'moving', 44, 1.9);
+    // Suben y bajan poco: el borde siempre queda a un paso de treparse.
+    this.addPlatform(x0 - 40, FLOOR_Y - 14, 240, 28, 'moving', 26, 1.9);
+    this.addPlatform(x0 + 60, CEIL_Y - 14, 380, 28, 'moving', 26, 1.9);
     this.addPlatform(x0 + 360, FLOOR_Y - 12, 220, 28, 'boost');
 
     this.pickups.push({
@@ -345,7 +445,7 @@ export class GravitySim {
 
   /** Set-piece 5: Salto de Portal (portal que cruza un abismo + láser inversor). */
   private genPortalChasm(difficulty: number): void {
-    const gap = Math.round(105 + difficulty * 35);
+    const gap = this.gap(difficulty);
     const x0 = this.genX + gap;
     const fromFloor = this.lastSafeSide === 1;
 
@@ -373,7 +473,7 @@ export class GravitySim {
 
   /** Set-piece 6: Puente frágil del Caos (se rompe bajo el puntero, obligando a los de atrás a invertir). */
   private genFragileBridge(difficulty: number): void {
-    const gap = Math.round(105 + difficulty * 40);
+    const gap = this.gap(difficulty);
     const x0 = this.genX + gap;
     const side: 1 | -1 = this.rng() < 0.5 ? 1 : -1;
     const bridgeY = side === 1 ? FLOOR_Y : CEIL_Y - 28;
@@ -399,21 +499,22 @@ export class GravitySim {
 
   /** Set-piece 7: Bóveda de baja gravedad (gran salto flotante con poder en el aire). */
   private genLowGVault(difficulty: number): void {
-    const gap = Math.round(115 + difficulty * 40);
+    const gap = this.gap(difficulty);
     const x0 = this.genX + gap;
-    this.zones.push({ id: this.nextId++, x: x0 - 20, y: CEIL_Y, w: 480, h: FLOOR_Y - CEIL_Y, kind: 'lowg' });
-    this.addPlatform(x0 - 45, FLOOR_Y, 200, 28, 'boost');
-    this.addPlatform(x0 + 140, CEIL_Y - 28, 220, 28, 'solid');
-    this.addPlatform(x0 + 320, FLOOR_Y, 220, 28, 'solid');
+    this.zones.push({ id: this.nextId++, x: x0 - 20, y: CEIL_Y, w: 640, h: FLOOR_Y - CEIL_Y, kind: 'lowg' });
+    this.addPlatform(x0 - 45, FLOOR_Y, 220, 28, 'solid');
+    // El techo es largo: flotando se llega más lejos de lo que parece.
+    this.addPlatform(x0 + 120, CEIL_Y - 28, 430, 28, 'solid');
+    this.addPlatform(x0 + 430, FLOOR_Y, 260, 28, 'boost');
     this.pickups.push({
       id: this.nextId++,
-      x: x0 + 240,
+      x: x0 + 300,
       y: MID_Y,
       kind: this.pickPower(),
       taken: false,
     });
     this.lastSafeSide = 1;
-    this.genX = x0 + 520;
+    this.genX = x0 + 680;
   }
 
   /** Pide invertir la gravedad de un jugador. Si está en el aire, guarda buffer o usa doble salto. */
@@ -430,7 +531,7 @@ export class GravitySim {
       r.coyote = 0;
       r.buffer = 0;
       r.vy = r.dir * 260;
-      this.events.push({ kind: 'flip', id: r.id, x: r.x, y: r.y, dir: r.dir, color: r.color });
+      this.emit({ kind: 'flip', id: r.id, x: r.x, y: r.y, dir: r.dir, color: r.color });
       return true;
     }
     if (r.airFlips > 0) {
@@ -438,7 +539,7 @@ export class GravitySim {
       r.dir = r.dir === 1 ? -1 : 1;
       r.vy = r.dir * 280;
       r.buffer = 0;
-      this.events.push({ kind: 'flip', id: r.id, x: r.x, y: r.y, dir: r.dir, color: r.color });
+      this.emit({ kind: 'flip', id: r.id, x: r.x, y: r.y, dir: r.dir, color: r.color });
       return true;
     }
     if (allowBuffer) r.buffer = BUFFER_S;
@@ -453,7 +554,7 @@ export class GravitySim {
     if (this.slowMo > 0) this.slowMo = Math.max(0, this.slowMo - dt);
     this.time += effDt;
 
-    const speedRate = this.map === 'caos' ? 14 : 9.5;
+    const speedRate = this.map === 'caos' ? 3.4 : 2.4;
     this.speed = Math.min(MAX_SPEED, BASE_SPEED + this.time * speedRate);
 
     // Mover plataformas oscilantes y actualizar pisos frágiles.
@@ -494,8 +595,9 @@ export class GravitySim {
 
       if (r.x > newLead) newLead = r.x;
     }
+    // La pantalla nunca frena: el que se traba contra un frente queda atrás.
     const desiredCam = Math.max(this.camX, newLead - WORLD_W * 0.38);
-    this.camX += (desiredCam - this.camX) * Math.min(1, effDt * 8.5);
+    this.camX = Math.max(this.camX + this.speed * 0.8 * effDt, this.camX + (desiredCam - this.camX) * Math.min(1, effDt * 8.5));
 
 
     this.ensureAhead(this.camX + WORLD_W * 2.2);
@@ -504,11 +606,12 @@ export class GravitySim {
     if (aliveCount === 0) {
       this.finished = true;
       this.winnerId = this.ranking()[0]?.id ?? null;
-      this.events.push({ kind: 'roundEnd', winnerId: this.winnerId });
+      this.emit({ kind: 'roundEnd', winnerId: this.winnerId });
     }
   }
 
-  private stepRunner(r: Runner, dt: number, leadX: number): void {
+  private stepRunner(r: Runner, dt: number, leadX: number, camX = this.camX): boolean {
+    const ghost = this.ghosting;
     if (r.turboT > 0) r.turboT = Math.max(0, r.turboT - dt);
     if (r.invulnT > 0) r.invulnT = Math.max(0, r.invulnT - dt);
     if (r.portalCd > 0) r.portalCd = Math.max(0, r.portalCd - dt);
@@ -532,7 +635,7 @@ export class GravitySim {
           r.dir = r.dir === 1 ? -1 : 1;
           r.grounded = false;
           r.vy = r.dir * 240;
-          this.events.push({ kind: 'flip', id: r.id, x: r.x, y: r.y, dir: r.dir, color: r.color });
+          this.emit({ kind: 'flip', id: r.id, x: r.x, y: r.y, dir: r.dir, color: r.color });
         }
       }
     }
@@ -550,6 +653,9 @@ export class GravitySim {
         if (p.broken) continue;
         if (r.y + RUNNER_R - 4 > p.y && r.y - RUNNER_R + 4 < p.y + p.h) {
           if (prevX + RUNNER_R <= p.x + 6 && r.x + RUNNER_R > p.x) {
+            // Si le faltó poco para pisar, se trepa al borde en vez de quedar trabado.
+            if (r.dir === 1 && r.y + RUNNER_R - p.y <= LEDGE) { r.y = p.y - RUNNER_R; r.vy = 0; continue; }
+            if (r.dir === -1 && p.y + p.h - (r.y - RUNNER_R) <= LEDGE) { r.y = p.y + p.h + RUNNER_R; r.vy = 0; continue; }
             r.x = p.x - RUNNER_R;
             r.vx = Math.min(r.vx, 40);
           }
@@ -575,9 +681,9 @@ export class GravitySim {
           r.vy = 0;
           r.grounded = true;
           r.coyote = COYOTE_S;
-          if (p.kind === 'crumble' && p.crumbleT < 0) p.crumbleT = 0;
+          if (!ghost && p.kind === 'crumble' && p.crumbleT < 0) p.crumbleT = 0;
           if (p.kind === 'boost') r.turboT = Math.max(r.turboT, 0.95);
-          if (!wasGrounded) this.events.push({ kind: 'land', id: r.id, x: r.x, y: p.y, dir: 1, color: r.color });
+          if (!wasGrounded) this.emit({ kind: 'land', id: r.id, x: r.x, y: p.y, dir: 1, color: r.color });
         }
       } else if (r.dir === -1 && r.vy <= 0) {
         const bot = p.y + p.h;
@@ -586,9 +692,9 @@ export class GravitySim {
           r.vy = 0;
           r.grounded = true;
           r.coyote = COYOTE_S;
-          if (p.kind === 'crumble' && p.crumbleT < 0) p.crumbleT = 0;
+          if (!ghost && p.kind === 'crumble' && p.crumbleT < 0) p.crumbleT = 0;
           if (p.kind === 'boost') r.turboT = Math.max(r.turboT, 0.95);
-          if (!wasGrounded) this.events.push({ kind: 'land', id: r.id, x: r.x, y: bot, dir: -1, color: r.color });
+          if (!wasGrounded) this.emit({ kind: 'land', id: r.id, x: r.x, y: bot, dir: -1, color: r.color });
         }
       }
     }
@@ -609,9 +715,27 @@ export class GravitySim {
           r.y = po.toY;
           r.vy = 0;
           r.portalCd = 0.6;
-          this.events.push({ kind: 'portal', id: r.id, x: po.x, y: po.y, toX: po.toX, toY: po.toY, color: r.color });
+          this.emit({ kind: 'portal', id: r.id, x: po.x, y: po.y, toX: po.toX, toY: po.toY, color: r.color });
           break;
         }
+      }
+    }
+
+    if (ghost) {
+      // El fantasma solo quiere saber si esto termina mal: caer, quedar atrás o trabarse contra un frente.
+      return r.y < -55 || r.y > WORLD_H + 55 || r.x < camX - 55 || r.vx < this.speed * 0.5;
+    }
+
+    // Chispas: un punto cada una.
+    for (let i = 0; i < this.sparks.length; i++) {
+      const sp = this.sparks[i];
+      if (sp.taken) continue;
+      const dx = r.x - sp.x;
+      const dy = r.y - sp.y;
+      if (dx * dx + dy * dy <= 34 * 34) {
+        sp.taken = true;
+        r.sparks++;
+        this.emit({ kind: 'spark', id: r.id, x: sp.x, y: sp.y, color: r.color });
       }
     }
 
@@ -637,7 +761,12 @@ export class GravitySim {
     const fraction = Math.max(0, Math.min(1, (r.x - r.originX) / (this.finishX - r.originX)));
     r.meters = Math.max(r.meters, this.lengthMeters * fraction);
     this.meters = Math.max(this.meters, r.meters);
-    if (fraction === 1) { r.arrived = true; r.alive = false; return; }
+    if (fraction === 1) {
+      r.arrived = true; r.alive = false; r.arrivedAt = this.time;
+      this.arrivals++;
+      this.emit({ kind: 'arrive', id: r.id, x: r.x, y: r.y, color: r.color, place: this.arrivals });
+      return false;
+    }
 
     // Caída fuera de pantalla o quedado atrás.
     const out = r.y < -55 || r.y > WORLD_H + 55 || r.x < this.camX - 55;
@@ -646,12 +775,23 @@ export class GravitySim {
         r.shield = false;
         r.invulnT = 1.1;
         this.rescueRunner(r, leadX);
-        this.events.push({ kind: 'shield', id: r.id, x: r.x, y: r.y, color: r.color });
+        this.emit({ kind: 'shield', id: r.id, x: r.x, y: r.y, color: r.color });
+      } else if (r.lives > 1) {
+        // Una caída perdonada: vuelve atrás del pelotón, con un respiro sin choques.
+        r.lives--;
+        r.falls++;
+        const fx = Math.max(this.camX + 20, r.x), fy = Math.max(30, Math.min(WORLD_H - 30, r.y));
+        r.invulnT = 1.4;
+        this.rescueRunner(r, this.camX + 340);
+        this.emit({ kind: 'fall', id: r.id, x: fx, y: fy, color: r.color, lives: r.lives });
       } else {
+        r.lives = 0;
+        r.falls++;
         r.alive = false;
-        this.events.push({ kind: 'die', id: r.id, x: Math.max(this.camX + 20, r.x), y: Math.max(30, Math.min(WORLD_H - 30, r.y)), color: r.color });
+        this.emit({ kind: 'die', id: r.id, x: Math.max(this.camX + 20, r.x), y: Math.max(30, Math.min(WORLD_H - 30, r.y)), color: r.color });
       }
     }
+    return false;
   }
 
   private rescueRunner(r: Runner, leadX: number): void {
@@ -684,10 +824,12 @@ export class GravitySim {
     }
     r.vy = 0;
     r.vx = this.speed;
+    r.buffer = 0;
+    r.flipZoneId = 0;
   }
 
   private applyPower(r: Runner, kind: PowerKind, x: number, y: number): void {
-    this.events.push({ kind: 'power', id: r.id, name: r.name, power: kind, x, y, color: r.color });
+    this.emit({ kind: 'power', id: r.id, name: r.name, power: kind, x, y, color: r.color });
     if (kind === 'escudo') {
       r.shield = true;
     } else if (kind === 'turbo') {
@@ -701,7 +843,7 @@ export class GravitySim {
         other.dir = other.dir === 1 ? -1 : 1;
         other.grounded = false;
         other.vy = other.dir * 280;
-        this.events.push({ kind: 'flip', id: other.id, x: other.x, y: other.y, dir: other.dir, color: other.color });
+        this.emit({ kind: 'flip', id: other.id, x: other.x, y: other.y, dir: other.dir, color: other.color });
       }
     } else if (kind === 'quiebre') {
       // Convierte en frágil la plataforma que el corredor pisa o dejó justo atrás.
@@ -716,27 +858,51 @@ export class GravitySim {
     }
   }
 
+  /**
+   * El bot mira para adelante con un fantasma de sí mismo: si seguir así termina mal y cambiar
+   * de lado ahora termina mejor, cambia. [botSkill] es qué tan seguido reacciona a tiempo.
+   */
   private thinkBot(r: Runner, dt: number): void {
-    if (r.botCd > 0) {
-      r.botCd -= dt;
-      return;
-    }
-    if (!r.grounded && r.airFlips === 0) return;
+    r.botCd -= dt;
+    if (r.botCd > 0) return;
+    r.botCd = 0.05;
+    if (!r.grounded && r.coyote <= 0 && r.airFlips === 0) return;
+    // El reflejo propone, el fantasma decide: así lo que hace el bot es lo mismo que lo que imagina.
+    const want = r.grounded && this.reflex(r);
+    const stay = this.rollout(r, false);
+    if (stay >= GHOST_STEPS && !want) return;
+    const flip = this.rollout(r, true);
+    if (want ? flip < stay : flip <= stay) return;
+    if (this.rng() < r.botSkill) this.tryFlip(r, false);
+    else r.botCd = 0.1 + this.rng() * 0.16;
+  }
 
-    const lookAhead = 72 + (r.vx - BASE_SPEED) * 0.14;
-    const probeX = r.x + lookAhead;
-    const hasSupport = this.hasPlatformUnder(probeX, r.y, r.dir);
-    const wallAhead = this.hasWallAhead(r.x, r.y, 44);
-    if (!hasSupport || wallAhead) {
-      // Chequea si del otro lado hay plataforma para aterrizar.
-      const oppHas = this.hasPlatformUnder(probeX + 45, r.y, r.dir === 1 ? -1 : 1);
-      if (oppHas || wallAhead) {
-        if (this.rng() < r.botSkill + 0.2) {
-          this.tryFlip(r, false);
-          r.botCd = 0.16;
-        }
-      }
+  private ghost: Runner | null = null;
+  /** Cuántos pasos sobrevive el fantasma, cambiando de lado ya o no; después sigue con el reflejo simple. */
+  private rollout(r: Runner, flipNow: boolean): number {
+    const g = this.ghost || (this.ghost = { ...r, trailX: new Float32Array(1), trailY: new Float32Array(1) });
+    g.x = r.x; g.y = r.y; g.vx = r.vx; g.vy = r.vy; g.dir = r.dir; g.grounded = r.grounded; g.coyote = r.coyote;
+    g.buffer = 0; g.turboT = r.turboT; g.invulnT = r.invulnT; g.airFlips = r.airFlips; g.portalCd = r.portalCd; g.flipZoneId = r.flipZoneId;
+    this.ghosting = true;
+    if (flipNow) this.tryFlip(g, false);
+    let n = 0;
+    let cd = flipNow ? 0.2 : 0;
+    for (; n < GHOST_STEPS; n++) {
+      const ahead = this.speed * GHOST_DT * (n + 1);
+      if (cd > 0) cd -= GHOST_DT;
+      else if (g.grounded && this.reflex(g)) { this.tryFlip(g, false); cd = 0.2; }
+      if (this.stepRunner(g, GHOST_DT, g.x, this.camX + ahead)) break;
     }
+    this.ghosting = false;
+    return n;
+  }
+
+  /** El reflejo simple: se acaba el piso o viene un frente, y del otro lado hay dónde caer. */
+  private reflex(r: Runner): boolean {
+    const probeX = r.x + 60 + r.vx * 0.1;
+    const wallAhead = this.hasWallAhead(r.x, r.y, 30 + r.vx * 0.16);
+    if (this.hasPlatformUnder(probeX, r.y, r.dir) && !wallAhead) return false;
+    return wallAhead || this.hasPlatformUnder(probeX + r.vx * 0.3, r.y, r.dir === 1 ? -1 : 1);
   }
 
   private hasPlatformUnder(x: number, y: number, dir: 1 | -1): boolean {

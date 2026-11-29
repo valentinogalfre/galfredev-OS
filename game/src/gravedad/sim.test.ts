@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { GravitySim, TICK, type RosterSeed } from './sim.ts';
+import { GravitySim, LIVES, TICK, type RosterSeed } from './sim.ts';
 import type { MapId } from './protocol.ts';
 
 const TWO: RosterSeed[] = [
@@ -96,6 +96,7 @@ describe('Gravedad — simulación', () => {
   it('el último sigue sumando y cada caído conserva su porcentaje', () => {
     const sim = new GravitySim('lab', 'rondas', TWO, 42);
     const [a,b] = sim.runners;
+    a.lives = 1; b.lives = 1;
     a.x = a.originX + .30 * (sim.finishX-a.originX); a.y = 900;
     sim.step(TICK);
     assert.equal(sim.percent(a.meters),30); assert.equal(sim.finished,false);
@@ -115,6 +116,49 @@ describe('Gravedad — simulación', () => {
       b.x=sim.finishX+1; sim.step(TICK);
       assert.equal(sim.finished,true); assert.equal(b.arrived,true);
       sim.step(TICK); assert.equal(sim.events.length,0);
+    }
+  });
+
+  it('una caída con vidas de sobra rescata al corredor en vez de eliminarlo', () => {
+    const sim = new GravitySim('lab', 'rondas', TWO, 42);
+    const a = sim.runners[0];
+    for (let i = 0; i < 30; i++) sim.step(TICK);
+    a.y = 900;
+    sim.step(TICK);
+    assert.equal(a.alive, true);
+    assert.equal(a.lives, LIVES - 1);
+    assert.equal(a.falls, 1);
+    assert.ok(a.y > 0 && a.y < 720, 'vuelve adentro de la pista');
+    assert.ok(a.invulnT > 0, 'con un respiro');
+    a.lives = 1; a.invulnT = 0; a.y = 900;
+    sim.step(TICK);
+    assert.equal(a.alive, false);
+  });
+
+  it('las chispas se juntan una sola vez y cuentan para quien las toca', () => {
+    const sim = new GravitySim('lab', 'rondas', TWO, 42);
+    assert.ok(sim.sparks.length > 0, 'la pista arranca con chispas');
+    const a = sim.runners[0];
+    const sp = sim.sparks[0];
+    a.x = sp.x - 4; a.y = sp.y;
+    sim.step(TICK);
+    assert.equal(sp.taken, true);
+    assert.equal(a.sparks >= 1, true);
+  });
+
+  it('las cuatro pistas se pueden terminar sin perder una vida', () => {
+    for (const map of ['lab', 'reactor', 'inversor', 'caos'] as const) {
+      let arrived = 0;
+      for (let seed = 1; seed <= 6; seed++) {
+        const sim = new GravitySim(map, 'rondas', [{ id: -1, name: 'B', color: 1, bot: true }], seed * 7919);
+        const r = sim.runners[0];
+        r.botSkill = 1; r.lives = 1;
+        let guard = 0;
+        while (!sim.finished && guard++ < 60 * 300) sim.step(TICK);
+        if (r.arrived) arrived++;
+        assert.ok(sim.time > 30, `${map} dura más de medio minuto si se llega lejos`);
+      }
+      assert.ok(arrived >= 5, `${map}: el bot perfecto llega ${arrived}/6`);
     }
   });
 });
