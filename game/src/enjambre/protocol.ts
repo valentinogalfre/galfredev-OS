@@ -217,7 +217,22 @@ export interface SeatState {
   cards: Card[];
   picked: boolean;
   rerolls: number;
+  /** Para la hoja de stats: daño, velocidad de ataque, área y velocidad en porcentaje; crítico y armadura en puntos. */
+  stats: { dmg: number; rate: number; area: number; speed: number; crit: number; armor: number };
 }
+
+/** Lo que se ajusta desde el celular del líder y queda guardado en el proyector. */
+export interface Settings {
+  /** Volumen general, de 0 a 10. */
+  vol: number;
+  /** Cuánto tiembla la cámara: 0 nada, 1 poco, 2 normal. */
+  shake: number;
+  /** Mostrar los números de daño. */
+  nums: boolean;
+  /** Mostrar los cuadros por segundo. */
+  fps: boolean;
+}
+export const DEFAULT_SETTINGS: Settings = { vol: 7, shake: 2, nums: true, fps: false };
 
 export interface Shared {
   phase: Phase;
@@ -232,6 +247,7 @@ export interface Shared {
   secrets: number;
   seats: SeatState[];
   best: number;
+  settings: Settings;
 }
 
 export type Command =
@@ -240,6 +256,7 @@ export type Command =
   | { a: 'difficulty'; difficulty: Difficulty }
   | { a: 'pick'; i: number }
   | { a: 'reroll' }
+  | { a: 'set'; k: 'vol' | 'shake' | 'nums' | 'fps'; v: number }
   | { a: 'start' }
   | { a: 'again' }
   | { a: 'lobby' }

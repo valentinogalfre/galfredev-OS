@@ -3,6 +3,15 @@ export class Sound {
   private ctx: AudioContext | null = null;
   private last: Record<string, number> = {};
   private bus: AudioNode | null = null;
+  private master: GainNode | null = null;
+  private volume = 0.9;
+
+  /** De 0 a 1. */
+  setVolume(v: number): void {
+    this.volume = Math.max(0, Math.min(1, v)) * 1.3;
+    if (this.master) this.master.gain.value = this.volume;
+  }
+
   private hiss: AudioBuffer | null = null;
 
   private ensure(): AudioContext | null {
@@ -26,7 +35,8 @@ export class Sound {
       comp.threshold.value = -18;
       comp.ratio.value = 6;
       const master = ctx.createGain();
-      master.gain.value = 0.9;
+      master.gain.value = this.volume;
+      this.master = master;
       comp.connect(master);
       master.connect(ctx.destination);
       this.bus = comp;
@@ -104,6 +114,9 @@ export class Sound {
     else if (kind === 4) this.tone(900 * d, 1500, 0.04, 'triangle', 0.03);
     else { this.tone(700 * d, 160, 0.14, 'sawtooth', 0.05); this.noise(3000, 800, 0.08, 0.05); }
   }
+  warn(): void { if (this.ok('warn', 250)) { this.tone(880, 880, 0.07, 'square', 0.05); this.tone(880, 880, 0.07, 'square', 0.05, 0.12); } }
+  slam(): void { if (this.ok('slam', 120)) { this.noise(900, 60, 0.4, 0.3, 'lowpass'); this.tone(90, 28, 0.4, 'sine', 0.26); } }
+  phase(): void { this.tone(60, 240, 0.7, 'sawtooth', 0.14); this.noise(200, 5000, 0.7, 0.12); this.tone(110, 55, 0.8, 'square', 0.1, 0.6); }
   /** Un tiro que llega. */
   impact(): void { if (this.ok('impact', 45)) this.noise(3200 + Math.random() * 1500, 900, 0.04, 0.06); }
   crit(): void { if (this.ok('crit', 80)) { this.tone(1500, 2400, 0.07, 'triangle', 0.07); this.noise(5000, 2500, 0.05, 0.06, 'highpass'); } }

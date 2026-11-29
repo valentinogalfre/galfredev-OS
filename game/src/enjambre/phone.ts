@@ -3,7 +3,7 @@ import './phone.css';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { goFull, holdStill } from '../futbol/touch';
-import { DIFFICULTIES, HEROES, RARITIES, SECTORS, SKILLS, cardText, type Card, type Command, type Difficulty, type FromRoom, type HeroId, type SeatState, type Shared } from './protocol';
+import { DEFAULT_SETTINGS, DIFFICULTIES, HEROES, ITEMS, RARITIES, SECTORS, SKILLS, cardText, type Card, type Command, type Difficulty, type FromRoom, type HeroId, type SeatState, type Shared } from './protocol';
 
 holdStill();
 goFull();
@@ -70,6 +70,43 @@ function me(): SeatState | undefined {
   return shared.seats.find((s) => s.id === myId);
 }
 
+/** Los ajustes del proyector: los toca el líder y quedan guardados allá. */
+function settingsHtml(s: Shared): string {
+  const st = s.settings || DEFAULT_SETTINGS;
+  const opt = (k: string, v: number, label: string, on: boolean) => `<button class="btn chico ${on ? 'on' : ''}" data-set="${k}" data-v="${v}">${label}</button>`;
+  return `
+    <div class="ajuste"><span>Volumen</span><div class="vol">
+      <button class="btn chico" data-set="vol" data-v="${Math.max(0, st.vol - 1)}">−</button>
+      <div class="vol-bar">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<i class="${n <= st.vol ? 'on' : ''}" data-set="vol" data-v="${n}"></i>`).join('')}</div>
+      <button class="btn chico" data-set="vol" data-v="${Math.min(10, st.vol + 1)}">+</button>
+    </div></div>
+    <div class="ajuste"><span>Temblor de cámara</span><div>${opt('shake', 0, 'No', st.shake === 0)}${opt('shake', 1, 'Poco', st.shake === 1)}${opt('shake', 2, 'Normal', st.shake === 2)}</div></div>
+    <div class="ajuste"><span>Números de daño</span><div>${opt('nums', 1, 'Sí', st.nums)}${opt('nums', 0, 'No', !st.nums)}</div></div>
+    <div class="ajuste"><span>Cuadros por segundo</span><div>${opt('fps', 1, 'Ver', st.fps)}${opt('fps', 0, 'Ocultar', !st.fps)}</div></div>`;
+}
+function bindSettings(): void {
+  app.querySelectorAll<HTMLElement>('[data-set]').forEach((node) => {
+    node.onclick = () => cmd({ a: 'set', k: node.dataset.set as 'vol', v: Number(node.dataset.v) });
+  });
+}
+
+/** La hoja del personaje: números, habilidades y objetos, con de dónde sale cada cosa. */
+function sheetHtml(seat: SeatState): string {
+  const st = seat.stats;
+  const stat = (label: string, v: string) => `<div><small>${label}</small><b>${v}</b></div>`;
+  return `
+    <div class="hoja">${st ? stat('Daño', `${st.dmg}%`) + stat('Ritmo', `${st.rate}%`) + stat('Área', `${st.area}%`) + stat('Velocidad', `${st.speed}%`) + stat('Crítico', `${st.crit}%`) + stat('Armadura', `${st.armor}%`) : ''}</div>
+    ${seat.skills.map((k) => {
+      const sk = SKILLS.find((x) => x.id === k.id)!;
+      const extra = Math.round((k.pow + (k.contract ? 0.25 : 0)) * 100);
+      return `<div class="linea" style="--c:${sk.color}"><b>${k.evo ? sk.evo : sk.name}</b><small>${sk.sponsor} · nivel ${k.lv}${extra ? ` · +${extra}% daño` : ''}${k.contract ? ' · contrato' : ''}</small></div>`;
+    }).join('')}
+    ${seat.items.map((o) => {
+      const it = ITEMS.find((x) => x.id === o.id)!;
+      return `<div class="linea obj"><b>${it.name}</b><small>${it.sponsor} · nivel ${o.lv}</small></div>`;
+    }).join('')}`;
+}
+
 function cardHtml(c: Card, i: number): string {
   const t = cardText(c);
   if (!t) return '';
@@ -90,8 +127,9 @@ function render(): void {
   const seat = me();
   const isLead = myId !== null && shared.lead === myId;
   if (shared.phase === 'play' && seat) {
-    if (screen !== 'play') {
-      screen = 'play';
+    const want = menuOpen ? `play|${JSON.stringify(shared.settings)}|${seat.skills.length}|${seat.items.length}` : 'play';
+    if (screen !== want) {
+      screen = want;
       drawPad(seat, isLead);
     }
     updatePad(seat);
@@ -116,7 +154,12 @@ function render(): void {
                <button class="btn" id="reroll" ${seat.rerolls > 0 ? '' : 'disabled style="opacity:.4"'}>Cambiar cartas (${seat.rerolls})</button>`}
         </div>`;
       app.querySelectorAll<HTMLElement>('[data-card]').forEach((node) => {
-        node.onclick = () => { buzz(15); cmd({ a: 'pick', i: Number(node.dataset.card) }); };
+        node.onclick = () => {
+          buzz(15);
+          // La elegida salta y las otras se apagan antes de que el proyector conteste.
+          app.querySelectorAll<HTMLElement>('[data-card]').forEach((o) => o.classList.add(o === node ? 'elegida' : 'fuera'));
+          cmd({ a: 'pick', i: Number(node.dataset.card) });
+        };
       });
       const reroll = document.getElementById('reroll');
       if (reroll) reroll.onclick = () => cmd({ a: 'reroll' });
@@ -132,7 +175,7 @@ function render(): void {
 
 function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
   const s = shared!;
-  const key = `${s.phase}|${isLead}|${online}|${s.difficulty}|${seat ? `${seat.hero}${seat.name}${seat.color}` : 'x'}|${s.seats.length}|${lefty}`;
+  const key = `${s.phase}|${isLead}|${online}|${s.difficulty}|${seat ? `${seat.hero}${seat.name}${seat.color}` : 'x'}|${s.seats.length}|${lefty}|${JSON.stringify(s.settings)}`;
   if (screen === 'lobby' && key === drawn) return;
   // Mientras se escribe el nombre no se redibuja: se perdería lo escrito.
   if (screen === 'lobby' && document.activeElement && document.activeElement.id === 'name-in') return;
@@ -189,6 +232,10 @@ function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
           <div class="row">${DIFFICULTIES.map((d) => `<button class="btn ${s.difficulty === d.id ? 'on' : ''}" data-diff="${d.id}">${d.name}</button>`).join('')}</div>
           <button class="btn primary" id="start">Entrar al datacenter</button>
         </div>
+        <div class="box">
+          <div class="label">Ajustes del proyector</div>
+          ${settingsHtml(s)}
+        </div>
         <button class="btn danger" id="exit-game" style="width:100%">Cerrar juego en el proyector</button>
       ` : s.phase === 'lobby' ? '<div class="box" style="text-align:center;opacity:.8">Esperando a que el líder arranque…</div>' : ''}
     </div>`;
@@ -220,6 +267,7 @@ function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
   };
   on('hand-r', hand(false));
   on('hand-l', hand(true));
+  bindSettings();
   on('start', () => cmd({ a: 'start' }));
   on('again', () => cmd({ a: 'again' }));
   on('to-lobby', () => cmd({ a: 'lobby' }));
@@ -233,7 +281,7 @@ function drawPad(seat: SeatState, isLead: boolean): void {
       <div class="hud-bar">
         <div class="hp-wrap">
           <span id="my-name" style="font-size:13px;font-weight:700;color:${hex(seat.color)}">${esc(seat.name)}</span>
-          <div class="hp-bar"><div class="hp-fill" id="hp-fill"></div></div>
+          <div class="hp-bar"><div class="hp-ghost" id="hp-ghost"></div><div class="hp-fill" id="hp-fill"></div><b id="hp-num"></b></div>
         </div>
         <div class="mis" id="mis"></div>
         <button class="wep-btn" id="open-menu">Menú</button>
@@ -252,7 +300,9 @@ function drawPad(seat: SeatState, isLead: boolean): void {
     </div>
     ${menuOpen ? `
     <div class="modal"><div class="modal-card">
-      <div class="title" style="margin-bottom:14px">Menú</div>
+      <div class="title" style="margin-bottom:14px">${esc(seat.name)}</div>
+      ${sheetHtml(seat)}
+      ${isLead && shared ? `<div class="label" style="margin-top:6px">Ajustes del proyector</div>${settingsHtml(shared)}` : ''}
       <button class="btn on" id="m-resume">Seguir</button>
       ${isLead ? '<button class="btn" id="m-again">Reiniciar partida</button><button class="btn" id="m-lobby">Volver a la sala</button><button class="btn danger" id="m-exit">Cerrar en el proyector</button>' : ''}
     </div></div>` : ''}`;
@@ -338,6 +388,7 @@ function drawPad(seat: SeatState, isLead: boolean): void {
     render();
   };
   on('open-menu', redraw(true));
+  bindSettings();
   on('m-resume', redraw(false));
   on('m-again', () => { menuOpen = false; cmd({ a: 'again' }); });
   on('m-lobby', () => { menuOpen = false; cmd({ a: 'lobby' }); });
@@ -350,7 +401,11 @@ function updatePad(seat: SeatState): void {
   if (fill) {
     const k = seat.hp / seat.maxHp;
     fill.style.width = `${Math.max(0, Math.min(100, k * 100))}%`;
-    fill.style.background = seat.downed ? '#ff9f1c' : k > 0.4 ? '#7dff6b' : '#ff5555';
+    fill.style.background = seat.downed ? '#ff9f1c' : k > 0.4 ? '#4fd97a' : '#ff5555';
+    const ghost = document.getElementById('hp-ghost');
+    if (ghost) ghost.style.width = fill.style.width;
+    const num = document.getElementById('hp-num');
+    if (num) num.textContent = `${Math.max(0, seat.hp)} / ${seat.maxHp}`;
   }
   const pad = document.getElementById('pad');
   if (pad) pad.classList.toggle('down', seat.downed);

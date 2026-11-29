@@ -152,6 +152,69 @@ export function glowMaterial(additive = true): THREE.ShaderMaterial {
   });
 }
 
+/**
+ * Luz dibujada sobre un plano acostado, con color por instancia:
+ * `bolt` es una bala con cabeza caliente y cola que se apaga, `orb` una esfera que late
+ * y `zone` el aviso en el piso, que se llena a medida que `aInst.w` va de 0 a 1.
+ */
+export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMaterial {
+  const body = kind === 'bolt' ? /* glsl */ `
+      float x = abs(vUv.x - 0.5) * 2.0;
+      float y = vUv.y;
+      float head = 0.2;
+      float w = y < head ? sqrt(max(0.0, 1.0 - pow((head - y) / head, 2.0))) : mix(1.0, 0.05, (y - head) / (1.0 - head));
+      float d = x / max(w, 0.001);
+      float halo = pow(1.0 - clamp(d, 0.0, 1.0), 2.5);
+      float core = smoothstep(0.3, 0.05, d);
+      float fade = y < head ? 1.0 : pow(1.0 - (y - head) / (1.0 - head), 1.6);
+      vec3 col = (vColor * halo * 1.5 + vec3(1.0) * core * (0.25 + 0.75 * fade)) * fade;`
+    : kind === 'orb' ? /* glsl */ `
+      float d = length(vUv - 0.5) * 2.0;
+      float pulse = 0.85 + 0.15 * sin(uTime * 14.0 + vW);
+      float halo = pow(1.0 - clamp(d, 0.0, 1.0), 2.0) * pulse;
+      float core = smoothstep(0.45, 0.2, d);
+      float rim = smoothstep(0.08, 0.0, abs(d - 0.55)) * 0.6;
+      vec3 col = vColor * (halo * 1.4 + rim) + vec3(1.0) * core * 0.8;`
+    : /* glsl */ `
+      float d = length(vUv - 0.5) * 2.0;
+      float rim = smoothstep(0.06, 0.0, abs(d - 0.95));
+      float fill = step(d, vW) * (0.22 + 0.1 * sin(uTime * 22.0));
+      float edge = smoothstep(0.05, 0.0, abs(d - vW)) * 0.7;
+      float stripes = step(0.5, fract((vUv.x + vUv.y) * 9.0 - uTime * 0.8)) * step(d, 0.95) * 0.07;
+      vec3 col = vColor * (rim + fill + edge + stripes) * (0.6 + 0.4 * vW);`;
+  return new THREE.ShaderMaterial({
+    vertexShader: /* glsl */ `
+      attribute vec4 aInst;
+      varying vec3 vColor;
+      varying float vW;
+      varying vec2 vUv;
+      void main() {
+        vColor = aInst.rgb;
+        vW = aInst.w;
+        vUv = uv;
+        gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      varying vec3 vColor;
+      varying float vW;
+      varying vec2 vUv;
+      void main() {${body}
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }`,
+    uniforms: { uTime: UNIFORMS.uTime },
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+}
+
+/** Un plano acostado en el piso; la cabeza de una bala queda hacia +z. */
+export function flatQuad(): THREE.BufferGeometry {
+  return new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).rotateY(Math.PI);
+}
+
 let glowTex: THREE.Texture | null = null;
 
 /** Un resplandor redondo, para partículas y halos. */

@@ -136,6 +136,39 @@ export function buildStage(map: GameMap, geo: Models): Stage {
   const poolMat = new THREE.MeshBasicMaterial({ color: 0x1fb6d9, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
   if (pools.idx.length) group.add(new THREE.Mesh(pools.build(), poolMat));
 
+  // El detalle de cada sector: la arena del jefe marcada en el piso y luces sueltas con su color.
+  const ACCENT: readonly (readonly [number, number, number])[] = [[0.95, 0.62, 0.12], [0.15, 0.75, 1], [0.7, 0.3, 1], [1, 0.2, 0.15]];
+  for (let s = 0; s < map.boss.length && s < 4; s++) {
+    const c = ACCENT[s];
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(c[0], c[1], c[2]), transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (const [r0, r1] of [[8.6, 9], [6.2, 6.32], [1.4, 1.6]]) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 48).rotateX(-Math.PI / 2), mat);
+      ring.position.set(map.boss[s].x, 0.035, map.boss[s].y);
+      group.add(ring);
+    }
+  }
+  const lights = new Quads();
+  for (let ty = 1; ty < GH - 1; ty++) {
+    for (let tx = 1; tx < GW - 1; tx++) {
+      if (isWall(tx, ty) || map.tiles[ty * GW + tx] !== 0) continue;
+      const h = ((tx * 73856093) ^ (ty * 19349663)) >>> 0;
+      // Al pie de las paredes hay más luz que en el medio de la sala.
+      const edge = isWall(tx, ty - 1) || isWall(tx - 1, ty) || isWall(tx + 1, ty);
+      if (h % 100 >= (edge ? 16 : 3)) continue;
+      const c = ACCENT[sectorOf(tx, ty)];
+      const x = (tx + 0.5) * TILE;
+      const z = (ty + 0.5) * TILE;
+      const r = edge ? 1.5 : 2.4;
+      const k = edge ? 0.5 : 0.3;
+      lights.add([x - r, 0.02, z - r, x - r, 0.02, z + r, x + r, 0.02, z + r, x + r, 0.02, z - r], [0, 0, 0, 1, 1, 1, 1, 0], [c[0] * k, c[1] * k, c[2] * k], [0, 1, 0]);
+    }
+  }
+  if (lights.idx.length) {
+    const g = lights.build();
+    g.setAttribute('color', g.getAttribute('aTint'));
+    group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: glowTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+  }
+
   // Los carteles de los sponsors, pintados en el piso de cada sector.
   const spots: readonly (readonly [number, number])[] = [[14, 9], [28, 18], [36, 5], [20, 24]];
   let n = 0;

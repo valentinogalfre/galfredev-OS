@@ -3,13 +3,13 @@ import './wall.css';
 import * as THREE from 'three';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
-import { EnjambreSim, KINDS, MAX_ENEMIES, MAX_FOE_SHOTS, MAX_GEMS, MAX_MINES, MAX_SHOTS, VIEW_HH, VIEW_HW, type EnemyKind, type Player, type PlayerSeed, type SimEvent } from './sim';
+import { EnjambreSim, KINDS, MAX_ENEMIES, MAX_FOE_SHOTS, MAX_GEMS, MAX_HAZARDS, MAX_MINES, MAX_SHOTS, VIEW_HH, VIEW_HW, type EnemyKind, type Player, type PlayerSeed, type SimEvent } from './sim';
 import {
-  DIFFICULTIES, HEROES, MAX_PLAYERS, PLAYER_COLORS, RARITIES, SECTORS, SKILLS, cardText,
-  type Card, type Command, type Difficulty, type FromRoom, type HeroId, type Phase, type RosterEntry, type SeatState, type Shared,
+  DEFAULT_SETTINGS, DIFFICULTIES, HEROES, MAX_PLAYERS, PLAYER_COLORS, RARITIES, SECTORS, SKILLS, cardText,
+  type Card, type Command, type Difficulty, type FromRoom, type HeroId, type Phase, type RosterEntry, type SeatState, type Settings, type Shared,
 } from './protocol';
 import { GH, GW, TILE, WALL, buildMap } from './map';
-import { UNIFORMS, glowMaterial, glowTexture, hex, instanced, loadModels, modelMaterial } from './gfx';
+import { UNIFORMS, flatMaterial, flatQuad, glowMaterial, glowTexture, hex, instanced, loadModels, modelMaterial } from './gfx';
 import { buildStage, type Stage } from './stage';
 import { buildFx } from './fx';
 import { Sound } from './sound';
@@ -104,6 +104,16 @@ const sound = new Sound();
 let phase: Phase = 'lobby';
 let difficulty: Difficulty = 'normal';
 let leadId: number | null = null;
+const settings: Settings = Object.assign({}, DEFAULT_SETTINGS);
+try {
+  const saved = JSON.parse(localStorage.getItem('gd.enjambre.ajustes') || '{}') as Partial<Settings>;
+  if (typeof saved.vol === 'number') settings.vol = Math.max(0, Math.min(10, saved.vol | 0));
+  if (typeof saved.shake === 'number') settings.shake = Math.max(0, Math.min(2, saved.shake | 0));
+  if (typeof saved.nums === 'boolean') settings.nums = saved.nums;
+  if (typeof saved.fps === 'boolean') settings.fps = saved.fps;
+} catch { /* sin almacenamiento */ }
+sound.setVolume(settings.vol / 10);
+const veil = el('destello');
 let best = Number(localStorage.getItem('gd.enjambre.best') || '0') || 0;
 interface Slot { id: number; name: string; color: number; hero: HeroId }
 const slots = new Map<number, Slot>();
@@ -123,6 +133,7 @@ function seatOf(p: Player): SeatState {
     dashReady: p.dashCd <= 0, ult: Math.round(p.ult * 100) / 100,
     skills: p.skills.map((s) => ({ id: s.id, lv: s.lv, evo: s.evo, pow: s.pow, contract: s.contract })), items: p.items.map((i) => ({ id: i.id, lv: i.lv, pts: i.pts })),
     cards: p.cards, picked: p.picked, rerolls: p.rerolls,
+    stats: { dmg: Math.round(p.dmg * 100), rate: Math.round(100 / p.cdMul), area: Math.round(p.area * 100), speed: Math.round((p.speed / (HEROES.find((h) => h.id === p.hero) || HEROES[0]).speed) * 100), crit: Math.round(p.crit * 100), armor: Math.round(p.armor * 100) },
   };
 }
 
@@ -132,12 +143,12 @@ function makeShared(): Shared {
   else {
     slots.forEach((s) => seats.push({
       id: s.id, name: s.name, color: s.color, hero: s.hero, hp: 100, maxHp: 100, downed: false, kills: 0, dashReady: true, ult: 0,
-      skills: [], items: [], cards: [], picked: false, rerolls: 0,
+      skills: [], items: [], cards: [], picked: false, rerolls: 0, stats: { dmg: 100, rate: 100, area: 100, speed: 100, crit: 5, armor: 0 },
     }));
   }
   return {
     phase, difficulty, lead: leadId, sector: sim ? sim.sector : 0, level: sim ? sim.level : 1, time: sim ? Math.floor(sim.time) : 0,
-    pickTime: sim ? Math.ceil(sim.pickTime) : 0, pickWhy: (sim && sim.pick) || 'nivel', secrets: sim ? sim.secrets : 0, seats, best,
+    pickTime: sim ? Math.ceil(sim.pickTime) : 0, pickWhy: (sim && sim.pick) || 'nivel', secrets: sim ? sim.secrets : 0, seats, best, settings,
   };
 }
 
@@ -205,6 +216,15 @@ function handleCommand(id: number, cmd: Command): void {
     if (sim.choose(id, cmd.i | 0)) sound.pick(card ? card.rarity : 0);
     syncPhase();
   } else if (cmd.a === 'reroll' && sim && phase === 'pick') sim.reroll(id);
+  else if (cmd.a === 'set' && isLead) {
+    const v = Number(cmd.v) | 0;
+    if (cmd.k === 'vol') { settings.vol = Math.max(0, Math.min(10, v)); sound.setVolume(settings.vol / 10); sound.pick(0); }
+    else if (cmd.k === 'shake') settings.shake = Math.max(0, Math.min(2, v));
+    else if (cmd.k === 'nums') settings.nums = v > 0;
+    else if (cmd.k === 'fps') settings.fps = v > 0;
+    try { localStorage.setItem('gd.enjambre.ajustes', JSON.stringify(settings)); } catch { /* sin almacenamiento */ }
+    broadcast(true);
+  }
   else if ((cmd.a === 'start' && isLead && phase === 'lobby') || (cmd.a === 'again' && isLead && (phase === 'over' || phase === 'won'))) {
     startMatch();
     return;
@@ -231,8 +251,9 @@ scene.add(world);
 const fx = buildFx();
 scene.add(fx.group);
 const glowGeo = new THREE.OctahedronGeometry(0.5, 0);
-const shots = instanced(new THREE.ConeGeometry(0.3, 1, 4).rotateX(Math.PI / 2), glowMaterial(), MAX_SHOTS + 16);
-const foeShots = instanced(new THREE.IcosahedronGeometry(0.36, 0), glowMaterial(), MAX_FOE_SHOTS);
+const shots = instanced(flatQuad(), flatMaterial('bolt'), MAX_SHOTS + 16);
+const foeShots = instanced(flatQuad(), flatMaterial('orb'), MAX_FOE_SHOTS);
+const hazards = instanced(flatQuad(), flatMaterial('zone'), MAX_HAZARDS);
 const gems = instanced(glowGeo, glowMaterial(false), MAX_GEMS);
 const orbs = instanced(new THREE.IcosahedronGeometry(0.34, 0), glowMaterial(), 64);
 const mines = instanced(new THREE.BoxGeometry(0.8, 0.5, 0.5), glowMaterial(false), MAX_MINES);
@@ -242,9 +263,9 @@ shadows.frustumCulled = false;
 const shields = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.4, 1), new THREE.MeshBasicMaterial({ color: 0xff3df0, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }), 6);
 shields.frustumCulled = false;
 let drones: THREE.InstancedMesh | null = null;
-scene.add(shadows, shots, foeShots, gems, orbs, mines, shields);
+scene.add(shadows, hazards, shots, foeShots, gems, orbs, mines, shields);
 
-interface HeroRig { root: THREE.Group; body: THREE.Mesh; armL: THREE.Mesh; armR: THREE.Mesh; legL: THREE.Mesh; legR: THREE.Mesh; ring: THREE.Mesh; aura: THREE.Mesh; mat: THREE.ShaderMaterial; walk: number; angle: number }
+interface HeroRig { root: THREE.Group; body: THREE.Mesh; armL: THREE.Mesh; armR: THREE.Mesh; legL: THREE.Mesh; legR: THREE.Mesh; ring: THREE.Mesh; aura: THREE.Mesh; mat: THREE.ShaderMaterial; walk: number; angle: number; kick: number }
 const rigs: HeroRig[] = [];
 /** Los modelos se dibujan más grandes que su tamaño real en la partida: desde el sillón tienen que leerse. */
 const LOOK = 1.45;
@@ -271,7 +292,7 @@ function buildRig(p: Player): HeroRig {
   root.scale.setScalar(LOOK);
   holder.add(root, ring, aura);
   world.add(holder);
-  return { root: holder, body: part('body'), armL: part('armL'), armR: part('armR'), legL: part('legL'), legR: part('legR'), ring, aura, mat, walk: 0, angle: 0 };
+  return { root: holder, body: part('body'), armL: part('armL'), armR: part('armR'), legL: part('legL'), legR: part('legR'), ring, aura, mat, walk: 0, angle: 0, kick: 0 };
 }
 
 function clearMatch(): void {
@@ -413,6 +434,58 @@ function say(title: string, sub: string): void {
   noticeT = 3;
 }
 
+// --- Las fichas del equipo: nodos fijos, así las barras se animan en vez de saltar ---
+interface Ficha { root: HTMLDivElement; kills: HTMLElement; hpNum: HTMLElement; hp: HTMLElement; ghost: HTMLElement; ult: HTMLElement; stats: HTMLElement; skills: HTMLElement; key: string; lastHp: number; owner: number }
+const fichas: Ficha[] = [];
+function renderTeam(): void {
+  if (!sim) return;
+  while (fichas.length > sim.players.length) team.removeChild(fichas.pop()!.root);
+  sim.players.forEach((p, i) => {
+    let f = fichas[i];
+    if (!f || f.owner !== p.id) {
+      const root = document.createElement('div');
+      root.className = 'ficha';
+      root.innerHTML = '<div class="nombre"><span></span><small></small></div><div class="vida"><u></u><i></i><b></b></div><div class="ulti"><i></i></div><div class="stats"></div><div class="skills"></div>';
+      if (f) team.replaceChild(root, f.root); else team.appendChild(root);
+      const hero = HEROES.find((h) => h.id === p.hero) || HEROES[0];
+      (root.querySelector('.nombre span') as HTMLElement).innerHTML = `${esc(p.name)}<em>${hero.name}</em>`;
+      root.style.setProperty('--c', hex(p.color));
+      f = fichas[i] = {
+        root, kills: root.querySelector('.nombre small') as HTMLElement, hpNum: root.querySelector('.vida b') as HTMLElement, hp: root.querySelector('.vida i') as HTMLElement,
+        ghost: root.querySelector('.vida u') as HTMLElement, ult: root.querySelector('.ulti i') as HTMLElement, stats: root.querySelector('.stats') as HTMLElement,
+        skills: root.querySelector('.skills') as HTMLElement, key: '', lastHp: p.hp, owner: p.id,
+      };
+    }
+    const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
+    f.hp.style.width = `${pct}%`;
+    f.ghost.style.width = `${pct}%`;
+    f.hpNum.textContent = p.downed ? 'CAÍDO' : `${Math.ceil(p.hp)} / ${p.maxHp}`;
+    f.kills.textContent = `${p.kills} bajas`;
+    f.ult.style.width = `${Math.round(p.ult * 100)}%`;
+    if (p.hp < f.lastHp - 0.5) {
+      f.root.classList.remove('golpe');
+      void f.root.offsetWidth;
+      f.root.classList.add('golpe');
+    }
+    f.lastHp = p.hp;
+    f.root.classList.toggle('caido', p.downed);
+    f.root.classList.toggle('poca', !p.downed && pct < 30);
+    f.root.classList.toggle('lista', p.ult >= 1 && !p.downed);
+    // Lo que cambia poco se vuelve a armar solo cuando cambia: así la ficha nueva puede entrar animada.
+    const key = p.skills.map((k) => `${k.id}${k.lv}${k.evo ? 'e' : ''}${k.contract ? 'c' : ''}`).join(',') + `|${p.items.length}|${p.dmg.toFixed(2)}${p.cdMul.toFixed(2)}${p.crit.toFixed(2)}${p.armor.toFixed(2)}`;
+    if (key !== f.key) {
+      const old = f.key.split('|')[0].split(',');
+      f.key = key;
+      f.stats.innerHTML = `<span>DAÑO <b>${Math.round(p.dmg * 100)}%</b></span><span>RITMO <b>${Math.round(100 / p.cdMul)}%</b></span><span>CRÍT <b>${Math.round(p.crit * 100)}%</b></span><span>ARM <b>${Math.round(p.armor * 100)}%</b></span>`;
+      f.skills.innerHTML = p.skills.map((k) => {
+        const sk = skillOf(k.id)!;
+        const tag = `${k.id}${k.lv}${k.evo ? 'e' : ''}${k.contract ? 'c' : ''}`;
+        return `<div class="sk ${k.evo ? 'evo' : ''} ${k.contract ? 'contrato' : ''} ${old.indexOf(tag) < 0 ? 'nueva' : ''}" style="--k:${sk.color}"><b>${sk.sponsor.slice(0, 2)}</b>${k.lv}</div>`;
+      }).join('') + (p.items.length ? `<div class="sk obj">+${p.items.length}</div>` : '');
+    }
+  });
+}
+
 let hudT = 0;
 function renderHud(): void {
   if (!sim) return;
@@ -428,13 +501,7 @@ function renderHud(): void {
   bossBar.classList.toggle('hidden', !sim.bossUp);
   if (sim.bossUp) bossBar.innerHTML = `<span>${s.boss}</span><div><i style="width:${Math.max(0, Math.min(100, (hp / Math.max(1, bossMax = Math.max(bossMax, max))) * 100))}%"></i></div>`;
   else bossMax = 0;
-  team.innerHTML = sim.players.map((p) => `
-    <div class="ficha ${p.downed ? 'caido' : ''}" style="--c:${hex(p.color)}">
-      <div class="nombre">${esc(p.name)}<small>${p.downed ? 'CAÍDO' : `${p.kills}`}</small></div>
-      <div class="vida"><i style="width:${Math.round((p.hp / p.maxHp) * 100)}%"></i></div>
-      <div class="ulti"><i style="width:${Math.round(p.ult * 100)}%"></i></div>
-      <div class="skills">${p.skills.map((k) => `<div class="sk ${k.evo ? 'evo' : ''}" style="background:${skillOf(k.id)!.color}">${k.lv}</div>`).join('')}</div>
-    </div>`).join('');
+  renderTeam();
   drawMini();
 }
 let bossMax = 0;
@@ -485,12 +552,33 @@ const SKILL_COLOR = [0xd97757, 0xd97757, 0x3ecf8e, 0xe4a32b, 0x6cc4f0, 0x38e8ff,
 const DIE_COLOR: Record<string, number> = { bug: 0x38e8ff, acaro: 0xff3df0, glitch: 0xff3df0, gusano: 0xe4a32b, troyano: 0xff4438, dorado: 0xf4c430, null: 0xff4438, leak: 0x3ecf8e, nodo: 0xff3df0, kernel: 0xff4438 };
 
 function popNumber(x: number, z: number, text: string, crit: boolean): void {
+  if (!settings.nums) return;
   const n = numbers[numberHead];
   numberHead = (numberHead + 1) % numbers.length;
   n.d.textContent = text;
   n.d.className = crit ? 'numero crit' : 'numero';
+  n.d.style.color = '';
   n.t = 0.7;
   n.x = x; n.y = 1.6; n.z = z;
+}
+
+/** El nombre de la mejora que acaba de agarrar alguien, subiendo desde su cabeza. */
+function popLabel(x: number, z: number, text: string, color: string): void {
+  const n = numbers[numberHead];
+  numberHead = (numberHead + 1) % numbers.length;
+  n.d.textContent = `+ ${text}`;
+  n.d.className = 'numero mejora';
+  n.d.style.color = color;
+  n.t = 1.6;
+  n.x = x; n.y = 2.8; n.z = z;
+}
+
+/** Un destello blanco de pantalla completa, para los cambios de fase. */
+function flash(): void {
+  if (settings.shake === 0) return;
+  veil.classList.remove('on');
+  void veil.offsetWidth;
+  veil.classList.add('on');
 }
 
 function onEvent(e: SimEvent): void {
@@ -513,6 +601,7 @@ function onEvent(e: SimEvent): void {
       fx.bolt(x, z, x + ((e.x2 || 0) / sp) * len, z + ((e.y2 || 0) / sp) * len, SHOT_HEX[k], 0.5, 0.09, 0.9);
       fx.burst(x, 0.9, z, 3, SHOT_HEX[k], 4, 0.35, 0.2);
       sound.fire(k);
+      if (sim) for (let i = 0; i < sim.players.length; i++) if (sim.players[i].id === e.id && rigs[i]) rigs[i].kick = 1;
       break;
     }
     case 'imp': fx.burst(x, 0.9, z, 5, SHOT_HEX[e.c || 0], 7, 0.4, 0.4); sound.impact(); break;
@@ -545,6 +634,17 @@ function onEvent(e: SimEvent): void {
     }
     case 'win': sound.win(); for (let i = 0; i < 8; i++) fx.burst(x + (Math.random() - 0.5) * 16, 1, z + (Math.random() - 0.5) * 10, 40, SKILL_COLOR[i], 12, 0.9); break;
     case 'over': sound.lose(); break;
+    case 'warn': fx.ring(x, z, e.r || 3, 0xff4438, 0.3); sound.warn(); break;
+    case 'slam': fx.ring(x, z, (e.r || 3) * 1.25, 0xff7a3c, 0.35); fx.burst(x, 0.4, z, 26, 0xff5a3c, 11, 0.7, 0.8); shake = Math.max(shake, 0.45); sound.slam(); break;
+    case 'phase': fx.ring(x, z, 16, 0xff4438, 0.9); fx.ring(x, z, 9, 0xffffff, 0.6); fx.burst(x, 1.5, z, 60, 0xff4438, 15, 1); shake = 1; flash(); sound.phase(); break;
+    case 'got': {
+      const color = new THREE.Color((RARITIES[e.c || 0] || RARITIES[0]).color).getHex();
+      fx.ring(x, z, 3 + (e.c || 0), color, 0.6);
+      fx.burst(x, 1.2, z, 14 + (e.c || 0) * 12, color, 7 + (e.c || 0) * 2, 0.6, 1);
+      const t = cardText({ kind: e.s as Card['kind'], id: e.k || '', level: 1, rarity: e.c || 0 });
+      if (t) popLabel(x, z, t.title, (RARITIES[e.c || 0] || RARITIES[0]).color);
+      break;
+    }
     case 'contrato': say(`CONTRATO CON ${e.k}`, 'Habilidad y objeto del mismo sponsor: pega 25% más'); fx.ring(x, z, 5, 0xe4a32b, 0.8); fx.burst(x, 1, z, 30, 0xe4a32b, 8, 0.7); sound.secret(); break;
   }
 }
@@ -559,7 +659,7 @@ const angles = new Float32Array(MAX_ENEMIES);
 const prevX = new Float32Array(MAX_ENEMIES);
 const prevY = new Float32Array(MAX_ENEMIES);
 const counts = {} as Record<EnemyKind, number>;
-const SHOT_COLOR: readonly (readonly [number, number, number])[] = [[1, 0.95, 0.85], [0.4, 0.75, 1], [0.2, 0.9, 1], [0.64, 0.44, 0.97], [0.64, 0.44, 0.97], [1, 0.8, 0.3]];
+const SHOT_COLOR: readonly (readonly [number, number, number])[] = [[1, 0.62, 0.22], [0.4, 0.75, 1], [0.2, 0.9, 1], [0.64, 0.44, 0.97], [0.64, 0.44, 0.97], [1, 0.8, 0.3]];
 const SHOT_SIZE = [1, 0.9, 0.6, 1.1, 0.6, 1.5];
 const SHOT_HEX = SHOT_COLOR.map((c) => new THREE.Color(c[0], c[1], c[2]).getHex());
 /** Cuánto se estira cada tiro: los rápidos son trazos y el misil, un cuerpo corto. */
@@ -646,11 +746,14 @@ function drawWorld(dt: number, t: number): void {
       const swing = p.moving ? Math.sin(r.walk) * 0.9 : 0;
       r.legL.rotation.x = swing;
       r.legR.rotation.x = -swing;
-      r.armL.rotation.x = dashing ? -1.6 : -swing * 0.8;
-      r.armR.rotation.x = dashing ? -1.6 : swing * 0.8;
+      // El retroceso: los brazos saltan al frente y el cuerpo se va un poco para atrás.
+      r.kick = Math.max(0, r.kick - dt * 7);
+      const kick = r.kick * r.kick;
+      r.armL.rotation.x = dashing ? -1.6 : -swing * 0.8 * (1 - kick) - 1.5 * kick;
+      r.armR.rotation.x = dashing ? -1.6 : swing * 0.8 * (1 - kick) - 1.5 * kick;
       inner.position.y = p.moving ? Math.abs(Math.sin(r.walk)) * 0.09 : Math.sin(t * 2.4 + i) * 0.03;
-      inner.rotation.x = dashing ? 0.6 : p.moving ? 0.12 : 0;
-      inner.scale.set(LOOK, LOOK, dashing ? LOOK * 1.25 : LOOK);
+      inner.rotation.x = dashing ? 0.6 : (p.moving ? 0.12 : 0) - kick * 0.16;
+      inner.scale.set(LOOK * (1 + kick * 0.05), LOOK * (1 - kick * 0.05), dashing ? LOOK * 1.25 : LOOK);
       r.ring.scale.setScalar(1 + (p.ult >= 1 ? Math.sin(t * 8) * 0.12 : 0));
       if (dashing) fx.burst(p.x, 0.7, p.y, 2, p.color, 1.5, 0.6, 0.2);
     }
@@ -709,7 +812,7 @@ function drawWorld(dt: number, t: number): void {
     if (!s.alive) continue;
     const c = SHOT_COLOR[s.kind];
     const k = SHOT_SIZE[s.kind];
-    put(shots, n++, s.x, 0.9, s.y, Math.atan2(s.vx, s.vy), k, k, k * SHOT_LEN[s.kind], c[0], c[1], c[2], 0);
+    put(shots, n++, s.x, 0.9, s.y, Math.atan2(s.vx, s.vy), k * 0.95, 1, k * SHOT_LEN[s.kind] * 1.7, c[0], c[1], c[2], 0);
     // La estela: una chispa quieta cada dos cuadros, alternando entre tiros para repartir el gasto.
     if (((tick + i) & 1) === 0) fx.burst(s.x, 0.9, s.y, 1, SHOT_HEX[s.kind], s.kind === 1 ? 1.2 : 0.4, s.kind === 1 ? 0.5 : 0.3, 0);
   }
@@ -718,10 +821,16 @@ function drawWorld(dt: number, t: number): void {
   for (let i = 0; i < MAX_FOE_SHOTS; i++) {
     const s = sim.foeShots[i];
     if (!s.alive) continue;
-    const k = 1 + Math.sin(t * 20 + i) * 0.15;
-    put(foeShots, n++, s.x, 0.9, s.y, 0, k, k, k, 1, 0.2, 0.35, 4);
+    put(foeShots, n++, s.x, 0.9, s.y, 0, 1.9, 1, 1.9, 1, 0.2, 0.35, i);
   }
   flush(foeShots, n);
+  n = 0;
+  for (let i = 0; i < MAX_HAZARDS; i++) {
+    const h = sim.hazards[i];
+    if (!h.alive) continue;
+    put(hazards, n++, h.x, 0.06, h.y, 0, h.r * 2, 1, h.r * 2, 1, 0.22, 0.16, 1 - h.t / h.total);
+  }
+  flush(hazards, n);
   n = 0;
   for (let i = 0; i < MAX_GEMS; i++) {
     const g = sim.gems[i];
@@ -743,8 +852,8 @@ function drawWorld(dt: number, t: number): void {
   focus.x += (sim.cx - focus.x) * Math.min(1, dt * 5);
   focus.z += (sim.cy - focus.z) * Math.min(1, dt * 5);
   shake = Math.max(0, shake - dt * 2.2);
-  const sx = (Math.random() - 0.5) * shake;
-  const sz = (Math.random() - 0.5) * shake;
+  const sx = (Math.random() - 0.5) * shake * settings.shake * 0.5;
+  const sz = (Math.random() - 0.5) * shake * settings.shake * 0.5;
   camera.position.set(focus.x + VIEW.x * camDist + sx, VIEW.y * camDist, focus.z + VIEW.z * camDist + sz);
   camera.lookAt(focus.x + sx, 0, focus.z + sz);
   UNIFORMS.uFocus.value.set(focus.x, focus.z);
@@ -848,7 +957,8 @@ function loop(now: number): void {
   frames++;
   if (now - since >= 2000) {
     const fps = (frames * 1000) / (now - since);
-    if (showFps) fpsBox.textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)}k tri · x${scale}`;
+    fpsBox.style.display = showFps || settings.fps ? '' : 'none';
+    if (showFps || settings.fps) fpsBox.textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)}k tri · x${scale}`;
     slow = fps < 27 ? slow + 1 : 0;
     if (!query.has('px') && slow >= 3 && scale > 0.5) {
       scale = Math.max(0.5, scale - 0.25);

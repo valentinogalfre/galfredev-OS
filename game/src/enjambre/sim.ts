@@ -1218,6 +1218,7 @@ export class EnjambreSim {
   }
 
   private apply(p: Player, c: Card): void {
+    if (c.kind !== 'heal') this.emit({ t: 'got', id: p.id, x: p.x, y: p.y, c: c.rarity, k: c.id, s: c.kind });
     if (c.kind === 'heal') { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.5); return; }
     const rar = RARITIES[c.rarity] || RARITIES[0];
     if (c.kind === 'item') {
@@ -1243,7 +1244,7 @@ export class EnjambreSim {
       if (s.alive) continue;
       s.alive = true; s.kind = kind; s.owner = owner; s.x = x; s.y = y; s.vx = vx; s.vy = vy;
       s.dmg = dmg; s.r = r; s.life = life; s.pierce = pierce; s.target = target; s.last = 0; s.flags = flags;
-      this.emit({ t: 'fire', x, y, x2: vx, y2: vy, c: kind });
+      this.emit({ t: 'fire', x, y, x2: vx, y2: vy, c: kind, id: this.players[owner] ? this.players[owner].id : -1 });
       return;
     }
   }

@@ -92,17 +92,47 @@ h1 { font: 800 46px/1 'Archivo', sans-serif; letter-spacing: -.02em; margin-bott
 .meta div { height: 5px; margin-top: 6px; background: rgba(17, 17, 17, .9); border: 1px solid var(--linea); }
 .meta i { display: block; height: 100%; background: var(--hueso); }
 .equipo { position: fixed; left: 20px; bottom: 18px; display: flex; z-index: 4; }
-.ficha { width: 210px; margin-right: 10px; padding: 9px 11px; background: rgba(17, 17, 17, .9); border: 1px solid var(--linea); border-top: 3px solid var(--c); }
-.ficha.caido { opacity: .55; }
-.ficha .nombre { font: 800 15px/1 'Archivo', sans-serif; text-transform: uppercase; display: flex; justify-content: space-between; }
-.ficha .nombre small { font: 500 11px/1 'Geist Mono', monospace; color: var(--tenue); }
-.ficha .vida { height: 7px; margin: 7px 0 4px; background: #2a1414; }
-.ficha .vida i { display: block; height: 100%; background: #4fd97a; }
-.ficha .ulti { height: 3px; margin-bottom: 7px; background: #26262b; }
-.ficha .ulti i { display: block; height: 100%; background: var(--cinta); }
-.ficha .skills { display: flex; flex-wrap: wrap; }
-.ficha .sk { width: 22px; height: 22px; margin: 0 4px 0 0; font: 800 12px/22px 'Archivo', sans-serif; text-align: center; color: #111; }
+.ficha { position: relative; width: 236px; margin-right: 10px; padding: 10px 12px 9px; background: linear-gradient(180deg, rgba(27, 27, 26, .94), rgba(17, 17, 17, .94)); border: 1px solid var(--linea); border-top: 3px solid var(--c); transition: opacity .3s, border-color .3s; animation: ficha-in .5s cubic-bezier(.2, .9, .3, 1.2) both; }
+.ficha.caido { opacity: .55; border-top-color: #ff4438; }
+.ficha.golpe { animation: golpe .28s ease-out; }
+.ficha.poca { box-shadow: inset 0 0 0 1px rgba(255, 68, 56, .7); animation: poca .7s ease-in-out infinite alternate; }
+.ficha .nombre { font: 800 15px/1 'Archivo', sans-serif; text-transform: uppercase; display: flex; justify-content: space-between; align-items: baseline; }
+.ficha .nombre em { margin-left: 7px; font: 500 10px/1 'Geist Mono', monospace; letter-spacing: .1em; font-style: normal; color: var(--c); }
+.ficha .nombre small { font: 500 10px/1 'Geist Mono', monospace; letter-spacing: .08em; color: var(--tenue); }
+.ficha .vida { position: relative; height: 16px; margin: 8px 0 3px; background: #241213; border: 1px solid rgba(255, 255, 255, .08); overflow: hidden; }
+.ficha .vida i, .ficha .vida u { position: absolute; left: 0; top: 0; bottom: 0; display: block; }
+/* La barra clara de atrás tarda en bajar: muestra cuánto acabás de perder. */
+.ficha .vida u { background: #f1ede6; transition: width .7s .25s ease-out; }
+.ficha .vida i { background: linear-gradient(180deg, #6ff09a, #2fae62); transition: width .12s linear; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .16); }
+.ficha.poca .vida i { background: linear-gradient(180deg, #ff7a6e, #d8352b); }
+.ficha .vida b { position: absolute; left: 0; right: 0; top: 0; font: 500 10px/14px 'Geist Mono', monospace; letter-spacing: .08em; text-align: center; color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, .8); }
+.ficha .ulti { height: 4px; margin-bottom: 7px; background: #26262b; overflow: hidden; }
+.ficha .ulti i { display: block; height: 100%; background: var(--cinta); transition: width .25s ease-out; }
+.ficha.lista .ulti i { background: #fff; animation: lista .5s ease-in-out infinite alternate; }
+.ficha .stats { display: flex; justify-content: space-between; margin-bottom: 7px; font: 500 9px/1 'Geist Mono', monospace; letter-spacing: .06em; color: var(--tenue); }
+.ficha .stats b { font-weight: 500; color: var(--hueso); }
+.ficha .skills { display: flex; flex-wrap: wrap; min-height: 26px; }
+.ficha .sk { position: relative; width: 30px; height: 26px; margin: 0 4px 0 0; padding-top: 10px; box-sizing: border-box; font: 800 13px/14px 'Archivo', sans-serif; text-align: center; color: #111; background: var(--k); }
+.ficha .sk b { position: absolute; left: 0; right: 0; top: 2px; font: 500 7px/8px 'Geist Mono', monospace; letter-spacing: .06em; opacity: .75; }
 .ficha .sk.evo { box-shadow: 0 0 0 2px var(--hueso); }
+.ficha .sk.contrato::after { content: ''; position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; background: var(--cinta); border: 1px solid #111; transform: rotate(45deg); }
+.ficha .sk.obj { padding-top: 0; line-height: 26px; font-size: 11px; background: #2c2c30; color: var(--hueso); }
+.ficha .sk.nueva { animation: sk-in .6s cubic-bezier(.2, .9, .3, 1.4) both; }
+@keyframes ficha-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes golpe { 0% { transform: translateX(-5px); background: #5a1a16; } 40% { transform: translateX(4px); } 100% { transform: none; } }
+@keyframes poca { from { box-shadow: inset 0 0 0 1px rgba(255, 68, 56, .3); } to { box-shadow: inset 0 0 0 1px rgba(255, 68, 56, .9), 0 0 18px rgba(255, 68, 56, .35); } }
+@keyframes lista { from { opacity: .6; } to { opacity: 1; box-shadow: 0 0 10px #fff; } }
+@keyframes sk-in { 0% { transform: scale(2.2); filter: brightness(3); } 100% { transform: none; filter: none; } }
+.destello { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 3; background: #fff; opacity: 0; pointer-events: none; }
+.destello.on { animation: destello .5s ease-out; }
+@keyframes destello { from { opacity: .55; } to { opacity: 0; } }
+.numero.mejora { font-size: 22px; letter-spacing: .02em; text-transform: uppercase; text-shadow: 0 2px 0 #000, 0 0 14px currentColor; }
+/* Las cartas se reparten de a una; la elegida salta y las otras se apagan. */
+.carta { animation: carta-in .45s cubic-bezier(.2, .9, .3, 1.2) both; }
+.carta:nth-child(2) { animation-delay: .08s; }
+.carta:nth-child(3) { animation-delay: .16s; }
+.carta.r3 { box-shadow: 0 0 18px rgba(228, 163, 43, .35); }
+@keyframes carta-in { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
 .mapa { position: fixed; right: 20px; bottom: 18px; width: 264px; height: 168px; background: rgba(17, 17, 17, .9); border: 1px solid var(--linea); z-index: 4; }
 .mapa canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .aviso { position: fixed; top: 22%; left: 0; right: 0; text-align: center; z-index: 5; pointer-events: none; }
@@ -124,3 +154,9 @@ h1 { font: 800 46px/1 'Archivo', sans-serif; letter-spacing: -.02em; margin-bott
 .carta small { display: block; font: 500 10px/1 'Geist Mono', monospace; letter-spacing: .1em; color: var(--tenue); margin-bottom: 3px; }
 .podium-row.pick { display: block; }
 .fps { position: fixed; right: 20px; top: 64px; z-index: 4; font: 500 11px/1 'Geist Mono', monospace; color: var(--tenue); }
+
+.aviso b { animation: aviso-in .35s cubic-bezier(.2, .9, .3, 1.3) backwards; }
+.aviso span { animation: aviso-in .35s .08s ease-out backwards; }
+@keyframes aviso-in { from { opacity: 0; transform: scale(1.5); } to { opacity: 1; transform: none; } }
+.boss i { box-shadow: 0 0 14px rgba(255, 68, 56, .6); }
+.xp i { transition: width .25s ease-out; box-shadow: 0 0 10px var(--cinta); }
