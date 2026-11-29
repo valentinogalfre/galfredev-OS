@@ -1,0 +1,14 @@
+/* La cabecera de todos los celulares: la marca a la izquierda, el juego al lado y el estado a la derecha. */
+.gd-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--linea, rgba(241, 237, 230, .16)); flex: none; min-height: 44px; }
+.gd-marca { display: flex; align-items: center; min-width: 0; }
+.gd-marca img { height: 18px; display: block; flex: none; }
+.gd-juego { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--linea, rgba(241, 237, 230, .16)); font: 500 11px/1.2 'Geist Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--cinta, #e4a32b); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gd-head .head-right { display: flex; align-items: center; flex: none; margin-left: 8px; }
+.gd-head .head-right > * { margin-left: 8px; }
+.gd-head .head-right > *:first-child { margin-left: 0; }
+.gd-estado { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--linea, rgba(241, 237, 230, .16)); border-radius: 14px; font: 500 11px/1 'Geist Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--hueso, #f1ede6); white-space: nowrap; }
+.gd-estado i { width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--ok, #3ecf8e); flex: none; }
+.gd-estado.sin { color: var(--tenue, rgba(241, 237, 230, .6)); }
+.gd-estado.sin i { background: transparent; border: 1px solid var(--tenue, rgba(241, 237, 230, .6)); }
+.gd-estado.lider { border-color: var(--cinta, #e4a32b); }
+.gd-head .back-remote { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--linea, rgba(241, 237, 230, .16)); border-radius: 14px; color: var(--cinta, #e4a32b); text-decoration: none; font: 500 11px/1 'Geist Mono', monospace; letter-spacing: .08em; text-transform: uppercase; }

@@ -1,5 +1,5 @@
 import './phone.css';
-import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
+import { cabecera, estadoDe } from '../ui/cabecera';
 import { connect } from '../net/link';
 import { goFull, holdStill } from '../futbol/touch';
 import { ARRIVE_BONUS, COLORS, COURSE_METERS, MAPS, MODES, POWERS, TRACK_GUIDE, type Command, type FromRoom, type PowerKind, type Seat, type Shared } from './protocol';
@@ -138,15 +138,9 @@ function render(): void {
 
   app.innerHTML = `
     <div class="screen">
-      <header>
-        <img src="${logoUrl}" alt="galfredev">
-        <div class="head-right">
-          ${fromRemote ? '<a class="back-remote" href="/">← Control</a>' : ''}
-          <span class="badge" style="color:${colorHex}">${isLead ? 'Líder' : online ? 'Conectado' : 'Sin conexión'}</span>
-        </div>
-      </header>
+      ${cabecera({ juego: 'Gravedad', estado: estadoDe(online, isLead), color: colorHex, volver: fromRemote })}
       <div class="title-row">
-        <div><span class="tag">Gravedad · 1 botón</span><div class="title">Gravedad</div></div>
+        <div><span class="tag">Carrera · 1 botón</span><div class="title">Gravedad</div></div>
         <button class="btn guide-btn" id="open-guide">Guía</button>
       </div>
 

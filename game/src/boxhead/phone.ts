@@ -1,7 +1,7 @@
 import { weaponSprite } from './armory';
+import { cabecera, estadoDe } from '../ui/cabecera';
 import { drawFighter } from './fighter';
 import './phone.css';
-import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { goFull, holdStill } from '../futbol/touch';
 import {
@@ -222,14 +222,8 @@ function render(force: boolean): void {
 
   app.innerHTML = `
     <div class="screen">
-      <header>
-        <img src="${logoUrl}" alt="galfredev">
-        <div class="head-right">
-          ${fromRemote ? '<a class="back-remote" href="/">← Control</a>' : ''}
-          <span class="badge" style="color:${colorHex}">${isLead ? 'Líder' : online ? 'Conectado' : 'Sin conexión'}</span>
-        </div>
-      </header>
-      <div><span class="tag">Boxhead · Horda 6P</span><div class="title">Boxhead: Horda</div></div>
+      ${cabecera({ juego: 'Horda', estado: estadoDe(online, isLead), color: colorHex, volver: fromRemote })}
+      <div class="title-row"><div><span class="tag">Oleadas · hasta 6</span><div class="title">Horda</div></div></div>
 
       ${shared.phase === 'over' ? `
         <div class="box">
