@@ -62,7 +62,6 @@ export function worldMaterial(team = 0xffffff): THREE.ShaderMaterial {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      precision mediump float;
       uniform sampler2D uAtlas;
       uniform float uDim;
       uniform float uGlow;
@@ -98,7 +97,6 @@ export function sparkMaterial(additive: boolean): THREE.ShaderMaterial {
       }`,
     fragmentShader: additive
       ? /* glsl */ `
-      precision mediump float;
       varying vec3 vColor;
       varying float vA;
       void main() {
@@ -107,7 +105,6 @@ export function sparkMaterial(additive: boolean): THREE.ShaderMaterial {
         gl_FragColor = vec4(vColor * (k * k * 1.6 + step(d, 0.3)) * vA, 1.0);
       }`
       : /* glsl */ `
-      precision mediump float;
       varying vec3 vColor;
       varying float vA;
       void main() {
@@ -221,7 +218,6 @@ function dollMaterial(): THREE.ShaderMaterial {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      precision mediump float;
       uniform sampler2D uAtlas;
       uniform sampler2D uFace;
       uniform float uMood;

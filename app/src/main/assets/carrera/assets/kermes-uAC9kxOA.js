@@ -14,7 +14,6 @@ var ge=Object.defineProperty;var be=(r,e,t)=>e in r?ge(r,e,{enumerable:!0,config
         vDepth = -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,fragmentShader:`
-      precision mediump float;
       uniform sampler2D uAtlas;
       uniform float uDim;
       uniform float uGlow;
@@ -37,7 +36,6 @@ var ge=Object.defineProperty;var be=(r,e,t)=>e in r?ge(r,e,{enumerable:!0,config
         gl_PointSize = floor(aSpark.a) / 8.0 * uPx / -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,fragmentShader:r?`
-      precision mediump float;
       varying vec3 vColor;
       varying float vA;
       void main() {
@@ -45,7 +43,6 @@ var ge=Object.defineProperty;var be=(r,e,t)=>e in r?ge(r,e,{enumerable:!0,config
         float k = max(0.0, 1.0 - d);
         gl_FragColor = vec4(vColor * (k * k * 1.6 + step(d, 0.3)) * vA, 1.0);
       }`:`
-      precision mediump float;
       varying vec3 vColor;
       varying float vA;
       void main() {
@@ -80,7 +77,6 @@ var ge=Object.defineProperty;var be=(r,e,t)=>e in r?ge(r,e,{enumerable:!0,config
         vDepth = -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,fragmentShader:`
-      precision mediump float;
       uniform sampler2D uAtlas;
       uniform sampler2D uFace;
       uniform float uMood;
