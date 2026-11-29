@@ -1,0 +1,25 @@
+/*
+ * El sistema de diseño de Noche de Kermés. Parte del de Enjambre (marca, letra, espacio, filete y tiempo)
+ * y suma lo propio de la feria. Ningún otro archivo de la kermés define un color por su cuenta:
+ * `design.test.ts` lo comprueba.
+ */
+@import '../enjambre/tokens.css';
+
+:root {
+  /* La noche y los materiales de la feria. */
+  --k-noche: #0b0d16;
+  --k-noche2: #151826;
+  --k-madera: #8a5a34;
+  --k-rojo: #c9482f;
+  --k-foco: #ffd58a;
+  --k-oro: #f4c430;
+  --k-papel: #f1ede6;
+  --k-tinta: #17130f;
+  --k-velo: rgba(11, 13, 22, .82);
+  --k-velo-suave: rgba(11, 13, 22, .55);
+  --k-papel-tenue: rgba(241, 237, 230, .1);
+  --k-cinta-fondo: rgba(228, 163, 43, .16);
+  --k-rojo-fondo: rgba(201, 72, 47, .22);
+  --k-ok-fondo: rgba(62, 207, 142, .16);
+  --k-sombra: rgba(0, 0, 0, .45);
+}

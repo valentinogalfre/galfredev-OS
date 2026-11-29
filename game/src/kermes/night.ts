@@ -76,7 +76,11 @@ export class Night {
     });
   }
 
+  /** Para probar un puesto: la ruleta cae siempre ahí. */
+  force: GameId | null = null;
+
   private nextGame(): GameId {
+    if (this.force) return this.force;
     if (!this.bag.length) {
       this.bag = GAMES.map((g) => g.id);
       for (let i = this.bag.length - 1; i > 0; i--) {

@@ -93,7 +93,7 @@ export function sparkMaterial(additive: boolean): THREE.ShaderMaterial {
         vColor = aSpark.rgb;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vA = fract(aSpark.a);
-        gl_PointSize = floor(aSpark.a) * uPx / -mv.z;
+        gl_PointSize = floor(aSpark.a) / 8.0 * uPx / -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: additive
@@ -141,7 +141,7 @@ export class Sparks {
     const i = this.n++;
     this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
     this.data[i * 4] = r; this.data[i * 4 + 1] = g; this.data[i * 4 + 2] = b;
-    this.data[i * 4 + 3] = Math.floor(size) + Math.min(0.99, Math.max(0.01, alpha));
+    this.data[i * 4 + 3] = Math.floor(size * 8) + Math.min(0.99, Math.max(0.01, alpha));
   }
   end(px: number): void {
     const g = this.points.geometry;
@@ -209,6 +209,7 @@ function dollMaterial(): THREE.ShaderMaterial {
         vec2 rot = uRot[0];
         for (int i = 1; i < 6; i++) if (i == b) { pivot = uPivot[i]; rot = uRot[i]; }
         vec3 p = position - pivot;
+        if (b == 1) p *= 1.28;
         float c = cos(rot.x); float s = sin(rot.x);
         p = vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
         c = cos(rot.y); s = sin(rot.y);

@@ -80,7 +80,7 @@ export abstract class Stand {
 const canY = (y: number) => 1.52 + (y - 0.5) * 0.62;
 
 class LatasStand extends Stand {
-  readonly cam = [0, 4.6, 13, 0, 2.4, -1] as const;
+  readonly cam = [0, 5.3, 12.6, 0, 2.2, -1.7] as const;
   private cans: { mesh: THREE.Mesh; fall: number; vx: number; spin: number; pop: number }[] = [];
   private aims: THREE.Mesh[] = [];
   private balls: { mesh: THREE.Mesh; t: number; x0: number; x1: number; y1: number }[] = [];
@@ -99,10 +99,10 @@ class LatasStand extends Stand {
     for (let s = 0; s < this.n; s++) {
       const aim = this.mesh('mira', this.ctx.team(s));
       aim.rotation.x = Math.PI / 2;
-      aim.scale.setScalar(1.25);
+      aim.scale.setScalar(1.7);
       this.aims.push(aim);
       const d = this.ctx.dolls[s];
-      d.mesh.position.set(-5.6 + (11.2 * (s + 0.5)) / this.n, 0, 1.9);
+      d.mesh.position.set(-6 + (12 * (s + 0.5)) / this.n, 0, 2.7);
       d.mesh.rotation.y = Math.PI;
     }
   }
@@ -136,14 +136,13 @@ class LatasStand extends Stand {
       aim.visible = g.balls[s] > 0 || Math.sin(time * 18) > 0;
       const d = this.ctx.dolls[s];
       if (d.pose === 'tira' && d.act > 0.45) d.pose = 'quieto';
-      d.mesh.position.x += ((g.cx[s] * 0.9) - d.mesh.position.x) * Math.min(1, dt * 3);
       if (d.mood !== 'normal' && d.act > 1) d.mood = 'normal';
     }
     for (let i = this.balls.length - 1; i >= 0; i--) {
       const b = this.balls[i];
       b.t += dt / LATAS.FLY;
       const k = Math.min(1, b.t);
-      b.mesh.position.set(b.x0 + (b.x1 - b.x0) * k, 1.5 + (b.y1 - 1.5) * k + Math.sin(k * Math.PI) * 0.9, 1.6 + (-1.6 - 1.6) * k);
+      b.mesh.position.set(b.x0 + (b.x1 - b.x0) * k, 1.5 + (b.y1 - 1.5) * k + Math.sin(k * Math.PI) * 0.9, 2.4 + (-1.6 - 2.4) * k);
       if (b.t >= 1) { this.temp.remove(b.mesh); this.balls.splice(i, 1); }
     }
   }
@@ -492,7 +491,7 @@ class SillasStand extends Stand {
 const RIDE = 4.9;
 
 class SortijaStand extends Stand {
-  readonly cam = [11.5, 7.5, 13.5, 2.6, 2, 0] as const;
+  readonly cam = [11.5, 5.4, 13.5, 2.6, 2, 0] as const;
   private readonly ride: THREE.Mesh;
   private readonly arm: THREE.Mesh;
   private horses: THREE.Mesh[] = [];

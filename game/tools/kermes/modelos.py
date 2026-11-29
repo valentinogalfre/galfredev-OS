@@ -138,12 +138,15 @@ def pieza(nombre, hacer, **kw):
 # --- El muñeco: seis piezas que el juego gira por su articulación, más pelo, gorro, accesorio y cara ---
 CAB = 1.42
 
+# El muñeco se ve desde cualquier lado: lleva luz pareja, de frente y de atrás.
+CLARO = dict(luces=[((-3, -6, 8), 0.8, 14), ((3, 6, 7), 0.6, 14)], ambiente=1.35)
+
 def munieco():
-    pieza('cuerpo', lambda m: (m.caja((0, 0, 0.82), (0.62, 0.4, 0.62), 'gris', equipo=True, bisel=0.09), m.caja((0, 0, 0.55), (0.56, 0.38, 0.14), 'oscura', CARBON, bisel=0.04)))
-    pieza('cabeza', lambda m: (m.bola((0, 0, CAB), (0.74, 0.7, 0.7), 'gris', equipo=True), m.cil((0, 0, 1.1), 0.12, 0.1, 'gris', equipo=True, lados=8)))
+    pieza('cuerpo', **CLARO, hacer=lambda m: (m.caja((0, 0, 0.82), (0.62, 0.4, 0.62), 'gris', equipo=True, bisel=0.09), m.caja((0, 0, 0.55), (0.56, 0.38, 0.14), 'oscura', CARBON, bisel=0.04)))
+    pieza('cabeza', **CLARO, hacer=lambda m: (m.bola((0, 0, CAB), (0.74, 0.7, 0.7), 'gris', equipo=True), m.cil((0, 0, 1.1), 0.12, 0.1, 'gris', equipo=True, lados=8)))
     for lado, x in (('i', -0.4), ('d', 0.4)):
-        pieza(f'brazo_{lado}', lambda m: (m.caja((x, 0, 0.84), (0.17, 0.2, 0.46), 'gris', equipo=True, bisel=0.06), m.bola((x, 0, 0.58), 0.22, 'gris', equipo=True, sub=1)))
-        pieza(f'pierna_{lado}', lambda m: (m.caja((x * 0.42, 0, 0.3), (0.22, 0.26, 0.5), 'gris', equipo=True, bisel=0.06), m.caja((x * 0.42, -0.06, 0.07), (0.25, 0.4, 0.14), 'oscura', CARBON, bisel=0.04)))
+        pieza(f'brazo_{lado}', **CLARO, hacer=lambda m: (m.caja((x, 0, 0.84), (0.17, 0.2, 0.46), 'gris', equipo=True, bisel=0.06), m.bola((x, 0, 0.58), 0.22, 'gris', equipo=True, sub=1)))
+        pieza(f'pierna_{lado}', **CLARO, hacer=lambda m: (m.caja((x * 0.42, 0, 0.3), (0.22, 0.26, 0.5), 'gris', equipo=True, bisel=0.06), m.caja((x * 0.42, -0.06, 0.07), (0.25, 0.4, 0.14), 'oscura', CARBON, bisel=0.04)))
     # La cara: un parche curvo delante de la cabeza. Su UV va de 0 a 1 y el juego le pone la textura de cada uno.
     m = Malla()
     n = 6
@@ -192,7 +195,7 @@ def munieco():
     }
     for grupo, lista in (('pelo', pelos), ('gorro', gorros), ('extra', extras)):
         for nombre, hacer in lista.items():
-            pieza(f'{grupo}_{nombre}', hacer)
+            pieza(f'{grupo}_{nombre}', hacer, **CLARO)
 
 
 # --- Cosas sueltas que el juego mueve ---
@@ -202,7 +205,7 @@ def cosas():
     pieza('pelota', lambda m: m.bola((0, 0, 0), 0.3, 'tela', equipo=True, sub=1))
     pieza('ficha', lambda m: (m.cil((0, 0, 0), 0.3, 0.07, 'oro', lados=12), m.cil((0, 0, 0), 0.2, 0.09, 'oro', 'fff0b0', lados=12)))
     pieza('sombra', lambda m: m.disco((0, 0, 0), 0.5, 'liso', '000000', lados=12, luz=False))
-    pieza('mira', lambda m: m.disco((0, 0, 0), 0.34, 'liso', r0=0.24, lados=16, luz=False, equipo=True))
+    pieza('mira', lambda m: (m.disco((0, 0, 0), 0.36, 'liso', r0=0.22, lados=16, luz=False, equipo=True), m.disco((0, 0, 0), 0.07, 'liso', lados=8, luz=False, equipo=True)))
     # Martillo
     pieza('torre', lambda m: (m.caja((0, 0, 0.15), (1.3, 1.3, 0.3), 'cruda', bisel=0.05), m.caja((0, 0.1, 3.3), (0.5, 0.16, 6.0), 'hueso'), m.caja((0, 0.02, 3.3), (0.16, 0.06, 5.6), 'oscura', CARBON),
                                m.caja((0, 0.1, 6.5), (0.9, 0.2, 0.5), 'gris', equipo=True, bisel=0.05), m.cil((0, -0.08, 6.5), 0.3, 0.14, 'oro', rot=(90, 0, 0), lados=12), m.caja((0, -0.3, 0.42), (0.7, 0.5, 0.2), 'afiche', bisel=0.04)))

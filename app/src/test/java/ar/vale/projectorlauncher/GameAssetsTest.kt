@@ -15,6 +15,7 @@ class GameAssetsTest {
         assertTrue(files.any { it.name.startsWith("horda-") && it.extension == "wav" })
         assertEquals("audio/wav", CarreraFiles.TYPES["wav"])
         assertEquals("image/png", CarreraFiles.TYPES["png"])
+        assertEquals("image/jpeg", CarreraFiles.TYPES["jpg"])
         for (file in files) {
             val path = file.relativeTo(root).invariantSeparatorsPath
             assertTrue(path, CarreraFiles.NAME.matches(path))

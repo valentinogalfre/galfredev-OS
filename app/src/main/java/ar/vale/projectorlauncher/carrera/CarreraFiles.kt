@@ -29,7 +29,7 @@ class CarreraFiles(private val context: Context) {
         val TYPES = mapOf(
             "html" to "text/html; charset=utf-8", "js" to "text/javascript; charset=utf-8", "css" to "text/css; charset=utf-8",
             "svg" to "image/svg+xml", "png" to "image/png", "ttf" to "font/ttf", "glb" to "model/gltf-binary",
-            "wav" to "audio/wav"
+            "wav" to "audio/wav", "jpg" to "image/jpeg"
         )
     }
 }
