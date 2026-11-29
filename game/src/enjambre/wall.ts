@@ -13,6 +13,8 @@ import { UNIFORMS, flatMaterial, flatQuad, glowMaterial, glowTexture, hex, insta
 import { buildStage, type Stage } from './stage';
 import { buildFx } from './fx';
 import { Sound } from './sound';
+import { anotar, soltar } from '../historial/compartir';
+import { tiempo, type Partida } from '../historial/registro';
 
 const query = new URLSearchParams(location.search);
 const hash = new URLSearchParams(location.hash.slice(1));
@@ -114,6 +116,7 @@ try {
 } catch { /* sin almacenamiento */ }
 sound.setVolume(settings.vol / 10);
 const veil = el('destello');
+let card: Partida | null = null;
 let best = Number(localStorage.getItem('gd.enjambre.best') || '0') || 0;
 interface Slot { id: number; name: string; color: number; hero: HeroId }
 const slots = new Map<number, Slot>();
@@ -148,7 +151,7 @@ function makeShared(): Shared {
   }
   return {
     phase, difficulty, lead: leadId, sector: sim ? sim.sector : 0, level: sim ? sim.level : 1, time: sim ? Math.floor(sim.time) : 0,
-    pickTime: sim ? Math.ceil(sim.pickTime) : 0, pickWhy: (sim && sim.pick) || 'nivel', secrets: sim ? sim.secrets : 0, seats, best, settings,
+    pickTime: sim ? Math.ceil(sim.pickTime) : 0, pickWhy: (sim && sim.pick) || 'nivel', secrets: sim ? sim.secrets : 0, seats, best, settings, card,
     boss: sim ? BOSSES[sim.bossKinds[sim.sector]].name : '', incident: sim && sim.incident >= 0 ? INCIDENTS[sim.incident].name : '',
   };
 }
@@ -323,6 +326,8 @@ function startMatch(): void {
     const n = Math.max(1, Math.min(4, Number(query.get('n')) || 1));
     for (let i = 0; i < n; i++) seeds.push({ id: -1 - i, name: i ? 'Demo ' + (i + 1) : 'Demo', color: PLAYER_COLORS[i], hero: i ? HEROES[i].id : (query.get('heroe') as HeroId) || 'dev' });
   }
+  card = null;
+  soltar();
   clearMatch();
   sim = new EnjambreSim(difficulty, seeds, Date.now());
   stage = buildStage(sim.map, kit.geo);
@@ -339,6 +344,8 @@ function startMatch(): void {
 function goLobby(): void {
   phase = 'lobby';
   clearMatch();
+  card = null;
+  soltar();
   sim = null;
   if (kit) {
     backdrop = buildStage(buildMap(), kit.geo);
@@ -356,6 +363,16 @@ function syncPhase(): void {
   phase = next;
   if (next === 'won' || next === 'over') {
     const score = sim.sector * 1000 + (sim.won ? 5000 : 0) + sim.level * 10;
+    const orden = sim.players.slice().sort((x, y) => y.kills - x.kills);
+    const nombre = DIFFICULTIES.find((d) => d.id === sim!.difficulty)?.name ?? '';
+    card = anotar({
+      cuando: Date.now(), juego: 'enjambre', coop: true, gano: sim.won,
+      titulo: sim.won ? 'Sistema estable' : 'Se cayó producción',
+      detalle: `${nombre} · ${sim.won ? 'datacenter recuperado' : `cayeron en ${SECTORS[sim.sector].name}`}`,
+      filas: orden.map((p) => ({ nombre: p.name, color: hex(p.color), puesto: 1, valor: `${p.kills} bajas`, bot: p.id < 0 })),
+      datos: [['Sector', `${Math.min(SECTORS.length, sim.sector + 1)} de ${SECTORS.length}`], ['Tiempo', tiempo(sim.time)], ['Nivel', String(sim.level)], ['Secretos', String(sim.secrets)]],
+      marca: { etiqueta: `Puntaje · ${nombre}`, valor: score, texto: `${score} pts` },
+    });
     if (score > best) {
       best = score;
       try { localStorage.setItem('gd.enjambre.best', String(best)); } catch { /* sin almacenamiento */ }

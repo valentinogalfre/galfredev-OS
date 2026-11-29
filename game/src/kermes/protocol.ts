@@ -1,3 +1,4 @@
+import type { Partida } from '../historial/registro.ts';
 /** Mensajes y catálogos compartidos entre la pared y los celulares de Noche de Kermés. */
 
 export const MAX_PLAYERS = 8;
@@ -236,6 +237,8 @@ export interface Shared {
   /** Un aviso corto para todos: quién robó, quién se cubrió. */
   note: string;
   volume: number;
+  /** La ficha de la noche que acaba de terminar, para la imagen del podio. */
+  card?: Partida | null;
 }
 
 /** Lo que viaja a todos los celulares: lo justo, para que el mensaje sea corto aunque haya ocho jugando. */
@@ -245,7 +248,7 @@ export type Wire = Omit<Shared, 'seats' | 'rows' | 'awards' | 'unlocks'> & { sea
 export function toWire(sh: Shared): Wire {
   return {
     phase: sh.phase, lead: sh.lead, length: sh.length, bots: sh.bots, round: sh.round, rounds: sh.rounds, final: sh.final, game: sh.game, left: sh.left,
-    picker: sh.picker, offer: sh.offer, chooser: sh.chooser, choices: sh.choices, chapter: sh.chapter, newChapter: sh.newChapter, note: sh.note, volume: sh.volume,
+    picker: sh.picker, offer: sh.offer, chooser: sh.chooser, choices: sh.choices, chapter: sh.chapter, newChapter: sh.newChapter, note: sh.note, volume: sh.volume, card: sh.phase === 'podium' ? sh.card : null,
     seats: sh.seats.map((s) => ({ id: s.id, name: s.name, color: s.look.color, chips: s.chips, bot: s.bot })),
   };
 }

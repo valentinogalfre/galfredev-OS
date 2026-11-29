@@ -1,6 +1,7 @@
 import './phone.css';
 import { cabecera, estadoDe } from '../ui/cabecera';
 import { connect } from '../net/link';
+import { botonImagen, engancharImagen } from '../historial/compartir';
 import { goFull, holdStill } from '../futbol/touch';
 import { ARRIVE_BONUS, COLORS, COURSE_METERS, MAPS, MODES, POWERS, TRACK_GUIDE, type Command, type FromRoom, type PowerKind, type Seat, type Shared } from './protocol';
 
@@ -150,6 +151,7 @@ function render(): void {
           <div style="font-size:20px;font-weight:600;margin-bottom:8px">${shared.winner ? `Primer puesto: ${esc(shared.winner)}` : 'Partida terminada'}</div>
           <div style="opacity:0.75;margin-bottom:10px">Tu recorrido: ${seat?.percent ?? 0}% · Total: ${seat?.points ?? 0} puntos</div>
           ${isLead ? `<button class="btn primary" id="again">Jugar otra vez</button><button class="btn" id="to-lobby" style="width:100%;margin-top:8px">Volver a la sala</button>` : '<div style="opacity:0.7">Esperando al líder…</div>'}
+          ${botonImagen(shared.card)}
         </div>` : ''}
 
       <div class="box">
@@ -211,6 +213,7 @@ function render(): void {
   if (startBtn) startBtn.onclick = () => cmd({ a: 'start' });
   const againBtn = document.getElementById('again');
   if (againBtn) againBtn.onclick = () => cmd({ a: 'again' });
+  engancharImagen(document, shared.phase === 'over' ? shared.card : null);
   const lobbyBtn = document.getElementById('to-lobby');
   if (lobbyBtn) lobbyBtn.onclick = () => cmd({ a: 'lobby' });
   const exitBtn = document.getElementById('exit-game');

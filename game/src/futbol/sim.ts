@@ -220,7 +220,7 @@ export class Match {
     if (this.state !== 'kickoff') return;
     // En el saque cada uno se queda en su mitad, y el que no saca, fuera del círculo.
     const side = player.team === 0 ? -1 : 1;
-    const taking = player.team === this.kickoff;
+    const taking = player.team === this.kicker();
     const limit = taking ? 0 : d.r;
     if (side * d.x < limit) {
       d.x = side * limit;
@@ -234,6 +234,12 @@ export class Match {
         d.y = ny * far;
       }
     }
+  }
+
+  /** El equipo que saca. Si quedó vacío (alguien jugando solo), saca el otro: si no, el partido no arranca más. */
+  private kicker(): 0 | 1 {
+    for (const p of this.players.values()) if (p.team === this.kickoff) return this.kickoff;
+    return this.kickoff === 0 ? 1 : 0;
   }
 
   private keepBall(): void {

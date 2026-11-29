@@ -161,6 +161,22 @@ Contá de qué se trata, cuántos juegan y cómo se controla. Sumá un video cor
 del celular, que es lo que más ayuda a revisarlo. Las reglas generales están en
 [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
+## El historial
+
+Cada juego anota la partida cuando termina. En la pared, `anotar(partida)` de
+`game/src/historial/compartir.ts` la guarda en el almacenamiento de la página (las últimas 200) y
+muestra la tarjeta del podio en una esquina. Lo que devuelve va en el estado compartido como `card`,
+y el celular pone el botón con `botonImagen(card)` y `engancharImagen(raíz, card)`: la imagen se
+dibuja en el propio celular, así que no viaja ningún archivo.
+
+Una `Partida` (en `registro.ts`) lleva el juego, el detalle, las filas con nombre, color, puesto y
+valor, hasta cuatro datos destacados y, si corresponde, una marca para la tabla de récords. Los
+juegos de dos equipos suman `equipos`; los cooperativos, `coop` y `gano`. A la gente se la reconoce
+por el nombre, sin mayúsculas ni espacios de más, y los bots no cuentan.
+
+La pantalla «Historial y récords» del launcher es `historial.html`; con `?demo` muestra partidas de
+ejemplo.
+
 ## Probar en la compu
 
 No hace falta un proyector. Este script levanta la misma sala del launcher en tu computadora:

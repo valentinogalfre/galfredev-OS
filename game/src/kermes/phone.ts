@@ -2,6 +2,7 @@
 import './phone.css';
 import { cabecera } from '../ui/cabecera';
 import { connect, type Link } from '../net/link';
+import { botonImagen, engancharImagen } from '../historial/compartir';
 import { goFull, holdStill } from '../futbol/touch';
 import { drawAvatar, type Mood } from './avatar.ts';
 import {
@@ -228,6 +229,7 @@ function podiumHtml(s: Wire, seat: PublicSeat): string {
     + (awards.length ? `<div class="box"><div class="label">Tus galardones</div>${awards.map((a) => `<div class="premio"><div><b>${esc(a.name)}</b><small>${esc(a.why)}</small></div></div>`).join('')}</div>` : '')
     + (mine.unlock.length ? `<div class="box cinta"><div class="label">Desbloqueaste</div><b class="cap">${mine.unlock.map(esc).join(' · ')}</b><p class="nota">Ya los podés usar en tu muñeco.</p></div>` : '')
     + (ch ? `<div class="box cinta"><div class="label">Capítulo nuevo</div><b class="cap">${esc(ch.title)}</b><p class="nota">${esc(ch.text)}</p><p class="nota">${esc(ch.adds)}.</p></div>` : '')
+    + botonImagen(s.card)
     + (s.lead === myId ? `<div class="pie"><button class="btn grande" data-act="lobby">Otra noche</button></div><button class="btn ancho" data-act="close">Salir</button>` : `<div class="box espera">El anfitrión decide si va otra noche.</div>`);
 }
 
@@ -301,6 +303,7 @@ setInterval(portrait, 60);
 
 function wire(): void {
   portrait();
+  engancharImagen(app, shared && shared.phase === 'podium' ? shared.card : null);
   app.querySelectorAll<HTMLCanvasElement>('canvas.mini').forEach((m) => {
     drawAvatar(m.getContext('2d') as CanvasRenderingContext2D, JSON.parse(m.dataset.look as string), m.width, 'normal');
   });

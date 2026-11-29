@@ -1,3 +1,4 @@
+import type { Partida } from '../historial/registro';
 /** Mensajes y catálogos compartidos entre la pared y los celulares de Enjambre. */
 
 export type Phase = 'lobby' | 'play' | 'pick' | 'over' | 'won';
@@ -282,6 +283,8 @@ export interface Shared {
   /** El nombre del jefe de este sector y, si hay, el incidente. */
   boss: string;
   incident: string;
+  /** La ficha de la partida que acaba de terminar, para la imagen del resultado. */
+  card?: Partida | null;
 }
 
 export type Command =

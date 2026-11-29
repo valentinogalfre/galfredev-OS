@@ -1,3 +1,4 @@
+import type { Partida } from '../historial/registro';
 /** Lo que se dicen la pared y los volantes. La sala del launcher solo lo lleva de un lado a otro. */
 
 import type { Cup, Finish, Records } from '../sim/cup';
@@ -28,6 +29,8 @@ export interface Shared {
   cup: Cup;
   /** Los récords de esta pista, y qué jugador batió cada uno en la carrera que acaba de terminar. */
   record: Records & { byLap: number | null; byRace: number | null };
+  /** La ficha de la carrera que acaba de terminar, para la imagen del podio. */
+  card?: Partida | null;
   /** Puerto de la misma página por HTTPS, o 0: el sensor de inclinación solo anda en una página segura. */
   secure: number;
 }

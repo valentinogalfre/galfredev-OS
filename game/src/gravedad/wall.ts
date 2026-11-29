@@ -25,6 +25,8 @@ import {
 } from './protocol';
 import { GravitySim, LIVES, TICK, WORLD_H, WORLD_W, type RosterSeed } from './sim';
 import { Sound } from './sound';
+import { anotar, soltar } from '../historial/compartir';
+import type { Partida } from '../historial/registro';
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const secret = hash.get('s') ?? '';
@@ -76,6 +78,7 @@ const MAX_ROUNDS = 5;
 let leadId: number | null = null;
 let record = Number(localStorage.getItem('gd.gravedad.rec') || '0') || 0;
 let winnerName: string | null = null;
+let card: Partida | null = null;
 let lastPower: { who: string; kind: PowerKind; at: number } | null = null;
 
 interface PlayerSlot {
@@ -218,6 +221,7 @@ function makeShared(): Shared {
     record,
     seats,
     winner: winnerName,
+    card,
     lastPower,
   };
 }
@@ -233,6 +237,8 @@ function broadcast(force = false): void {
 function startMatch(): void {
   standings.clear();
   round = 1;
+  card = null;
+  soltar();
   winnerName = null;
   lastPower = null;
   beginRound();
@@ -270,6 +276,18 @@ function finishRound(): void {
     phase = 'over';
     const sorted = podium(), first = sorted[0];
     winnerName = first ? sorted.filter(s => s.points === first.points && s.distance === first.distance).map(s => s.name).join(' / ') : null;
+    let puesto = 0;
+    const llegaron = rank.filter((r) => r.arrived).length;
+    card = anotar({
+      cuando: Date.now(), juego: 'gravedad', coop: false,
+      detalle: `${MAPS.find((m) => m.id === mapId)?.name ?? mapId} · ${modeId === 'distancia' ? 'una ronda' : `${round} rondas`}`,
+      filas: sorted.map((s, i) => {
+        if (i === 0 || s.points !== sorted[i - 1].points || s.distance !== sorted[i - 1].distance) puesto = i + 1;
+        return { nombre: s.name, color: hex(s.color), puesto, valor: `${s.points} pts`, bot: s.id < 0 };
+      }),
+      datos: [['Rondas', String(round)], ['Última ronda', `${llegaron} de ${rank.length} llegaron`], ['Distancia', `${Math.round(first?.distance ?? 0)} m`]],
+      marca: first && first.id >= 0 ? { etiqueta: 'Más puntos', valor: first.points, texto: `${first.points} pts` } : undefined,
+    });
     sound.win();
     renderOverlay();
     broadcast(true);
@@ -287,6 +305,8 @@ function finishRound(): void {
 function goLobby(): void {
   phase = 'lobby';
   sim = null;
+  card = null;
+  soltar();
   winnerName = null;
   lastPower = null;
   banner.classList.add('hidden');

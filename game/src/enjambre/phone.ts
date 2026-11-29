@@ -2,6 +2,7 @@
 import './phone.css';
 import { cabecera, estadoDe } from '../ui/cabecera';
 import { connect } from '../net/link';
+import { botonImagen, engancharImagen } from '../historial/compartir';
 import { goFull, holdStill } from '../futbol/touch';
 import { openGuide } from './guide';
 import { makePreview, type Preview } from './preview';
@@ -204,6 +205,7 @@ function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
           <div class="label">${s.phase === 'won' ? 'Datacenter recuperado' : `Cayeron en ${SECTORS[s.sector].name}`}</div>
           <div style="font-size:var(--f5);margin-bottom:8px">Nivel ${s.level} · ${seat ? seat.kills : 0} bajas · ${s.secrets} secretos</div>
           ${isLead ? '<button class="btn primary" id="again">Jugar otra vez</button><button class="btn" id="to-lobby" style="width:100%;margin-top:8px">Volver a la sala</button>' : '<div style="opacity:.75">Esperando al líder…</div>'}
+          ${botonImagen(s.card)}
         </div>` : ''}
       ${seat ? `
       <div class="box">
@@ -294,6 +296,7 @@ function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
   bindSettings();
   on('start', () => cmd({ a: 'start' }));
   on('again', () => cmd({ a: 'again' }));
+  engancharImagen(app, ended ? s.card : null);
   on('to-lobby', () => cmd({ a: 'lobby' }));
   on('exit-game', () => cmd({ a: 'exit' }));
 }
