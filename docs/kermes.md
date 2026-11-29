@@ -23,10 +23,10 @@ celular arma su muñeco, apuesta en secreto y juega cada puesto.
 
 | Puesto | En el celular | Cómo se gana | La trampa |
 |---|---|---|---|
-| Tiro a las latas | Trackpad y botón | Voltear latas; la dorada vale tres | La dorada sostiene la pila: si cae, caen las de arriba |
-| El martillo | Dos botones | Pegar con la aguja arriba; vale el último golpe | Tres golpes: plantarse o arriesgar |
+| Tiro a las latas | Mira (el dedo apunta) y botón | Voltear latas; la dorada vale tres | La dorada sostiene la pila: si cae, caen las de arriba |
+| El martillo | Un botón | Pegar con la pesa arriba; son tres golpes y suman todos | La pesa va más rápido en cada golpe; pasar la marca toca la campana y suma 15 |
 | Autitos chocadores | Trackpad y botón | Ser el último en la pista, que se achica | Embestir te deja un momento sin volante |
-| Pesca de patos | Riel y mantener | Sumar los números escondidos de los patos | Todos son iguales: hay que seguir con la vista al que valía cinco |
+| Pesca de patos | Riel y mantener | Pescar patos: el dorado vale 5, el común 1 | El negro resta 2 y la caña tarda en bajar |
 | Sillas musicales | Riel y botón | Sentarse cuando para la música | Hay paradas falsas: tocar con música es tropezar |
 | La sortija | Un botón | Agarrar la sortija al pasar; tres seguidas dan un extra | El sortijero amaga: tocar de más deja sin mano una vuelta |
 

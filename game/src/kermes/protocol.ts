@@ -13,7 +13,7 @@ export const COLOR_NAMES = ['Cian', 'Coral', 'Verde', 'Violeta', 'Naranja', 'Ros
 // --- Los puestos ---
 export type GameId = 'latas' | 'martillo' | 'chocadores' | 'patos' | 'sillas' | 'sortija';
 /** Qué muestra el celular para jugar cada puesto. */
-export type Control = 'pad+boton' | 'boton' | 'riel+mantener' | 'riel+boton';
+export type Control = 'pad+boton' | 'boton' | 'riel+mantener' | 'riel+boton' | 'mira+boton';
 
 export interface GameSpec {
   id: GameId;
@@ -31,10 +31,10 @@ export interface GameSpec {
 }
 
 export const GAMES: readonly GameSpec[] = [
-  { id: 'latas', name: 'Tiro a las latas', rule: 'Volteá latas. La dorada vale tres.', tip: 'La dorada sostiene la pila: si cae, caen las de arriba y son tuyas.', control: 'pad+boton', button: 'Tirar', seconds: 60, sponsor: 'VERCEL' },
-  { id: 'martillo', name: 'El martillo', rule: 'Pegá cuando la aguja esté arriba. Vale el último golpe.', tip: 'Tenés tres golpes y vale el último: plantate con uno bueno o jugátela.', control: 'boton', button: 'Golpear', second: 'Me planto', seconds: 45, sponsor: 'GROK' },
+  { id: 'latas', name: 'Tiro a las latas', rule: 'Volteá latas. La dorada vale tres.', tip: 'Mové el dedo para apuntar. La dorada sostiene la pila: si cae, caen las de arriba y son tuyas.', control: 'mira+boton', button: 'Tirar', seconds: 60, sponsor: 'VERCEL' },
+  { id: 'martillo', name: 'El martillo', rule: 'Pegá cuando la pesa esté bien arriba. Tres golpes, suman todos.', tip: 'En cada golpe la pesa va más rápido. Si pasás la marca suena la campana y suma 15.', control: 'boton', button: 'Golpear', seconds: 45, sponsor: 'GROK' },
   { id: 'chocadores', name: 'Autitos chocadores', rule: 'No te caigas de la pista. El último en pie gana.', tip: 'La embestida te deja un momento sin volante: no la tires cerca del borde.', control: 'pad+boton', button: 'Embestir', seconds: 75, sponsor: 'CURSOR' },
-  { id: 'patos', name: 'Pesca de patos', rule: 'Pescá patos. Cada uno esconde un número.', tip: 'Los patos son todos iguales: seguí con la vista al que valía cinco.', control: 'riel+mantener', button: 'Bajar la caña', seconds: 60, sponsor: 'SUPABASE' },
+  { id: 'patos', name: 'Pesca de patos', rule: 'Pescá patos. El dorado vale 5 y el negro resta 2.', tip: 'La caña tarda en bajar: soltala un poco antes de que pase el pato.', control: 'riel+mantener', button: 'Bajar la caña', seconds: 60, sponsor: 'SUPABASE' },
   { id: 'sillas', name: 'Sillas musicales', rule: 'Cuando pare la música, sentate.', tip: 'Hay paradas falsas: si tocás con música, tropezás.', control: 'riel+boton', button: 'Sentarme', seconds: 70, sponsor: 'N8N' },
   { id: 'sortija', name: 'La sortija', rule: 'Agarrá la sortija cuando pases.', tip: 'El sortijero amaga: si tocás de más, perdés la mano una vuelta.', control: 'boton', button: 'Agarrar', seconds: 50, sponsor: 'STRIPE' },
 ];
@@ -272,6 +272,7 @@ export interface Mine {
 
 export type Command =
   | { a: 'look'; part: Part | 'color'; d: 1 | -1 }
+  | { a: 'wear'; part: Part | 'color'; id: string | number }
   | { a: 'length'; d: 1 | -1 } | { a: 'bots'; d: 1 | -1 } | { a: 'volume'; d: 1 | -1 }
   | { a: 'start' } | { a: 'lobby' } | { a: 'close' } | { a: 'skip' }
   | { a: 'bet'; n: number } | { a: 'use'; prize: PrizeId }

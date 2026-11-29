@@ -143,21 +143,21 @@ CLARO = dict(luces=[((-3, -6, 8), 0.8, 14), ((3, 6, 7), 0.6, 14)], ambiente=1.35
 
 def munieco():
     pieza('cuerpo', **CLARO, hacer=lambda m: (m.caja((0, 0, 0.82), (0.62, 0.4, 0.62), 'gris', equipo=True, bisel=0.09), m.caja((0, 0, 0.55), (0.56, 0.38, 0.14), 'oscura', CARBON, bisel=0.04)))
-    pieza('cabeza', **CLARO, hacer=lambda m: (m.bola((0, 0, CAB), (0.74, 0.7, 0.7), 'gris', equipo=True), m.cil((0, 0, 1.1), 0.12, 0.1, 'gris', equipo=True, lados=8)))
+    pieza('cabeza', **CLARO, hacer=lambda m: (m.bola((0, 0, CAB), (0.74, 0.7, 0.7), 'gris', equipo=True, sub=3), m.cil((0, 0, 1.1), 0.12, 0.1, 'gris', equipo=True, lados=8)))
     for lado, x in (('i', -0.4), ('d', 0.4)):
         pieza(f'brazo_{lado}', **CLARO, hacer=lambda m: (m.caja((x, 0, 0.84), (0.17, 0.2, 0.46), 'gris', equipo=True, bisel=0.06), m.bola((x, 0, 0.58), 0.22, 'gris', equipo=True, sub=1)))
         pieza(f'pierna_{lado}', **CLARO, hacer=lambda m: (m.caja((x * 0.42, 0, 0.3), (0.22, 0.26, 0.5), 'gris', equipo=True, bisel=0.06), m.caja((x * 0.42, -0.06, 0.07), (0.25, 0.4, 0.14), 'oscura', CARBON, bisel=0.04)))
     # La cara: un parche curvo delante de la cabeza. Su UV va de 0 a 1 y el juego le pone la textura de cada uno.
     m = Malla()
-    n = 6
+    n = 8
     for i in range(n):
         for j in range(n):
             q = []
             for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
                 u, v = a / n, b / n
-                x, z = (u - 0.5) * 0.56, (v - 0.5) * 0.5
-                y = -math.sqrt(max(0.0, 0.375 ** 2 - x * x * 0.9 - z * z)) * 0.95
-                q.append((m.bm.verts.new((x, y, CAB + z - 0.02)), u, v))
+                x, z = (u - 0.5) * 0.62, (v - 0.5) * 0.56
+                y = -math.sqrt(max(0.0, 0.385 ** 2 - x * x * 0.9 - z * z)) * 0.95
+                q.append((m.bm.verts.new((x, y, CAB + z - 0.04)), u, v))
             f = m.bm.faces.new([p[0] for p in q])
             for l, p in zip(f.loops, q):
                 l[m.uv].uv = (p[1], p[2])
@@ -165,16 +165,16 @@ def munieco():
     m.objeto('cara')
 
     def casco(m, tinte, bajo=0.0, tile='tela'):
-        m.bola((0, 0.03, CAB + 0.06), (0.8, 0.78, 0.66 + bajo), tile, tinte)
+        m.bola((0, 0.11, CAB + 0.13), (0.82, 0.76, 0.62 + bajo), tile, tinte, sub=3)
 
     pelos = {
-        'flequillo': lambda m: (casco(m, MARRON), m.caja((0, -0.3, CAB + 0.2), (0.6, 0.14, 0.16), 'tela', MARRON, rot=(-12, 0, 0), bisel=0.04)),
+        'flequillo': lambda m: (casco(m, MARRON), m.caja((0, -0.27, CAB + 0.3), (0.58, 0.16, 0.13), 'tela', MARRON, rot=(-14, 0, 0), bisel=0.05)),
         'rulos': lambda m: [m.bola((math.cos(a) * 0.27 * r, math.sin(a) * 0.27 * r + 0.03, CAB + 0.24 + (1 - r) * 0.16), 0.3, 'tela', '2a1c14', sub=1) for a, r in [(k * 1.05, 1.0) for k in range(6)] + [(0.5, 0.0), (2.6, 0.45), (4.7, 0.45)]],
         'colita': lambda m: (casco(m, '8a4b22'), m.bola((0, 0.42, CAB + 0.12), (0.2, 0.3, 0.46), 'tela', '8a4b22', rot=(35, 0, 0), sub=1), m.cil((0, 0.34, CAB + 0.22), 0.07, 0.08, 'liso', CINTA, rot=(60, 0, 0), lados=6)),
         'cresta': lambda m: [m.caja((0, -0.26 + k * 0.13, CAB + 0.36 + math.sin(k * 0.7) * 0.07), (0.1, 0.16, 0.26), 'tela', ROJO, rot=(-20 + k * 9, 0, 0), bisel=0.03) for k in range(5)],
         'rodete': lambda m: (casco(m, NEGRO), m.bola((0, 0.06, CAB + 0.46), 0.3, 'tela', NEGRO, sub=1), m.cil((0, 0.06, CAB + 0.36), 0.14, 0.04, 'liso', ROJO, lados=8)),
-        'afro': lambda m: m.bola((0, 0.08, CAB + 0.14), (1.12, 1.02, 0.98), 'tela', '3a2416'),
-        'largo': lambda m: (casco(m, 'd9b25a'), m.caja((0, 0.3, CAB - 0.2), (0.66, 0.16, 0.62), 'tela', 'd9b25a', bisel=0.06), m.caja((0, -0.31, CAB + 0.22), (0.56, 0.1, 0.1), 'tela', 'd9b25a', bisel=0.03)),
+        'afro': lambda m: m.bola((0, 0.2, CAB + 0.24), (1.12, 1.0, 0.92), 'tela', '3a2416', sub=3),
+        'largo': lambda m: (casco(m, 'd9b25a'), m.caja((0, 0.3, CAB - 0.2), (0.66, 0.16, 0.62), 'tela', 'd9b25a', bisel=0.06), m.caja((0, -0.27, CAB + 0.31), (0.56, 0.12, 0.1), 'tela', 'd9b25a', bisel=0.03)),
     }
     T = CAB + 0.33
     gorros = {
@@ -217,8 +217,13 @@ def cosas():
     for k, (a, b) in enumerate(((0, 4.8), (4.8, 6.2), (6.2, 7.6), (7.6, 9.0))):
         pieza(f'pista_{k}', lambda m: (m.disco((0, 0, 0.3), b, 'hueso' if k % 2 == 0 else 'gris', BLANCO if k % 2 == 0 else CINTA, r0=a, lados=32, escala=0.2), m.cil((0, 0, 0.14), b, 0.3, 'oscura', lados=32) if k == 0 else None), luces=[((0, 0, 9), 1.2, 16)])
     # Patos
-    pieza('pato', lambda m: (m.bola((0, 0, 0.2), (0.62, 0.8, 0.46), 'liso', 'f4c430'), m.bola((0, -0.26, 0.5), 0.36, 'liso', 'f4c430', sub=1), m.caja((0, -0.48, 0.47), (0.18, 0.18, 0.07), 'liso', 'f07a1a', bisel=0.02),
-                              m.bola((0.1, -0.4, 0.57), 0.06, 'liso', NEGRO, sub=1), m.bola((-0.1, -0.4, 0.57), 0.06, 'liso', NEGRO, sub=1), m.cil((0, 0.36, 0.3), 0.12, 0.2, 'liso', 'f4c430', lados=4, r2=0.0, rot=(-60, 0, 0))))
+    def pato(tile, cuerpo, pico):
+        return lambda m: (m.bola((0, 0, 0.2), (0.62, 0.8, 0.46), tile, cuerpo, sub=3), m.bola((0, -0.26, 0.5), 0.36, tile, cuerpo, sub=2), m.caja((0, -0.48, 0.47), (0.18, 0.18, 0.07), 'liso', pico, bisel=0.02),
+                          m.bola((0.1, -0.4, 0.57), 0.07, 'liso', BLANCO, sub=1), m.bola((-0.1, -0.4, 0.57), 0.07, 'liso', BLANCO, sub=1), m.bola((0.1, -0.43, 0.57), 0.04, 'liso', NEGRO, sub=1), m.bola((-0.1, -0.43, 0.57), 0.04, 'liso', NEGRO, sub=1),
+                          m.cil((0, 0.36, 0.3), 0.12, 0.2, tile, cuerpo, lados=4, r2=0.0, rot=(-60, 0, 0)))
+    pieza('pato', pato('liso', 'f4ecd8', 'f07a1a'))
+    pieza('pato_oro', pato('oro', 'ffe9a0', 'fff0b0'))
+    pieza('pato_negro', pato('liso', '26262b', 'c9482f'))
     pieza('cana', lambda m: (m.cil((0, 0, 1.3), 0.045, 2.6, 'cruda', lados=6), m.cil((0, 0, 0.25), 0.07, 0.5, 'gris', equipo=True, lados=6)))
     pieza('anzuelo', lambda m: (m.cil((0, 0, 1.1), 0.012, 2.2, 'liso', HUESO, lados=4, luz=False), m.cil((0, 0, 0), 0.1, 0.06, 'gris', equipo=True, rot=(90, 0, 0), lados=8, luz=False)))
     pieza('nota', lambda m: (m.bola((0, 0, 0), (0.3, 0.1, 0.22), 'liso', HUESO, sub=1, luz=False), m.caja((0.13, 0, 0.3), (0.04, 0.04, 0.6), 'liso', HUESO, luz=False)))

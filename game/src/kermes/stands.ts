@@ -103,7 +103,7 @@ class LatasStand extends Stand {
       this.aims.push(aim);
       const d = this.ctx.dolls[s];
       d.mesh.position.set(-6 + (12 * (s + 0.5)) / this.n, 0, 2.7);
-      d.mesh.rotation.y = Math.PI;
+      d.mesh.rotation.y = PERFIL;
     }
   }
 
@@ -136,7 +136,9 @@ class LatasStand extends Stand {
       aim.visible = g.balls[s] > 0 || Math.sin(time * 18) > 0;
       const d = this.ctx.dolls[s];
       if (d.pose === 'tira' && d.act > 0.45) d.pose = 'quieto';
-      if (d.mood !== 'normal' && d.act > 1) d.mood = 'normal';
+      if (d.mood !== 'normal' && d.act > 1.4) d.mood = 'normal';
+      // Tira de tres cuartos, para que se le vea la cara, y se da vuelta a festejar.
+      d.mesh.rotation.y += ((d.mood === 'festejo' ? 0 : PERFIL) - d.mesh.rotation.y) * Math.min(1, dt * 9);
     }
     for (let i = this.balls.length - 1; i >= 0; i--) {
       const b = this.balls[i];
@@ -159,13 +161,16 @@ class LatasStand extends Stand {
       ctx.sound.can(!!e.big);
       ctx.burst(this.group, e.x || 0, canY(e.y || 0) + 0.3, -1.6, e.big ? 26 : 8, e.big ? 0xffd24a : 0xd9dee0, e.big ? 7 : 4, e.big ? 0.8 : 0.4);
       ctx.label(this.group, e.x || 0, canY(e.y || 0) + 0.9, -1.4, e.big ? '+3' : '+1', e.big ? 'oro' : 'bien');
-      if (e.big) { ctx.shake(0.25); ctx.dolls[e.s].mood = 'festejo'; ctx.dolls[e.s].hop = 1; }
+      if (e.big) { ctx.shake(0.25); ctx.dolls[e.s].mood = 'festejo'; ctx.dolls[e.s].hop = 1; ctx.dolls[e.s].act = 0; }
     } else if (e.t === 'errado') {
       ctx.sound.miss();
       ctx.burst(this.group, e.x || 0, canY(e.y || 0) + 0.3, -1.75, 3, 0x8a5a34, 2, 0.25);
     } else if (e.t === 'pila') ctx.sound.sit();
   }
 }
+
+/** De tres cuartos hacia el puesto: se ve la cara sin dejar de mirar adonde juega. */
+const PERFIL = Math.PI * 0.72;
 
 // --- El martillo ---
 class MartilloStand extends Stand {
@@ -193,7 +198,7 @@ class MartilloStand extends Stand {
       this.shown.push(0);
       const d = this.ctx.dolls[s];
       d.mesh.position.set(this.x(s) + 0.2, 0.2, 1.2);
-      d.mesh.rotation.y = Math.PI;
+      d.mesh.rotation.y = PERFIL;
     }
   }
 
@@ -208,11 +213,13 @@ class MartilloStand extends Stand {
       this.marks[s].position.set(this.x(s), this.h(g.bellFrom(s)), -0.4);
       this.marks[s].visible = !g.planted[s];
       const d = this.ctx.dolls[s];
-      if (g.planted[s]) {
-        d.mesh.rotation.y += (0 - d.mesh.rotation.y) * Math.min(1, dt * 6);
+      // Después de cada golpe se da vuelta a mostrar cómo le fue.
+      const front = g.planted[s] || (g.wait[s] > 0 && d.act > 0.45);
+      d.mesh.rotation.y += ((front ? 0 : PERFIL) - d.mesh.rotation.y) * Math.min(1, dt * 8);
+      if (front) {
         d.pose = g.last[s] >= 0.8 ? 'festeja' : g.last[s] < 0.45 ? 'triste' : 'quieto';
         d.mood = g.last[s] >= 0.8 ? 'festejo' : g.last[s] < 0.45 ? 'bronca' : 'normal';
-      } else if (d.pose === 'golpea' && d.act > 0.6) d.pose = 'quieto';
+      } else if (d.pose !== 'golpea' || d.act > 0.6) { d.pose = 'quieto'; d.mood = 'normal'; }
     }
   }
 
@@ -226,9 +233,6 @@ class MartilloStand extends Stand {
       ctx.burst(this.group, this.x(e.s), 0.6, 0, 8, 0xd8c8a8, 3, 0.4);
       ctx.label(this.group, this.x(e.s), this.h(v) + 0.5, 0, String(Math.round(v * 100) + (e.big ? 15 : 0)), e.big ? 'oro' : v < 0.45 ? 'mal' : 'bien');
       if (e.big) { ctx.sound.bell(); ctx.burst(this.group, this.x(e.s), 6.7, -0.4, 30, 0xffd24a, 7, 0.9); }
-    } else if (e.t === 'planta') {
-      ctx.sound.plant();
-      ctx.label(this.group, this.x(e.s), 2.6, 1.2, 'ME PLANTO', 'liso');
     }
   }
 }
@@ -323,7 +327,7 @@ class PatosStand extends Stand {
 
   protected build(game: Game): void {
     const g = game as Patos;
-    this.ducks = g.ducks.map(() => this.mesh('pato'));
+    this.ducks = g.ducks.map((d) => { const m = this.mesh(d.val >= 5 ? 'pato_oro' : d.val < 0 ? 'pato_negro' : 'pato'); m.scale.setScalar(d.val >= 5 ? 1.7 : 1.45); return m; });
     this.rods = [];
     this.hooks = [];
     for (let s = 0; s < this.n; s++) {
@@ -385,8 +389,8 @@ class PatosStand extends Stand {
       const n = e.n || 0;
       ctx.sound.quack(n > 0);
       ctx.label(this.group, x, 3.4, z, n > 0 ? `+${n}` : String(n), e.big ? 'oro' : n > 0 ? 'bien' : n < 0 ? 'mal' : 'liso');
-      d.mood = n >= 3 ? 'festejo' : n < 0 ? 'bronca' : 'normal';
-      if (n >= 3) d.hop = 1;
+      d.mood = n >= 5 ? 'festejo' : n < 0 ? 'bronca' : 'normal';
+      if (n >= 5) d.hop = 1;
       if (e.big) ctx.burst(this.group, x, 2.8, z, 20, 0xffd24a, 6, 0.7);
     } else d.mood = 'susto';
   }

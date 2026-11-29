@@ -115,7 +115,8 @@ export class Latas extends Game {
     super(n, dur, seed);
     for (const px of LATAS.PILES) for (let i = 0; i < 6; i++) this.cans.push({ x: px + CAN_AT[i][0], y: CAN_AT[i][1], up: true, gold: i === 1, by: -1 });
     this.cx = Array.from({ length: n }, (_, i) => -4.5 + (9 * (i + 0.5)) / n);
-    this.cy = new Array<number>(n).fill(1.6);
+    this.cy = new Array<number>(n).fill(LATAS.H / 2);
+    for (let i = 0; i < n; i++) this.ax[i] = this.cx[i] / LATAS.W;
     this.balls = new Array<number>(n).fill(LATAS.BALLS);
     this.reload = new Array<number>(n).fill(0);
     this.botAim = new Array<number>(n).fill(-1);
@@ -131,8 +132,10 @@ export class Latas extends Game {
 
   protected tick(dt: number): void {
     for (let s = 0; s < this.n; s++) {
-      this.cx[s] = clamp(this.cx[s] + this.ax[s] * 7 * dt, -LATAS.W, LATAS.W);
-      this.cy[s] = clamp(this.cy[s] - this.ay[s] * 5 * dt, 0, LATAS.H);
+      // La mira va donde está el dedo en el trackpad: se apunta, no se maneja.
+      const k = Math.min(1, dt * 16);
+      this.cx[s] += (this.ax[s] * LATAS.W - this.cx[s]) * k;
+      this.cy[s] += ((1 - this.ay[s]) * 0.5 * LATAS.H - this.cy[s]) * k;
       if (this.reload[s] > 0) {
         this.reload[s] -= dt;
         if (this.reload[s] <= 0) { this.balls[s] = LATAS.BALLS; this.buzz[s] = 20; }
@@ -205,10 +208,15 @@ export class Latas extends Game {
       this.botT[s] = 0.25 + (1 - skill) * 0.5;
     }
     const c = this.cans[t];
-    const dx = c.x - this.cx[s];
-    const dy = c.y - this.cy[s];
-    const d = Math.hypot(dx, dy);
-    this.setInput(s, clamp(dx * 2, -1, 1), clamp(-dy * 2, -1, 1), false);
+    const d = Math.hypot(c.x - this.cx[s], c.y - this.cy[s]);
+    // Lleva el dedo hacia la lata; el flojo, más despacio.
+    const gx = c.x / LATAS.W;
+    const gy = 1 - (2 * c.y) / LATAS.H;
+    const reach = (0.9 + skill * 1.6) * dt;
+    const mx = gx - this.ax[s];
+    const my = gy - this.ay[s];
+    const m = Math.hypot(mx, my);
+    this.setInput(s, m <= reach ? gx : this.ax[s] + (mx / m) * reach, m <= reach ? gy : this.ay[s] + (my / m) * reach, false);
     this.botT[s] -= dt;
     if (d < 0.14 + (1 - skill) * 0.42 && this.botT[s] <= 0 && this.balls[s] > 0) {
       this.tap(s, 0);
@@ -228,7 +236,7 @@ export const MARTILLO = { SPEED: [0.7, 0.95, 1.25], BAND: [0.14, 0.1, 0.07], TRI
 export class Martillo extends Game {
   readonly id = 'martillo';
   readonly tries: number[];
-  /** El último golpe de cada uno, de 0 a 1, o -1 si todavía no pegó. */
+  /** El último golpe de cada uno, de 0 a 1, o -1 si todavía no pegó. Los tres golpes suman. */
   readonly last: number[];
   readonly bell: boolean[];
   readonly planted: boolean[];
@@ -257,18 +265,14 @@ export class Martillo extends Game {
 
   tap(s: number, b: number): void {
     if (this.done || this.planted[s] || this.wait[s] > 0) return;
-    if (b === 1) {
-      if (this.tries[s] >= 1) { this.planted[s] = true; this.emit('planta', s); }
-      return;
-    }
-    if (this.tries[s] >= MARTILLO.TRIES) return;
+    if (b !== 0 || this.tries[s] >= MARTILLO.TRIES) return;
     const v = this.needle(s);
     const bell = v >= this.bellFrom(s);
     this.last[s] = v;
     this.bell[s] = bell;
     this.tries[s]++;
     this.wait[s] = 1.5;
-    this.score[s] = Math.round(v * 100) + (bell ? MARTILLO.BONUS : 0);
+    this.score[s] += Math.round(v * 100) + (bell ? MARTILLO.BONUS : 0);
     if (bell) this.feats[s]++;
     this.buzz[s] = bell ? 120 : 30;
     this.emit('golpe', s, { n: v, big: bell });
@@ -287,8 +291,6 @@ export class Martillo extends Game {
 
   bot(s: number, skill: number, dt: number): void {
     if (this.planted[s] || this.wait[s] > 0) return;
-    // Se planta con un golpe bueno; cuanto más fino, más exigente antes de arriesgar.
-    if (this.tries[s] >= 1 && this.last[s] > 0.72 + this.rng() * 0.2 - skill * 0.05) return this.tap(s, 1);
     this.botT[s] -= dt;
     const aim = 0.97 - (1 - skill) * 0.3;
     if (this.botT[s] <= 0 && this.needle(s) >= aim - this.rng() * (1 - skill) * 0.25) {
@@ -298,8 +300,8 @@ export class Martillo extends Game {
   }
 
   hud(s: number): string {
-    if (this.planted[s]) return `Te quedás con ${this.score[s]}`;
-    return this.tries[s] === 0 ? 'Golpe 1 de 3' : `Golpe ${this.tries[s] + 1} de 3 · tenés ${this.score[s]}`;
+    if (this.planted[s]) return `Sumaste ${this.score[s]}`;
+    return this.tries[s] === 0 ? 'Golpe 1 de 3' : `Golpe ${this.tries[s] + 1} de 3 · llevás ${this.score[s]}`;
   }
 }
 
@@ -440,7 +442,7 @@ export class Chocadores extends Game {
 
 // --- Pesca de patos ---
 export interface Duck { val: number; slot: number; state: 'agua' | 'arriba' | 'viaja'; t: number; from: number; by: number }
-export const PATOS = { SLOTS: 12, VALUES: [-2, -2, -1, 0, 1, 1, 2, 3, 4, 5], REACH: 0.2, DOWN: 0.55, UP: 0.35, SHOW: 1, TRAVEL: 1.5, SPIN: 0.22 };
+export const PATOS = { SLOTS: 12, VALUES: [5, 5, 1, 1, 1, 1, 1, 1, -2, -2], REACH: 0.2, DOWN: 0.55, UP: 0.35, SHOW: 1, TRAVEL: 1.5, SPIN: 0.22 };
 
 export class Patos extends Game {
   readonly id = 'patos';
@@ -451,7 +453,6 @@ export class Patos extends Game {
   readonly rod: number[];
   readonly down: number[];
   private readonly rising: boolean[];
-  private readonly memo: Map<number, number>[];
   private readonly goal: number[];
 
   constructor(n: number, seed: number, dur = 60) {
@@ -465,7 +466,6 @@ export class Patos extends Game {
     this.rod = Array.from({ length: n }, (_, i) => (TAU * i) / n);
     this.down = new Array<number>(n).fill(0);
     this.rising = new Array<boolean>(n).fill(false);
-    this.memo = Array.from({ length: n }, () => new Map<number, number>());
     this.goal = new Array<number>(n).fill(-1);
   }
 
@@ -522,9 +522,7 @@ export class Patos extends Game {
       got.by = s;
       this.score[s] += got.val;
       this.buzz[s] = got.val > 0 ? 40 : 150;
-      this.emit('pato', s, { n: got.val, x: this.ducks.indexOf(got), big: got.val >= 4 });
-      // Todos vieron el número; se lo acuerda el que está atento.
-      for (let o = 0; o < this.n; o++) this.memo[o].set(this.ducks.indexOf(got), got.val);
+      this.emit('pato', s, { n: got.val, x: this.ducks.indexOf(got), big: got.val >= 5 });
     }
   }
 
@@ -533,13 +531,12 @@ export class Patos extends Game {
     this.botT[s] -= dt;
     let g = this.goal[s];
     if (g < 0 || this.ducks[g].state !== 'agua' || this.botT[s] < -6) {
-      // El flojo se olvida de lo que vio; el fino va al mejor que recuerda y evita los malos.
+      // El fino va al dorado y esquiva al negro; el flojo agarra lo que tiene cerca.
       let best = -1;
       let bestV = -9;
       this.ducks.forEach((d, i) => {
         if (d.state !== 'agua') return;
-        const known = this.memo[s].has(i) && this.rng() < 0.35 + skill * 0.6;
-        const v = (known ? (this.memo[s].get(i) as number) : 1.2) - Math.abs(turn(this.angleOf(d) - this.rod[s])) * 0.5 + this.rng() * (1 - skill) * 3;
+        const v = d.val - Math.abs(turn(this.angleOf(d) - this.rod[s])) * 0.5 + this.rng() * (1 - skill) * 3;
         if (v > bestV) { bestV = v; best = i; }
       });
       g = this.goal[s] = best;
@@ -725,7 +722,7 @@ export class Sillas extends Game {
 }
 
 // --- La sortija ---
-export const SORTIJA = { WINDOW: 0.26, FEINT: 0.25, FEINT_AT: 0.55, DECIDE: 1.3, RING: 2, STREAK: 3, BONUS: 5 };
+export const SORTIJA = { WINDOW: 0.26, FEINT: 0.15, FEINT_AT: 0.55, DECIDE: 1.3, RING: 2, STREAK: 3, BONUS: 5 };
 
 export class Sortija extends Game {
   readonly id = 'sortija';
