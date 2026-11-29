@@ -38,10 +38,10 @@ const SPEC: Record<EnemyKind, KindSpec> = {
   gusano: { hp: 90, speed: 2.0, dmg: 10, r: 0.85, xp: 5 },
   troyano: { hp: 18, speed: 4.4, dmg: 12, r: 0.5, xp: 2 },
   dorado: { hp: 120, speed: 6.2, dmg: 0, r: 0.6, xp: 60 },
-  null: { hp: 1500, speed: 3.4, dmg: 14, r: 2.0, xp: 40 },
-  leak: { hp: 700, speed: 2.6, dmg: 12, r: 2.4, xp: 14 },
-  nodo: { hp: 230, speed: 0, dmg: 14, r: 1.2, xp: 10 },
-  kernel: { hp: 5200, speed: 2.8, dmg: 16, r: 2.8, xp: 80 },
+  null: { hp: 3200, speed: 3.4, dmg: 14, r: 2.0, xp: 40 },
+  leak: { hp: 1500, speed: 2.6, dmg: 12, r: 2.4, xp: 14 },
+  nodo: { hp: 190, speed: 0, dmg: 14, r: 1.2, xp: 10 },
+  kernel: { hp: 8500, speed: 2.8, dmg: 16, r: 2.8, xp: 80 },
 };
 
 export interface Enemy {
@@ -148,6 +148,8 @@ export class EnjambreSim {
   sectorKills = 0;
   sectorTime = 0;
   bossUp = false;
+  /** Jugando solo no hay quien te levante: un respaldo por sector te salva una vez. */
+  backup = 0;
   secrets = 0;
   enemyCount = 0;
   /** El centro del grupo: ahí mira la cámara. */
@@ -186,6 +188,7 @@ export class EnjambreSim {
     const list = seeds.slice(0, MAX_PLAYERS);
     this.hpMul = diff.hp * (1 + 0.35 * (list.length - 1));
     this.dmgMul = diff.dmg;
+    this.backup = list.length === 1 ? 1 : 0;
     for (let i = 0; i < MAX_ENEMIES; i++) {
       this.enemies.push({ alive: false, id: 0, kind: 'bug', x: 0, y: 0, vx: 0, vy: 0, hp: 0, maxHp: 0, r: 0, speed: 0, dmg: 0, elite: false, boss: false, mark: 0, markAmp: 0, slow: 0, stun: 0, orbCd: 0, auraCd: 0, biteCd: 0, shootCd: 0, flash: 0, t: 0, aux: 0, mode: 0, gen: 0, shielded: false });
     }
@@ -443,7 +446,12 @@ export class EnjambreSim {
     p.hitFlash = 0.25;
     p.invuln = 0.35;
     this.emit({ t: 'hurt', id: p.id, x: p.x, y: p.y });
-    if (p.hp <= 0) {
+    if (p.hp <= 0 && this.backup > 0) {
+      this.backup--;
+      p.hp = p.maxHp * 0.4;
+      p.invuln = 2;
+      this.emit({ t: 'backup', id: p.id, x: p.x, y: p.y });
+    } else if (p.hp <= 0) {
       p.hp = 0;
       p.downed = true;
       p.reviveT = 0;
@@ -1011,6 +1019,7 @@ export class EnjambreSim {
 
   private bossDown(x: number, y: number): void {
     this.bossUp = false;
+    this.backup = this.players.length === 1 ? 1 : 0;
     for (let i = 0; i < MAX_FOE_SHOTS; i++) this.foeShots[i].alive = false;
     for (let i = 0; i < MAX_HAZARDS; i++) this.hazards[i].alive = false;
     for (let j = 0; j < this.players.length; j++) {

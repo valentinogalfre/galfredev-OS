@@ -634,6 +634,7 @@ function onEvent(e: SimEvent): void {
     }
     case 'win': sound.win(); for (let i = 0; i < 8; i++) fx.burst(x + (Math.random() - 0.5) * 16, 1, z + (Math.random() - 0.5) * 10, 40, SKILL_COLOR[i], 12, 0.9); break;
     case 'over': sound.lose(); break;
+    case 'backup': fx.ring(x, z, 6, 0xf1ede6, 0.7); flash(); say('RESPALDO RESTAURADO', 'Te queda una sola vida hasta el próximo jefe'); sound.phase(); break;
     case 'warn': fx.ring(x, z, e.r || 3, 0xff4438, 0.3); sound.warn(); break;
     case 'slam': fx.ring(x, z, (e.r || 3) * 1.25, 0xff7a3c, 0.35); fx.burst(x, 0.4, z, 26, 0xff5a3c, 11, 0.7, 0.8); shake = Math.max(shake, 0.45); sound.slam(); break;
     case 'phase': fx.ring(x, z, 16, 0xff4438, 0.9); fx.ring(x, z, 9, 0xffffff, 0.6); fx.burst(x, 1.5, z, 60, 0xff4438, 15, 1); shake = 1; flash(); sound.phase(); break;

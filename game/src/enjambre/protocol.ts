@@ -196,8 +196,8 @@ export const SECTORS: readonly SectorInfo[] = [
 
 export const DIFFICULTIES: readonly { id: Difficulty; name: string; hp: number; dmg: number }[] = [
   { id: 'normal', name: 'Normal', hp: 1, dmg: 1 },
-  { id: 'dificil', name: 'Difícil', hp: 1.6, dmg: 1.4 },
-  { id: 'pesadilla', name: 'Pesadilla', hp: 2.4, dmg: 1.9 },
+  { id: 'dificil', name: 'Difícil', hp: 1.5, dmg: 1.25 },
+  { id: 'pesadilla', name: 'Pesadilla', hp: 2, dmg: 1.55 },
 ];
 
 export interface SeatState {

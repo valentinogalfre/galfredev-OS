@@ -46,3 +46,20 @@ estilo usa un valor que no está acá, `npm test` falla.
 
 Las excepciones se anotan en el test con su motivo (hoy una: la flecha al objetivo es un
 triángulo hecho con bordes).
+
+## Dificultad medida
+
+`node tools/enjambre/balance.ts` juega partidas enteras con dos bots: el **bueno** esquiva
+bichos, tiros y zonas marcadas; el **flojo** reacciona tarde y no mira el piso. Con 12
+partidas por caso, de 1 a 4 jugadores:
+
+| Dificultad | Gana el bueno | Gana el flojo | Pelea de jefe |
+| --- | --- | --- | --- |
+| Normal | 67 a 92 % | 50 a 75 % | 35 a 110 s |
+| Difícil | 42 a 75 % | 0 a 25 % | 50 a 200 s |
+| Pesadilla | 8 a 25 % | 0 % | más de 60 s |
+
+Lo que se busca: en normal se gana jugando bien y los jefes duran lo suficiente para mostrar
+sus fases; en difícil no se gana sin esquivar; pesadilla es para un grupo que ya la conoce.
+Al tocar la vida o el daño de algo, se vuelve a correr y se actualiza esta tabla. Son bots,
+no personas: sirve para comparar un cambio contra otro, no para predecir una juntada.

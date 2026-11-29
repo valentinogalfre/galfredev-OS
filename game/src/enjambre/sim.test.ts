@@ -380,3 +380,21 @@ describe('Enjambre', () => {
     assert.ok(sim.level > 5, `nivel ${sim.level}`);
   });
 });
+
+it('jugando solo, un respaldo por sector te salva una vez', () => {
+  const sim = new EnjambreSim('normal', seeds(1), 1);
+  const p = sim.players[0];
+  sim.hurt(p, 9999);
+  assert.equal(p.downed, false);
+  assert.ok(p.hp > 0);
+  assert.equal(sim.backup, 0);
+  p.invuln = 0;
+  sim.hurt(p, 9999);
+  assert.equal(p.downed, true);
+});
+
+it('de a varios no hay respaldo: levanta el compañero', () => {
+  const sim = new EnjambreSim('normal', seeds(2), 1);
+  sim.hurt(sim.players[0], 9999);
+  assert.equal(sim.players[0].downed, true);
+});
