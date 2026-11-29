@@ -1,4 +1,4 @@
-import { COLORS, MAX_PLAYERS, type MapId, type ModeId, type PowerKind } from './protocol.ts';
+import { COURSE_METERS, COLORS, MAX_PLAYERS, type MapId, type ModeId, type PowerKind } from './protocol.ts';
 
 export const WORLD_W = 1280;
 export const WORLD_H = 720;
@@ -72,7 +72,8 @@ export interface Runner {
   coyote: number;
   buffer: number;
   alive: boolean;
-  eliminatedOrder: number;
+  originX: number;
+  arrived: boolean;
   shield: boolean;
   turboT: number;
   invulnT: number;
@@ -136,12 +137,15 @@ export class GravitySim {
   private rng: () => number;
   private nextId = 1;
   private genX = 0;
-  private elimCounter = 0;
+  readonly finishX: number;
+  readonly lengthMeters: number;
   private lastSafeSide: 1 | -1 = 1;
   private startX = 240;
 
   constructor(map: MapId, mode: ModeId, seeds: RosterSeed[], seed = Date.now()) {
     this.map = map;
+    this.lengthMeters = COURSE_METERS[map];
+    this.finishX = this.startX + this.lengthMeters * 22;
     this.mode = mode;
     this.rng = mulberry32(seed);
     this.initLevel();
@@ -175,7 +179,8 @@ export class GravitySim {
         coyote: COYOTE_S,
         buffer: 0,
         alive: true,
-        eliminatedOrder: 0,
+        originX: this.startX + (list.length - 1 - i) * 54,
+        arrived: false,
         shield: false,
         turboT: 0,
         invulnT: 0,
@@ -219,7 +224,7 @@ export class GravitySim {
 
   /** Genera bloques de obstáculos diseñados a mano por mapa, siempre garantizando un camino jugable. */
   ensureAhead(targetX: number): void {
-    while (this.genX < targetX) {
+    while (this.genX < Math.min(targetX, this.finishX)) {
       const difficulty = Math.min(1, this.genX / 13000);
       const roll = this.rng();
 
@@ -465,11 +470,10 @@ export class GravitySim {
 
     // Referencia del puntero para mantener pelotón y mover cámara.
     let leadX = this.camX + 420;
-    let aliveCount = 0;
+
     for (let i = 0; i < this.runners.length; i++) {
       const r = this.runners[i];
       if (!r.alive) continue;
-      aliveCount++;
       if (r.x > leadX) leadX = r.x;
     }
 
@@ -482,36 +486,24 @@ export class GravitySim {
 
     // Actualizar cámara siguiendo suavemente al puntero.
     let newLead = this.camX + 420;
-    let lastAlive: Runner | null = null;
-    aliveCount = 0;
+    let aliveCount = 0;
     for (let i = 0; i < this.runners.length; i++) {
       const r = this.runners[i];
       if (!r.alive) continue;
       aliveCount++;
-      lastAlive = r;
+
       if (r.x > newLead) newLead = r.x;
     }
     const desiredCam = Math.max(this.camX, newLead - WORLD_W * 0.38);
     this.camX += (desiredCam - this.camX) * Math.min(1, effDt * 8.5);
-    this.meters = Math.max(this.meters, Math.floor((newLead - this.startX) / 22));
+
 
     this.ensureAhead(this.camX + WORLD_W * 2.2);
     this.pruneBehind(this.camX - 360);
 
-    // Fin de ronda: en Rondas con 2+ corredores gana el último en pie; en Distancia o 1 jugador termina al morir todos.
-    const multi = this.runners.length > 1;
-    if (this.mode === 'rondas' && multi && aliveCount <= 1) {
+    if (aliveCount === 0) {
       this.finished = true;
-      this.winnerId = lastAlive ? lastAlive.id : null;
-      this.slowMo = 0.45;
-      this.events.push({ kind: 'roundEnd', winnerId: this.winnerId });
-    } else if (aliveCount === 0) {
-      this.finished = true;
-      let best: Runner | null = null;
-      for (let i = 0; i < this.runners.length; i++) {
-        if (!best || this.runners[i].meters > best.meters) best = this.runners[i];
-      }
-      this.winnerId = best ? best.id : null;
+      this.winnerId = this.ranking()[0]?.id ?? null;
       this.events.push({ kind: 'roundEnd', winnerId: this.winnerId });
     }
   }
@@ -641,7 +633,11 @@ export class GravitySim {
     r.trailHead = (r.trailHead + 1) % r.trailX.length;
     if (r.trailCount < r.trailX.length) r.trailCount++;
 
-    r.meters = Math.max(r.meters, Math.floor((r.x - this.startX) / 22));
+    // La grilla es escalonada: todos parten al 0% y cruzan la misma meta al 100%.
+    const fraction = Math.max(0, Math.min(1, (r.x - r.originX) / (this.finishX - r.originX)));
+    r.meters = Math.max(r.meters, this.lengthMeters * fraction);
+    this.meters = Math.max(this.meters, r.meters);
+    if (fraction === 1) { r.arrived = true; r.alive = false; return; }
 
     // Caída fuera de pantalla o quedado atrás.
     const out = r.y < -55 || r.y > WORLD_H + 55 || r.x < this.camX - 55;
@@ -653,7 +649,6 @@ export class GravitySim {
         this.events.push({ kind: 'shield', id: r.id, x: r.x, y: r.y, color: r.color });
       } else {
         r.alive = false;
-        r.eliminatedOrder = ++this.elimCounter;
         this.events.push({ kind: 'die', id: r.id, x: Math.max(this.camX + 20, r.x), y: Math.max(30, Math.min(WORLD_H - 30, r.y)), color: r.color });
       }
     }
@@ -781,12 +776,11 @@ export class GravitySim {
     }
   }
 
-  /** Orden final de la ronda: primero los vivos (más lejos), luego los últimos en caer. */
+  percent(meters: number): number {
+    return Math.max(0, Math.min(100, Math.floor(100 * meters / this.lengthMeters)));
+  }
+
   ranking(): Runner[] {
-    return this.runners.slice().sort((a, b) => {
-      if (a.alive !== b.alive) return a.alive ? -1 : 1;
-      if (a.eliminatedOrder !== b.eliminatedOrder) return b.eliminatedOrder - a.eliminatedOrder;
-      return b.meters - a.meters;
-    });
+    return this.runners.slice().sort((a, b) => b.meters - a.meters);
   }
 }

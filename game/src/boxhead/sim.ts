@@ -9,8 +9,9 @@ import {
   type WeaponId,
 } from './protocol.ts';
 
-export const WORLD_W = 1280;
-export const WORLD_H = 720;
+export const PLAN_W = 1280, PLAN_H = 720;
+export const ARENA_SCALE = 1.25;
+export const WORLD_W = PLAN_W * ARENA_SCALE, WORLD_H = PLAN_H * ARENA_SCALE;
 export const TICK = 1 / 60;
 
 const PLAYER_R = 14;
@@ -100,6 +101,7 @@ export interface Enemy {
 }
 
 export interface Projectile {
+  skin: WeaponId | 'turret' | 'demon';
   id: number;
   ownerId: number; // <0 = enemigo
   x: number;
@@ -146,8 +148,11 @@ export interface SupplyBeacon {
   y: number;
   timer: number;
 }
+export const POD_TIME = 3.5, POD_DESCENT = 2.0, POD_UNLATCH = 0.55;
 
 export type SimEvent =
+  | { kind: 'podInbound' | 'podLand'; x: number; y: number }
+  | { kind: 'death'; enemy: Enemy['kind'] }
   | { kind: 'shot'; weapon: WeaponId; x: number; y: number; ax: number; ay: number }
   | { kind: 'blood'; x: number; y: number; big: boolean; color: string }
   | { kind: 'boom'; x: number; y: number; r: number }
@@ -178,12 +183,12 @@ export function buildArenaWalls(arena: ArenaId): Rect[] {
     // Bordes exteriores con huecos de entrada para zombies (puertas).
     { x: 0, y: 0, w: 460, h: T },
     { x: 820, y: 0, w: 460, h: T },
-    { x: 0, y: WORLD_H - T, w: 460, h: T },
-    { x: 820, y: WORLD_H - T, w: 460, h: T },
+    { x: 0, y: PLAN_H - T, w: 460, h: T },
+    { x: 820, y: PLAN_H - T, w: 460, h: T },
     { x: 0, y: 0, w: T, h: 240 },
     { x: 0, y: 480, w: T, h: 240 },
-    { x: WORLD_W - T, y: 0, w: T, h: 240 },
-    { x: WORLD_W - T, y: 480, w: T, h: 240 },
+    { x: PLAN_W - T, y: 0, w: T, h: 240 },
+    { x: PLAN_W - T, y: 480, w: T, h: 240 },
   ];
   if (arena === 'plaza') {
     walls.push(
@@ -222,15 +227,18 @@ export function buildArenaWalls(arena: ArenaId): Rect[] {
       { x: 510, y: 457, w: 54, h: 48 },
     );
   }
-  return walls;
+  return walls.map(({x,y,w,h}) => ({x:x*ARENA_SCALE, y:y*ARENA_SCALE, w:w*ARENA_SCALE, h:h*ARENA_SCALE}));
 }
 
-const SPAWN_DOORS: readonly { x: number; y: number }[] = [
-  { x: 640, y: 24 },
-  { x: 640, y: WORLD_H - 24 },
-  { x: 24, y: 360 },
-  { x: WORLD_W - 24, y: 360 },
+const SPAWN_DOORS = [
+  { x: WORLD_W/2, y: 24 }, { x: WORLD_W/2, y: WORLD_H-24 },
+  { x: 24, y: WORLD_H/2 }, { x: WORLD_W-24, y: WORLD_H/2 },
 ];
+
+// Seis bases a los costados del centro, libres también en la estación y el laberinto.
+function playerBase(index: number) {
+  return { x: (index%2 ? 760 : 520)*ARENA_SCALE, y: (330+Math.floor(index/2)*33)*ARENA_SCALE };
+}
 
 export class BoxheadSim {
   readonly arena: ArenaId;
@@ -275,17 +283,15 @@ export class BoxheadSim {
     const list = seeds.slice(0, MAX_PLAYERS);
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
-      const angle = (i / Math.max(1, list.length)) * Math.PI * 2;
-      const sx = WORLD_W * 0.5 + Math.cos(angle) * 95;
-      const sy = WORLD_H * 0.5 + Math.sin(angle) * 75;
+      const base = playerBase(i);
       const ammo = {} as Record<WeaponId, number>;
       for (let w = 0; w < WEAPONS.length; w++) ammo[WEAPONS[w].id] = WEAPONS[w].maxAmmo;
       this.players.push({
         id: s.id,
         name: s.name,
         color: s.color || PLAYER_COLORS[i % PLAYER_COLORS.length],
-        x: sx,
-        y: sy,
+        x: base.x,
+        y: base.y,
         vx: 0,
         vy: 0,
         aimX: 1,
@@ -336,6 +342,7 @@ export class BoxheadSim {
       { x: 820, y: 460 },
     ];
     for (let i = 0; i < spots.length; i++) {
+      spots[i].x *= ARENA_SCALE; spots[i].y *= ARENA_SCALE;
       if (!this.hitsAnyWall(spots[i].x, spots[i].y, 18)) {
         this.props.push({
           id: this.nextId++,
@@ -369,8 +376,7 @@ export class BoxheadSim {
         p.dead = false;
         p.downed = false;
         p.hp = 60;
-        p.x = WORLD_W * 0.5 + (i - 2) * 36;
-        p.y = WORLD_H * 0.5;
+        const base = playerBase(i); p.x = base.x; p.y = base.y;
       }
       for (let w = 0; w < WEAPONS.length; w++) {
         const spec = WEAPONS[w];
@@ -504,7 +510,11 @@ export class BoxheadSim {
 
     // Baliza interactiva de Caja de Suministros dorada.
     if (this.supplyBeacon) {
+      const before = this.supplyBeacon.timer;
       this.supplyBeacon.timer -= dt;
+      if (before > POD_UNLATCH && this.supplyBeacon.timer <= POD_UNLATCH) {
+        this.events.push({ kind: 'podLand', x: this.supplyBeacon.x, y: this.supplyBeacon.y });
+      }
       if (this.supplyBeacon.timer <= 0) {
         const bx = this.supplyBeacon.x;
         const by = this.supplyBeacon.y;
@@ -520,9 +530,13 @@ export class BoxheadSim {
         { x: 460, y: 360 },
         { x: 820, y: 360 },
       ];
-      const pick = spots[Math.floor(this.rng() * spots.length)];
-      if (!this.hitsAnyWall(pick.x, pick.y, 24)) {
-        this.supplyBeacon = { x: pick.x, y: pick.y, timer: 3.5 };
+      const start = Math.floor(this.rng() * spots.length);
+      for (let i=0;i<spots.length;i++) {
+        const pick = spots[(start+i)%spots.length], x=pick.x*ARENA_SCALE, y=pick.y*ARENA_SCALE;
+        if (this.hitsAnyWall(x,y,24) || this.hitsSolidProp(x,y,24,true)) continue;
+        this.supplyBeacon = { x, y, timer: POD_TIME };
+        this.events.push({ kind: 'podInbound', x, y });
+        break;
       }
     }
 
@@ -692,6 +706,7 @@ export class BoxheadSim {
       const jitter = (this.rng() - 0.5) * spec.spread;
       const ang = baseAng + jitter;
       this.projectiles.push({
+        skin: wid,
         id: this.nextId++,
         ownerId: p.id,
         x: p.x + Math.cos(ang) * 18,
@@ -742,6 +757,7 @@ export class BoxheadSim {
             pr.aimY = Math.sin(ang);
             pr.fireCd = 0.24;
             this.projectiles.push({
+              skin: 'turret',
               id: this.nextId++,
               ownerId: pr.ownerId,
               x: pr.x + pr.aimX * 16,
@@ -887,15 +903,15 @@ export class BoxheadSim {
     this.events.push({ kind: 'boom', x, y, r: radius });
     const r2 = radius * radius;
 
-    // Daño a enemigos.
-    for (let i = this.enemies.length - 1; i >= 0; i--) {
-      const en = this.enemies[i];
+    // Un bloater puede detonar dentro de esta misma llamada y quitar otros objetivos.
+    for (const en of this.enemies.slice().reverse()) {
       const dx = en.x - x;
       const dy = en.y - y;
       const d2 = dx * dx + dy * dy;
       if (d2 <= r2) {
         const falloff = 1 - Math.sqrt(d2) / (radius * 1.25);
-        this.damageEnemy(i, Math.max(25, damage * falloff), ownerId);
+        const index = this.enemies.indexOf(en);
+        if (index >= 0) this.damageEnemy(index, Math.max(25, damage * falloff), ownerId);
       }
     }
 
@@ -925,6 +941,7 @@ export class BoxheadSim {
     this.events.push({ kind: 'blood', x: en.x, y: en.y, big: en.hp <= 0, color: en.kind === 'demon' || en.kind === 'boss' ? '#7a0c18' : '#8b1111' });
     if (en.hp <= 0) {
       this.enemies.splice(idx, 1);
+      this.events.push({ kind: 'death', enemy: en.kind });
       this.combo++;
       this.comboT = 4.5;
       const mult = Math.min(25, 1 + Math.floor(this.combo / 3));
@@ -1055,6 +1072,7 @@ export class BoxheadSim {
         for (let s = 0; s < shots.length; s++) {
           const ang = base + shots[s];
           this.projectiles.push({
+            skin: 'demon',
             id: this.nextId++,
             ownerId: -en.id,
             x: en.x + Math.cos(ang) * (en.r + 6),

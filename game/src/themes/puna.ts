@@ -1,3 +1,4 @@
+import { roadsideGallery } from '../world/gallery';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, fbm } from '../world/noise';
@@ -185,6 +186,7 @@ export const puna: Theme = {
 
     scene.add(gantry(track, 0, 0xf1ede6, 0x111111));
 
+    roadsideGallery(scene, track, track.half + 9, 3, anisotropy);
     return { sun, shadowRange: 60, rays: disc };
   },
 };

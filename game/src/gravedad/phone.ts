@@ -107,12 +107,12 @@ function render(): void {
     app.innerHTML = `
       <div class="pad" style="background:${bg}">
         <div class="top-bar">
-          <div class="status-chip" style="border-color:${colorHex}">${esc(seat ? seat.name : myName)} · ${shared.meters} m${powerBadges.length ? ` · ${powerBadges.join(' · ')}` : ''}</div>
+          <div class="status-chip" style="border-color:${colorHex}">${esc(seat ? seat.name : myName)} · ${seat?.percent ?? 0}%${powerBadges.length ? ` · ${powerBadges.join(' · ')}` : ''}</div>
           <button class="menu-btn" id="open-menu">Menú</button>
         </div>
         <button class="flip-zone ${pressPulse ? 'hit' : ''}" id="flip-zone" ${!alive && shared.phase === 'play' ? 'disabled' : ''}>
           <div class="arrow" style="color:${alive ? colorHex : '#777'}">${shared.phase === 'count' ? '●' : alive ? arrow : '✕'}</div>
-          <div class="flip-text">${shared.phase === 'count' ? 'Preparate' : shared.phase === 'round' ? 'Fin de ronda' : alive ? 'Invertir' : 'Eliminado'}</div>
+          <div class="flip-text">${shared.phase === 'count' ? 'Preparate' : shared.phase === 'round' ? 'Fin de ronda' : seat?.arrived ? '¡Meta!' : alive ? 'Invertir' : 'Eliminado'}</div>
           <div class="flip-sub">${alive ? 'Tocá en cualquier parte de la pantalla' : 'Esperando la siguiente ronda'}</div>
         </button>
       </div>
@@ -149,8 +149,8 @@ function render(): void {
       ${shared.phase === 'over' ? `
         <div class="box">
           <div class="label">Resultado</div>
-          <div style="font-size:20px;font-weight:600;margin-bottom:8px">${shared.winner ? `Ganó ${esc(shared.winner)}` : 'Partida terminada'}</div>
-          <div style="opacity:0.75;margin-bottom:10px">Distancia: ${shared.meters} m · Récord: ${shared.record} m</div>
+          <div style="font-size:20px;font-weight:600;margin-bottom:8px">${shared.winner ? `Primer puesto: ${esc(shared.winner)}` : 'Partida terminada'}</div>
+          <div style="opacity:0.75;margin-bottom:10px">Tu recorrido: ${seat?.percent ?? 0}% · Total: ${seat?.points ?? 0} puntos</div>
           ${isLead ? `<button class="btn primary" id="again">Jugar otra vez</button><button class="btn" id="to-lobby" style="width:100%;margin-top:8px">Volver a la sala</button>` : '<div style="opacity:0.7">Esperando al líder…</div>'}
         </div>` : ''}
 

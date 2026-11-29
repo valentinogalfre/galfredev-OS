@@ -1,8 +1,12 @@
 import './wall.css';
+import { fitArcade } from '../wall-resolution';
+import { mascot } from './mascot';
+import { skyline } from './landscape';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
-import { SPONSORS, drawSponsorBoard } from '../sponsors';
+import { SPONSORS, drawSponsorBoard, sponsorStrip } from '../sponsors';
 import {
+  COURSE_METERS,
   COLORS,
   MAPS,
   MAX_PLAYERS,
@@ -45,8 +49,7 @@ function qrSvg(code: string): string {
 
 // --- DOM ---
 const canvas = document.getElementById('escena') as HTMLCanvasElement;
-canvas.width = WORLD_W;
-canvas.height = WORLD_H;
+fitArcade(canvas);
 const ctx = canvas.getContext('2d')!;
 
 const hud = document.createElement('div');
@@ -78,11 +81,13 @@ interface PlayerSlot {
   id: number;
   name: string;
   color: number;
-  points: number;
-  bestMeters: number;
   lastK: boolean;
 }
 const players = new Map<number, PlayerSlot>();
+const standings = new Map<number, { id: number; name: string; color: number; percent: number; points: number; distance: number }>();
+function podium() {
+  return Array.from(standings.values()).sort((a,b) => b.points-a.points || b.distance-a.distance);
+}
 let sim: GravitySim | null = null;
 let countTimer = 0;
 let countNum = 3;
@@ -166,14 +171,14 @@ function makeShared(): Shared {
   if (sim) {
     for (let i = 0; i < sim.runners.length; i++) {
       const r = sim.runners[i];
-      const slot = players.get(r.id);
+      const slot = standings.get(r.id);
       seats.push({
         id: r.id,
         name: r.name,
         color: r.color,
         bot: r.bot,
         points: slot ? slot.points : 0,
-        bestMeters: slot ? Math.max(slot.bestMeters, r.meters) : r.meters,
+        percent: sim.percent(r.meters), arrived: r.arrived,
         alive: r.alive,
         dir: r.dir,
         shield: r.shield,
@@ -187,8 +192,7 @@ function makeShared(): Shared {
         id: p.id,
         name: p.name,
         color: p.color,
-        points: p.points,
-        bestMeters: p.bestMeters,
+        points: 0, percent: 0, arrived: false,
         alive: true,
         dir: 1,
         shield: false,
@@ -205,7 +209,7 @@ function makeShared(): Shared {
     round,
     maxRounds: MAX_ROUNDS,
     lead: leadId,
-    meters: sim ? sim.meters : 0,
+    meters: sim ? Math.floor(sim.meters) : 0,
     record,
     seats,
     winner: winnerName,
@@ -222,10 +226,7 @@ function broadcast(force = false): void {
 }
 
 function startMatch(): void {
-  for (const p of players.values()) {
-    p.points = 0;
-    p.bestMeters = 0;
-  }
+  standings.clear();
   round = 1;
   winnerName = null;
   lastPower = null;
@@ -246,28 +247,21 @@ function finishRound(): void {
   if (!sim) return;
   const rank = sim.ranking();
   const top = rank[0];
-  if (sim.meters > record) {
-    record = sim.meters;
+  if (Math.floor(sim.meters) > record) {
+    record = Math.floor(sim.meters);
     try { localStorage.setItem('gd.gravedad.rec', String(record)); } catch { /* sin storage */ }
   }
-  const award = [3, 2, 1];
-  for (let i = 0; i < rank.length; i++) {
-    const r = rank[i];
-    const slot = players.get(r.id);
-    if (slot) {
-      if (r.meters > slot.bestMeters) slot.bestMeters = r.meters;
-      if (modeId === 'rondas' && i < award.length) slot.points += award[i];
-    }
+  for (const r of rank) {
+    const prev = standings.get(r.id);
+    const percent = sim.percent(r.meters);
+    standings.set(r.id, { id: r.id, name: r.name, color: r.color, percent,
+      points: (prev?.points ?? 0) + percent, distance: (prev?.distance ?? 0) + r.meters });
   }
 
   if (modeId === 'distancia' || round >= MAX_ROUNDS) {
     phase = 'over';
-    if (modeId === 'rondas' && players.size > 0) {
-      const sorted = Array.from(players.values()).sort((a, b) => b.points - a.points || b.bestMeters - a.bestMeters);
-      winnerName = sorted[0].name;
-    } else {
-      winnerName = top ? top.name : null;
-    }
+    const sorted = podium(), first = sorted[0];
+    winnerName = first ? sorted.filter(s => s.points === first.points && s.distance === first.distance).map(s => s.name).join(' / ') : null;
     sound.win();
     renderOverlay();
     broadcast(true);
@@ -275,7 +269,7 @@ function finishRound(): void {
   }
 
   phase = 'round';
-  winnerName = top ? top.name : null;
+  winnerName = top ? rank.filter(r => r.meters === top.meters).map(r => r.name).join(' / ') : null;
   roundPause = 2.6;
   sound.win();
   renderOverlay();
@@ -307,8 +301,6 @@ const link = connect<FromRoom>(
             id: e.id,
             name: e.name || `Jugador ${e.id}`,
             color: COLORS[(e.id - 1) % COLORS.length],
-            points: 0,
-            bestMeters: 0,
             lastK: false,
           });
         }
@@ -401,12 +393,12 @@ function renderOverlay(): void {
         <div class="col-main">
           <div class="brand"><img src="${logoUrl}" alt=""><span>galfredev · Gravedad</span></div>
           <h1>Gravedad</h1>
-          <div class="sub">Un solo botón en el celular para invertir la gravedad. Récord: <b>${record} m</b></div>
+          <div class="sub">Un toque invierte la gravedad. Meta: <b>${COURSE_METERS[mapId]} m</b>. Cada 1% vale 1 punto, incluso si caés.</div>
           <div class="chips">${mapChips}</div>
           <div class="chips">${modeChips}<div class="chip">Bots: ${bots}</div></div>
           <div class="roster">${seatHtml}</div>
           <div class="hint-bar">El que tiene la estrella (★) elige mapa, modo y larga desde el celular.</div>
-          <div class="sponsors-strip"><b>SPONSORS</b>${SPONSORS.map((s) => s.name).join(' · ')}</div>
+          ${sponsorStrip()}
         </div>
         <div class="col-qr">
           <div class="qr-box">${qrSvg(qrCode)}</div>
@@ -417,19 +409,16 @@ function renderOverlay(): void {
   }
 
   if (phase === 'round' || phase === 'over') {
-    const rows = (players.size > 0
-      ? Array.from(players.values()).sort((a, b) => (modeId === 'rondas' ? b.points - a.points : b.bestMeters - a.bestMeters))
-      : (sim ? sim.ranking().map((r) => ({ name: r.name, color: r.color, points: 0, bestMeters: r.meters })) : [])
-    ).map((p, idx) => `
+    const rows = (phase === 'over' ? podium() : (sim?.ranking() ?? []).map(r => standings.get(r.id)!)).map((p, idx) => `
       <div class="podium-row ${idx === 0 ? 'first' : ''}">
         <div class="podium-left"><span class="dot" style="background:${hex(p.color)}"></span>${idx + 1}. ${esc(p.name)}</div>
-        <div>${modeId === 'rondas' ? `${p.points} pts · ` : ''}${p.bestMeters} m</div>
+        <div>${p.percent}% · +${p.percent} pts · Total ${p.points}</div>
       </div>`).join('');
     overlay.innerHTML = `
       <div class="card podium">
         <div class="brand" style="justify-content:center"><img src="${logoUrl}" alt=""><span>${phase === 'over' ? 'Final' : `Ronda ${round} de ${MAX_ROUNDS}`}</span></div>
-        <h1>${winnerName ? `Ganó ${esc(winnerName)}` : 'Fin de ronda'}</h1>
-        <div class="sub">Distancia máxima: ${sim ? sim.meters : 0} m · Récord: ${record} m</div>
+        <h1>${winnerName ? `Primer puesto: ${esc(winnerName)}` : 'Fin de ronda'}</h1>
+        <div class="sub">Distancia máxima: ${sim ? Math.floor(sim.meters) : 0} m · Récord: ${record} m</div>
         <div class="podium-list">${rows}</div>
         <div class="hint-bar">${phase === 'over' ? 'El líder puede reiniciar o volver a la sala desde su celular.' : 'Siguiente ronda en un instante…'}</div>
       </div>`;
@@ -437,8 +426,10 @@ function renderOverlay(): void {
 }
 
 // --- Dibujo 2D liviano (60 FPS en Fika P8) ---
+let lastHud = '';
 let bgTime = 0;
 function draw(dt: number): void {
+  const pixelScale = canvas.width/1280; ctx.setTransform(pixelScale,0,0,pixelScale,0,0);
   bgTime += dt;
   const theme = MAPS.find((m) => m.id === mapId) || MAPS[0];
 
@@ -450,6 +441,8 @@ function draw(dt: number): void {
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
   const cam = sim ? sim.camX : bgTime * 110;
+
+  skyline(ctx,mapId,cam);
 
   // Capa 1: arquitectura lejana en paralaje (identidad visual propia por mapa, sin shadowBlur).
   const farStep = 220;
@@ -518,7 +511,7 @@ function draw(dt: number): void {
     let drawX = i * sponsorSpan - scroll;
     if (drawX < -200) drawX += totalSpan;
     if (drawX > WORLD_W + 40) continue;
-    drawSponsorBoard(ctx, SPONSORS[i], drawX, i % 2 === 0 ? 156 : 518, 168, 34, 0.52);
+    drawSponsorBoard(ctx, SPONSORS[i], drawX, i % 2 === 0 ? 156 : 518, 168, 34, 0.9);
   }
 
   if (!sim) return;
@@ -531,22 +524,17 @@ function draw(dt: number): void {
   }
   ctx.translate(-sim.camX, 0);
 
-  // Marcadores holográficos de distancia cada 50 m (1000 px) integrados al mundo.
-  const firstMark = Math.max(1000, Math.floor(sim.camX / 1000) * 1000);
-  ctx.font = '600 18px Sora, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  for (let mx = firstMark; mx < sim.camX + WORLD_W + 200; mx += 1000) {
-    const mVal = Math.round((mx - 240) / 20);
-    if (mVal <= 0) continue;
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(mx, 132);
-    ctx.lineTo(mx, 588);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillText(`${mVal} m`, mx, 360);
+  // Hitos del circuito y pórtico de meta, en coordenadas de la simulación.
+  for (let pct = 25; pct <= 100; pct += 25) {
+    const x = sim.finishX - sim.lengthMeters * 22 * (1-pct/100);
+    if (x < sim.camX-60 || x > sim.camX+WORLD_W+60) continue;
+    ctx.fillStyle = pct === 100 ? '#e4a32b' : 'rgba(241,237,230,.22)';
+    ctx.fillRect(x-2, 132, 4, 456);
+    ctx.font = '800 24px Archivo, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(pct === 100 ? 'META · 100%' : `${pct}%`, x, 356);
+    if (pct === 100) for (let j=0;j<26;j++) {
+      ctx.fillStyle = j%2 ? '#151515' : '#f1ede6'; ctx.fillRect(x+3,132+j*17,12,17);
+    }
   }
 
   // Zonas especiales (baja gravedad con partículas ascendentes / láser inversor pulsante).
@@ -592,6 +580,9 @@ function draw(dt: number): void {
     const jy = p.crumbleT >= 0 ? (Math.random() - 0.5) * (3 + p.crumbleT * 8) : 0;
     const px = p.x + jx;
     const py = p.y + jy;
+    ctx.fillStyle = '#111c26'; ctx.beginPath(); ctx.moveTo(px,py+p.h);
+    ctx.lineTo(px+8,py+p.h+7); ctx.lineTo(px+p.w+8,py+p.h+7);
+    ctx.lineTo(px+p.w+8,py+7); ctx.lineTo(px+p.w,py); ctx.lineTo(px+p.w,py+p.h); ctx.fill();
 
     if (p.kind === 'boost') {
       ctx.fillStyle = '#31230c';
@@ -673,7 +664,7 @@ function draw(dt: number): void {
     ctx.strokeStyle = info.color;
     ctx.stroke();
     ctx.fillStyle = info.color;
-    ctx.font = '600 16px Sora, sans-serif';
+    ctx.font = '600 16px Archivo, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(info.short, pk.x, pk.y + bob + 1);
@@ -681,11 +672,11 @@ function draw(dt: number): void {
 
   // Encontrar líder actual para dibujarle corona.
   let leaderId = -1;
-  let leaderX = -Infinity;
+  let leaderMeters = -Infinity;
   for (let i = 0; i < sim.runners.length; i++) {
     const r = sim.runners[i];
-    if (r.alive && r.x > leaderX) {
-      leaderX = r.x;
+    if (r.alive && r.meters > leaderMeters) {
+      leaderMeters = r.meters;
       leaderId = r.id;
     }
   }
@@ -742,21 +733,10 @@ function draw(dt: number): void {
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // Torso / casco.
-    ctx.fillStyle = col;
-    ctx.fillRect(-11, -14, 22, 23);
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillRect(-11, -14, 22, 4);
-    // Visor futurista.
-    ctx.fillStyle = '#07101c';
-    ctx.fillRect(0, -10, 11, 8);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(5, -8, 5, 4);
-    // Piernas animadas.
-    const swing = r.grounded ? Math.sin(bgTime * 24 + r.id) * 7 : 5;
-    ctx.fillStyle = col;
-    ctx.fillRect(-7 + swing, 9, 6, 8);
-    ctx.fillRect(2 - swing, 9, 6, 8);
+    const stride = r.grounded ? Math.sin(bgTime*22+r.id)*5 : 2;
+    ctx.fillStyle = '#253541'; ctx.fillRect(-10+stride,7,8,8);
+    ctx.fillStyle = '#eee5cd'; ctx.fillRect(2-stride,7,8,8);
+    ctx.drawImage(mascot(col,r.id),-24,-24,48,44);
     ctx.restore();
 
     // Corona sobre el puntero cuando hay 2+ corredores.
@@ -777,7 +757,7 @@ function draw(dt: number): void {
 
     // Nombre chico sobre el corredor.
     ctx.fillStyle = '#f2f6ff';
-    ctx.font = '600 13px Sora, sans-serif';
+    ctx.font = '600 13px Archivo, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     ctx.fillText(r.name, r.x, r.y - 22);
@@ -810,7 +790,7 @@ function draw(dt: number): void {
   ctx.globalAlpha = 1;
 
   // Textos flotantes de poderes en el mundo.
-  ctx.font = '600 16px Sora, sans-serif';
+  ctx.font = '600 16px Archivo, sans-serif';
   ctx.textAlign = 'center';
   for (let i = callouts.length - 1; i >= 0; i--) {
     const c = callouts[i];
@@ -854,8 +834,7 @@ function draw(dt: number): void {
     ctx.strokeRect(barX, barY - 4, barW, 8);
     for (let i = 0; i < sim.runners.length; i++) {
       const r = sim.runners[i];
-      if (!r.alive) continue;
-      const t = Math.max(0, Math.min(1, (r.x - sim.camX) / WORLD_W));
+      const t = r.meters / sim.lengthMeters;
       ctx.beginPath();
       ctx.arc(barX + t * barW, barY, r.id === leaderId ? 6 : 4.5, 0, Math.PI * 2);
       ctx.fillStyle = hex(r.color);
@@ -873,10 +852,11 @@ function draw(dt: number): void {
   const powerTag = lastPower && performance.now() - lastPower.at < 2600
     ? `<div class="pill" style="border-color:${POWERS[lastPower.kind].color}">${esc(lastPower.who)}: ${POWERS[lastPower.kind].label}</div>`
     : '';
-  hud.innerHTML = `
-    <div class="pill">${sim.meters} m <small>Récord ${record} m</small></div>
+  const hudText = `
+    <div class="pill">${sim.percent(sim.meters)}% <small>${Math.floor(sim.meters)} / ${sim.lengthMeters} m</small></div>
     ${powerTag}
     <div class="pill">${modeId === 'rondas' ? `Ronda ${round}/${MAX_ROUNDS}` : 'Distancia'} <small>Vivos ${alive}/${sim.runners.length}</small></div>`;
+  if (hudText !== lastHud) { hud.innerHTML = hudText; lastHud = hudText; }
 }
 
 function drawPortal(x: number, y: number, r: number, color: string, spin: number): void {

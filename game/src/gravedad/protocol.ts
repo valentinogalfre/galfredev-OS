@@ -12,9 +12,11 @@ export const MAPS: readonly { id: MapId; name: string; tag: string; accent: stri
   { id: 'caos', name: 'Caos', tag: 'Pisos frágiles y velocidad', accent: '#ff5555', accent2: '#ffd447', bgTop: '#190a0d', bgBot: '#291116' },
 ];
 
+export const COURSE_METERS: Record<MapId, number> = { lab: 320, reactor: 420, inversor: 480, caos: 540 };
+
 export const MODES: readonly { id: ModeId; name: string; tag: string }[] = [
-  { id: 'rondas', name: 'Rondas', tag: 'Al mejor de 5' },
-  { id: 'distancia', name: 'Distancia', tag: 'Récord en metros' },
+  { id: 'rondas', name: 'Rondas', tag: 'Cinco circuitos por puntos' },
+  { id: 'distancia', name: 'Distancia', tag: 'Un intento hasta la meta' },
 ];
 
 export const POWERS: Record<PowerKind, { label: string; color: string; short: string }> = {
@@ -44,7 +46,8 @@ export interface Seat {
   color: number;
   bot?: boolean;
   points: number;
-  bestMeters: number;
+  percent: number;
+  arrived: boolean;
   alive: boolean;
   dir: 1 | -1;
   shield: boolean;
