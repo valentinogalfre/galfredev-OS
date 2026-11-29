@@ -1,0 +1,115 @@
+/* La pared de Noche de Kermés. Se dibuja para 1280 de ancho y se agranda entera con `zoom`. */
+@import './tokens.css';
+
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--k-noche); color: var(--hueso); font: 500 var(--f4)/1.35 var(--texto); }
+#escena { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+#ui { position: fixed; top: 0; left: 0; width: 1280px; height: 720px; pointer-events: none; transform-origin: 0 0; }
+.rot { font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); }
+
+/* Arriba: la noche a la izquierda, el puesto al medio, el reloj a la derecha. */
+.top { position: absolute; top: 24px; left: 32px; right: 32px; display: flex; align-items: flex-start; justify-content: space-between; }
+.marca { font: 800 var(--f5)/1 var(--titulo); letter-spacing: .02em; text-transform: uppercase; }
+.marca i { font-style: normal; color: var(--cinta); }
+.marca small { display: block; margin-top: 8px; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .14em; color: var(--tenue); }
+.puesto { text-align: center; padding: 12px 24px; background: var(--k-velo); border-bottom: 4px solid var(--cinta); animation: baja var(--t3) var(--salto) both; }
+.puesto h2 { margin: 0; font: 800 var(--f7)/1 var(--titulo); text-transform: uppercase; }
+.puesto p { margin: 8px 0 0; font: 500 var(--f5)/1.2 var(--texto); }
+.puesto .rot { display: block; margin-bottom: 8px; }
+.reloj { text-align: right; min-width: 160px; }
+.reloj b { font: 800 var(--f8)/1 var(--titulo); }
+.reloj.poco b { color: var(--peligro); }
+.focos { margin-top: 8px; }
+.focos span { display: inline-block; width: 12px; height: 12px; margin-left: 4px; border-radius: 50%; background: var(--k-papel-tenue); transition: background var(--t2); }
+.focos span.on { background: var(--k-foco); box-shadow: 0 0 8px var(--k-foco); }
+
+/* Abajo: una ficha por jugador. */
+.mesa { position: absolute; left: 32px; right: 32px; bottom: 24px; display: flex; justify-content: center; }
+.silla { position: relative; flex: 1; max-width: 176px; margin: 0 4px; padding: 8px 8px 8px 60px; background: var(--k-velo); border-top: 4px solid var(--c); min-height: 44px; box-sizing: border-box; transition: transform var(--t2) var(--salto); }
+.silla img { position: absolute; left: 4px; bottom: 0; width: 52px; height: 52px; }
+.silla .nom { font: 700 var(--f3)/1 var(--titulo); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.silla .fic { margin-top: 4px; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .08em; color: var(--tenue); }
+.silla .fic b { font: 800 var(--f5)/1 var(--titulo); color: var(--k-oro); letter-spacing: 0; margin-right: 4px; }
+.silla .pts { position: absolute; right: 8px; bottom: 8px; font: 800 var(--f5)/1 var(--titulo); }
+.silla.listo { transform: translateY(-8px); }
+.silla.listo::after { content: 'LISTO'; position: absolute; right: 8px; top: -16px; padding: 4px 8px; background: var(--ok); color: var(--carbon); font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .1em; }
+.silla.fuera { opacity: .45; }
+.silla.off .nom { color: var(--tenue); }
+.silla.elige { transform: translateY(-12px); border-top-color: var(--cinta); }
+
+/* Carteles. */
+.cartel { position: absolute; left: 50%; transform: translateX(-50%); text-align: center; background: var(--k-velo); padding: 16px 32px; border-bottom: 4px solid var(--cinta); animation: baja var(--t3) var(--salto) both; }
+.cartel h1 { margin: 0; font: 800 var(--f8)/1 var(--titulo); text-transform: uppercase; }
+.cartel p { margin: 8px 0 0; font: 500 var(--f5)/1.25 var(--texto); }
+.cartel.alto { top: 96px; }
+.cartel.medio { top: 250px; }
+.cartel.bajo { top: 488px; padding: 12px 24px; }
+.cartel.bajo h1 { font: 800 var(--f7)/1 var(--titulo); }
+.cartel.doble { border-bottom-color: var(--k-rojo); }
+.aviso { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); padding: 12px 24px; background: var(--k-rojo); color: var(--blanco); font: 700 var(--f5)/1.2 var(--titulo); text-transform: uppercase; white-space: nowrap; animation: baja var(--t3) var(--salto) both; }
+.opciones { display: flex; justify-content: center; margin-top: 16px; }
+.opciones div { margin: 0 8px; padding: 12px 20px; border: 2px solid var(--linea); font: 700 var(--f5)/1 var(--titulo); text-transform: uppercase; }
+
+/* La sala. */
+.sala { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.logo { position: absolute; left: 56px; top: 48px; }
+.logo .rot { color: var(--cinta); }
+.logo h1 { margin: 12px 0 0; font: 800 var(--f9)/.92 var(--titulo); text-transform: uppercase; letter-spacing: -.01em; }
+.logo h1 i { font-style: normal; position: relative; }
+.logo h1 i::after { content: ''; position: absolute; left: 14%; top: -4px; width: 46%; height: 8px; background: var(--cinta); transform: rotate(-24deg); }
+.cuento { position: absolute; left: 56px; top: 248px; width: 380px; padding: 16px 20px; background: var(--k-velo); border-left: 4px solid var(--cinta); }
+.cuento h3 { margin: 8px 0; font: 800 var(--f6)/1.1 var(--titulo); text-transform: uppercase; }
+.cuento p { margin: 0; font: 500 var(--f4)/1.4 var(--texto); }
+.cuento .sig { margin-top: 12px; color: var(--tenue); font: 500 var(--f2)/1.3 var(--rotulo); letter-spacing: .08em; text-transform: uppercase; }
+.entrada { position: absolute; right: 56px; top: 48px; width: 232px; padding: 16px; background: var(--k-papel); color: var(--k-tinta); text-align: center; }
+.entrada svg { display: block; width: 200px; height: 200px; margin: 0 auto; }
+.entrada b { display: block; margin-top: 12px; font: 800 var(--f5)/1.1 var(--titulo); text-transform: uppercase; }
+.entrada span { display: block; margin-top: 4px; font: 500 var(--f2)/1.3 var(--texto); }
+.ajustes { position: absolute; right: 56px; top: 376px; width: 264px; }
+.ajustes div { display: flex; justify-content: space-between; padding: 8px 12px; margin-top: 4px; background: var(--k-velo); font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .1em; text-transform: uppercase; }
+.ajustes div b { color: var(--k-foco); }
+
+/* Reparto de fichas. */
+.tabla { position: absolute; left: 50%; top: 88px; width: 760px; margin-left: -380px; background: var(--k-velo); padding: 20px 24px; box-sizing: border-box; border-top: 4px solid var(--cinta); animation: baja var(--t3) var(--salto) both; }
+.tabla h2 { margin: 0 0 12px; font: 800 var(--f7)/1 var(--titulo); text-transform: uppercase; }
+.fila { display: flex; align-items: center; height: 48px; border-top: 1px solid var(--linea); animation: entra var(--t3) both; }
+.fila .lug { width: 44px; font: 800 var(--f6)/1 var(--titulo); color: var(--tenue); }
+.fila.gano .lug { color: var(--k-oro); }
+.fila img { width: 44px; height: 44px; margin-right: 12px; }
+.fila .nom { flex: 1; font: 700 var(--f5)/1 var(--titulo); text-transform: uppercase; }
+.fila .pts { width: 88px; text-align: right; color: var(--tenue); font: 500 var(--f3)/1 var(--rotulo); }
+.fila .mas { width: 96px; text-align: right; font: 800 var(--f6)/1 var(--titulo); color: var(--k-oro); }
+.fila .ap { width: 150px; text-align: right; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+.fila .ap.si { color: var(--ok); }
+.fila .ap.no { color: var(--peligro); }
+.fila .uso { width: 110px; text-align: right; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .08em; text-transform: uppercase; color: var(--cinta); }
+
+/* Premios. */
+.mostrador { display: flex; justify-content: center; margin-top: 12px; }
+.mostrador div { margin: 0 4px; padding: 8px 12px; border: 1px solid var(--linea); font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .1em; text-transform: uppercase; }
+
+/* Podio. */
+.final { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.gana { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); text-align: center; padding: 16px 40px; background: var(--k-velo); border-bottom: 4px solid var(--cinta); animation: baja var(--t4) var(--salto) both; white-space: nowrap; }
+.gana .rot { color: var(--cinta); }
+.gana h1 { margin: 8px 0 0; font: 800 var(--f9)/1 var(--titulo); text-transform: uppercase; }
+.galardones { position: absolute; left: 40px; top: 200px; width: 300px; }
+.galardon { margin-bottom: 8px; padding: 12px 16px; background: var(--k-velo); border-left: 4px solid var(--c); animation: entra var(--t3) both; }
+.galardon b { display: block; font: 800 var(--f5)/1 var(--titulo); text-transform: uppercase; }
+.galardon span { display: block; margin-top: 4px; font: 500 var(--f3)/1.3 var(--texto); color: var(--tenue); }
+.nuevo { position: absolute; right: 40px; top: 200px; width: 320px; }
+.nuevo .caja { margin-bottom: 8px; padding: 12px 16px; background: var(--k-velo); border-left: 4px solid var(--c); animation: entra var(--t3) both; }
+.nuevo .caja.cap { border-left-color: var(--cinta); }
+.nuevo b { display: block; margin: 4px 0; font: 800 var(--f5)/1.1 var(--titulo); text-transform: uppercase; }
+.nuevo span { font: 500 var(--f3)/1.35 var(--texto); }
+.sigue { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); padding: 8px 16px; background: var(--k-velo); }
+
+/* Lo que salta en el mundo. */
+.flota { position: absolute; left: 0; top: 0; margin: -16px 0 0 -100px; width: 200px; text-align: center; font: 800 var(--f7)/1 var(--titulo); text-transform: uppercase; text-shadow: 0 2px 0 var(--k-sombra), 0 0 12px var(--k-sombra); white-space: nowrap; will-change: transform, opacity; }
+.flota.bien { color: var(--ok); }
+.flota.mal { color: var(--peligro); }
+.flota.oro { color: var(--k-oro); font: 800 var(--f8)/1 var(--titulo); }
+.flota.nombre { font: 700 var(--f3)/1 var(--titulo); margin-top: -8px; }
+.fps { position: absolute; left: 8px; bottom: 4px; font: 500 var(--f2)/1 var(--rotulo); color: var(--tenue); }
+
+@keyframes baja { from { opacity: 0; margin-top: -24px; } to { opacity: 1; margin-top: 0; } }
+@keyframes entra { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }

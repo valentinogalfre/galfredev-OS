@@ -23,6 +23,7 @@ import ar.vale.projectorlauncher.claude.KeyVault
 import ar.vale.projectorlauncher.device.CalibrationActivity
 import ar.vale.projectorlauncher.carrera.BoxheadActivity
 import ar.vale.projectorlauncher.carrera.EnjambreActivity
+import ar.vale.projectorlauncher.carrera.KermesActivity
 import ar.vale.projectorlauncher.carrera.CarreraActivity
 import ar.vale.projectorlauncher.carrera.FutbolActivity
 import ar.vale.projectorlauncher.carrera.GravedadActivity
@@ -443,6 +444,9 @@ class LauncherActivity : GdActivity() {
                 }
                 panelRow(extra, getString(R.string.home_enjambre_open), null, R.drawable.ic_shield) {
                     openScreen(Intent(this, EnjambreActivity::class.java), getString(R.string.home_enjambre_open))
+                }
+                panelRow(extra, getString(R.string.home_kermes_open), null, R.drawable.ic_star) {
+                    openScreen(Intent(this, KermesActivity::class.java), getString(R.string.home_kermes_open))
                 }
             }
             Section.PARED -> {

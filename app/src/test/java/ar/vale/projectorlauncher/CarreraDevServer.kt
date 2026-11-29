@@ -40,5 +40,8 @@ fun main(args: Array<String>) {
     val swarm = "http://${args.getOrElse(1) { "127.0.0.1" }}:$port/carrera/enjambre-celu.html#r=${room.code}"
     println("ENJAMBRE http://127.0.0.1:$port/carrera/enjambre.html#s=${room.hostSecret}&tls=0&qr=${CarreraActivity.qr(swarm)}")
     println("ENJAMBRE_CELU $swarm")
+    val fair = "http://${args.getOrElse(1) { "127.0.0.1" }}:$port/carrera/kermes-celu.html#r=${room.code}"
+    println("KERMES http://127.0.0.1:$port/carrera/kermes.html#s=${room.hostSecret}&tls=0&qr=${CarreraActivity.qr(fair)}")
+    println("KERMES_CELU $fair")
     Thread.currentThread().join()
 }

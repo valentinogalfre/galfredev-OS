@@ -1,0 +1,106 @@
+/* El celular de Noche de Kermés. */
+@import './tokens.css';
+
+:root { --w: 100vw; --h: 100vh; }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+html, body {
+  width: var(--w); height: var(--h); overflow: hidden; position: fixed; top: 0; left: 0;
+  background: var(--k-noche); color: var(--hueso); font: 500 var(--f4)/1.35 var(--texto);
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+#app { width: 100%; height: 100%; }
+.screen {
+  width: 100%; height: 100%; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  border-top: 4px solid var(--c);
+}
+.screen.fija { overflow: hidden; touch-action: none; }
+.screen > * { flex: none; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--linea); }
+.marca { font: 800 var(--f4)/1 var(--titulo); text-transform: uppercase; letter-spacing: .02em; margin-bottom: 4px; }
+.marca i { font-style: normal; color: var(--cinta); }
+.head-right { display: flex; align-items: center; gap: 12px; }
+.fichas { font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); }
+.fichas b { font: 800 var(--f6)/1 var(--titulo); color: var(--k-oro); letter-spacing: 0; }
+.tag { font: 500 var(--f2)/1.2 var(--rotulo); letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); }
+.title { font: 800 var(--f7)/1.05 var(--titulo); text-transform: uppercase; margin-top: 4px; }
+.label { font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .14em; text-transform: uppercase; color: var(--cinta); margin-bottom: 8px; }
+.nota { font: 500 var(--f3)/1.4 var(--texto); color: var(--tenue); margin-top: 8px; }
+.nota.bien { color: var(--ok); }
+.nota.mal { color: var(--peligro); }
+.nota.tip { margin: 0; padding: 8px 12px; border-left: 4px solid var(--cinta); background: var(--k-cinta-fondo); color: var(--hueso); }
+.box { background: var(--k-noche2); border: 1px solid var(--linea); padding: 12px; }
+.box.espera { text-align: center; padding: 24px 16px; font: 500 var(--f5)/1.35 var(--texto); }
+.box.nuevo { border-left: 4px solid var(--cinta); }
+.cap { display: block; font: 800 var(--f5)/1.1 var(--titulo); text-transform: uppercase; }
+.row { display: flex; gap: 8px; margin-top: 12px; }
+input[type="text"] { flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid var(--linea); background: var(--k-noche); color: var(--hueso); font: 500 var(--f5)/1 var(--texto); -webkit-user-select: text; user-select: text; }
+input[type="text"]:focus { border-color: var(--hueso); outline: 0; }
+
+.btn { height: 48px; padding: 0 16px; border: 1px solid var(--linea); background: transparent; color: var(--hueso); font: 700 var(--f3)/1 var(--titulo); text-transform: uppercase; letter-spacing: .02em; transition: transform var(--t1), background var(--t1); }
+.btn:active, .btn.pulsa { transform: scale(.96); }
+.btn.on { background: var(--hueso); color: var(--carbon); border-color: var(--hueso); }
+.btn:disabled { opacity: .4; }
+.btn.chico { height: 44px; }
+.btn.ancho { width: 100%; }
+.btn.peligro { border-color: var(--peligro-tenue); color: var(--peligro); }
+.btn.grande { width: 100%; height: 64px; background: var(--cinta); border-color: var(--cinta); color: var(--carbon); font: 800 var(--f5)/1 var(--titulo); }
+.btn.grande.on { background: var(--ok); border-color: var(--ok); opacity: 1; }
+.btn.flecha { width: 48px; padding: 0; font: 800 var(--f7)/1 var(--titulo); }
+
+/* El muñeco y su editor. */
+.retrato { display: flex; align-items: center; gap: 16px; padding: 8px 12px; background: var(--k-noche2); border-left: 4px solid var(--c); }
+.retrato canvas { width: 120px; height: 120px; flex: none; }
+.paso { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.paso + .paso { border-top: 1px solid var(--linea); padding-top: 8px; margin-top: 4px; }
+.paso .medio { flex: 1; min-width: 0; text-align: center; }
+.paso .medio b { display: block; font: 700 var(--f5)/1.2 var(--titulo); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.paso .medio small { display: block; font: 500 var(--f1)/1.2 var(--rotulo); letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); }
+.album { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.cosa { width: calc(50% - 4px); padding: 8px; border: 1px solid var(--linea); opacity: .55; }
+.cosa.si { opacity: 1; border-left: 4px solid var(--cinta); }
+.cosa b { display: block; font: 700 var(--f3)/1.1 var(--titulo); text-transform: uppercase; }
+.cosa small { display: block; margin-top: 4px; font: 500 var(--f2)/1.25 var(--texto); color: var(--tenue); }
+
+/* Apuesta y premios. */
+.apuesta { display: flex; gap: 8px; }
+.btn.ficha { flex: 1; height: 64px; border-radius: 0; font: 800 var(--f7)/1 var(--titulo); }
+.btn.ficha.on { background: var(--k-oro); border-color: var(--k-oro); color: var(--carbon); }
+.premio { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.premio + .premio { border-top: 1px solid var(--linea); }
+.premio b { display: block; font: 700 var(--f5)/1.2 var(--titulo); text-transform: uppercase; }
+.premio small { display: block; font: 500 var(--f3)/1.3 var(--texto); color: var(--tenue); }
+.premio .solo { padding: 8px; border: 1px solid var(--linea); }
+.btn.carta { width: 100%; height: auto; min-height: 72px; padding: 12px 16px; text-align: left; border-left: 4px solid var(--cinta); background: var(--k-noche2); }
+.btn.carta b { display: block; font: 800 var(--f5)/1.2 var(--titulo); margin: 4px 0; }
+.btn.carta small { display: block; font: 500 var(--f3)/1.3 var(--texto); text-transform: none; letter-spacing: 0; color: var(--tenue); }
+.btn.carta .tag { display: block; }
+
+/* Jugar. */
+.juego-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.juego-top b { display: block; font: 800 var(--f5)/1.1 var(--titulo); text-transform: uppercase; }
+.hud { padding: 8px 12px; background: var(--k-noche2); border-left: 4px solid var(--c); font: 700 var(--f3)/1.2 var(--titulo); text-transform: uppercase; text-align: right; }
+.screen > .mando { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.pad { position: relative; flex: 1; min-width: 0; min-height: 96px; background: var(--k-noche2); border: 1px solid var(--linea); display: flex; align-items: flex-end; justify-content: center; padding: 12px; touch-action: none; transition: border-color var(--t1); }
+.pad.on { border-color: var(--c); }
+.pad i { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px 0 0 -36px; border-radius: 50%; background: var(--c); pointer-events: none; }
+.pad.riel { flex: none; height: 120px; }
+.pad.riel::before { content: ''; position: absolute; left: 12%; right: 12%; top: 50%; height: 4px; margin-top: -2px; background: var(--linea); }
+.btn.accion { flex: none; width: 100%; height: 30%; min-height: 96px; background: var(--c); border-color: var(--c); color: var(--carbon); font: 800 var(--f6)/1.1 var(--titulo); touch-action: none; }
+.mando.col .btn.accion { flex: 1; height: auto; }
+.btn.accion.dos { flex: none; height: 72px; min-height: 72px; background: transparent; color: var(--hueso); border-color: var(--linea); font: 700 var(--f5)/1 var(--titulo); }
+.btn.accion small { display: block; margin-top: 8px; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .1em; }
+.btn.accion.enorme { font: 800 var(--f8)/1 var(--titulo); }
+
+/* Resultado. */
+.resultado { text-align: center; padding: 24px 16px; border-top: 4px solid var(--c); }
+.lugar { font: 800 var(--f9)/1 var(--titulo); margin: 8px 0; }
+.gano { font: 800 var(--f6)/1 var(--titulo); color: var(--k-oro); text-transform: uppercase; }
+
+@media (orientation: landscape) {
+  .screen > .mando { flex-direction: row; }
+  .mando .pad.riel { flex: 1; height: auto; }
+  .mando .btn.accion, .mando.col .btn.accion { width: 38%; height: auto; flex: none; }
+  .mando.col .btn.accion.enorme { flex: 1; width: auto; }
+  .mando.col .btn.accion.dos { width: 24%; height: auto; }
+}
