@@ -3,12 +3,12 @@ Arma el atlas de texturas de la kermés con las láminas pintadas de tex/:
 
   python3 atlas.py ../../src/assets/kermes-atlas.jpg
 
-Son 16 casilleros de 256 px en una imagen de 1024. El orden es el de TILES en modelos.py.
+Son 16 casilleros de 512 px en una imagen de 2048. El orden es el de TILES en modelos.py.
 """
 import sys
 from PIL import Image, ImageEnhance, ImageOps
 
-T = 256
+T = 512
 def tex(name):
     return Image.open(f'{__file__.rsplit("/", 1)[0]}/tex/{name}.jpg').convert('RGB').resize((T, T), Image.LANCZOS)
 

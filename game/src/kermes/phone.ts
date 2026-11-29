@@ -2,7 +2,7 @@
 import './phone.css';
 import { connect, type Link } from '../net/link';
 import { goFull, holdStill } from '../futbol/touch';
-import { drawAvatar } from './avatar.ts';
+import { drawAvatar, type Mood } from './avatar.ts';
 import {
   CHAPTERS, COLORS, COLOR_NAMES, COSMETICS, LENGTHS, MAX_BET, PARTS, cosmeticsOf, defaultLook, emptyStats, gameOf, payout, prizeOf,
   type Command, type FromRoom, type GameId, type Mine, type NightLength, type Part, type PublicSeat, type Wire,
@@ -28,7 +28,6 @@ let gotMine = false;
 let online = false;
 let problem = '';
 let menuOpen = false;
-let albumOpen = false;
 let link: Link | null = null;
 /** Lo último que se dibujó: si no cambió no se toca, para no perder un toque a medio hacer. */
 let drawn = '';
@@ -37,6 +36,9 @@ let padY = 0;
 let holding = false;
 let betPick = 0;
 let betRound = -1;
+/** Qué parte del muñeco se está eligiendo, y hasta cuándo festeja el retrato por un cambio. */
+let tab: Part | 'color' = 'color';
+let cheer = 0;
 
 function join(): void {
   if (link || !myName) return;
@@ -80,53 +82,78 @@ let beat = 0;
 setInterval(() => { if (link) link.send({ t: 'ping', n: ++beat }); }, 2000);
 
 // --- Pedazos de pantalla ---
+/** Cómo se juega cada puesto, en dos pasos que se leen de un vistazo. */
+const HOW: Record<GameId, [string, string]> = {
+  latas: ['Mové el dedo por el cuadro: la mira lo sigue.', 'Tocá Tirar. Seis pelotas y recargás.'],
+  martillo: ['La pesa sube y baja sola.', 'Tocá Golpear cuando esté bien arriba. Son tres golpes.'],
+  chocadores: ['Arrastrá para manejar.', 'Embestí para empujar a los demás afuera.'],
+  patos: ['Deslizá para caminar alrededor del estanque.', 'Mantené apretado para bajar la caña sobre un pato.'],
+  sillas: ['Deslizá para caminar alrededor de las sillas.', 'Cuando la música pare, tocá Sentarme cerca de una.'],
+  sortija: ['La calesita gira sola.', 'Tocá Agarrar justo cuando pasás por la sortija.'],
+};
+
 function head(s: Wire | null, sub: string): string {
   const seat = me();
-  return `<header><div><div class="marca">Noche de Kerm<i>é</i>s</div><div class="tag">${esc(sub)}</div></div>`
-    + `<div class="head-right">${seat && s && s.phase !== 'lobby' ? `<div class="fichas"><b>${seat.chips}</b> fichas</div>` : ''}<button class="btn chico" data-act="menu">${menuOpen ? 'Cerrar' : 'Menú'}</button></div></header>`;
+  const steps = s && s.phase !== 'lobby' && s.phase !== 'podium'
+    ? `<div class="tramo">${Array.from({ length: s.rounds }, (_, i) => `<i class="${i < s.round ? 'ya' : i === s.round ? 'va' : ''}"></i>`).join('')}</div>` : '';
+  return `<header><div class="marca"><span class="tag">galfredev · ${esc(sub)}</span><b>Noche de Kerm<i>é</i>s</b></div>`
+    + `<div class="head-right">${seat && s && s.phase !== 'lobby' ? `<div class="fichas"><b>${seat.chips}</b><span>fichas</span></div>` : ''}<button class="btn chico" data-act="menu">${menuOpen ? 'Cerrar' : 'Menú'}</button></div></header>${steps}`;
 }
 
 function stepper(label: string, value: string, act: string, sub = ''): string {
-  return `<div class="paso"><button class="btn flecha" data-act="${act}" data-d="-1" aria-label="Anterior">‹</button><div class="medio"><div class="tag">${esc(label)}</div><b>${esc(value)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`
-    + `<button class="btn flecha" data-act="${act}" data-d="1" aria-label="Siguiente">›</button></div>`;
+  return `<div class="paso"><button class="btn flecha" data-act="${act}" data-d="-1" aria-label="Menos">‹</button><div class="medio"><div class="tag">${esc(label)}</div><b>${esc(value)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`
+    + `<button class="btn flecha" data-act="${act}" data-d="1" aria-label="Más">›</button></div>`;
 }
 
 function menuHtml(s: Wire): string {
   const lead = s.lead === myId;
   return `<div class="box"><div class="label">Menú</div>`
     + (lead ? stepper('Volumen de la pared', String(s.volume), 'volume') : `<p class="nota">El volumen y el largo de la noche los maneja quien entró primero.</p>`)
+    + `</div>`
     + (lead && s.phase !== 'lobby' && s.phase !== 'podium' ? `<button class="btn ancho" data-act="skip">Saltear esta espera</button>` : '')
     + (lead && s.phase !== 'lobby' ? `<button class="btn ancho" data-act="lobby">${s.phase === 'podium' ? 'Volver a la plaza' : 'Cortar la noche y volver a la plaza'}</button>` : '')
-    + (lead ? `<button class="btn ancho peligro" data-act="close">Cerrar la kermés</button>` : '')
-    + `<button class="btn ancho" data-act="rename">Cambiar mi nombre</button></div>`;
+    + `<button class="btn ancho" data-act="rename">Cambiar mi nombre</button>`
+    + (lead ? `<button class="btn ancho peligro" data-act="close">Cerrar la kermés</button>` : '');
 }
 
-function albumHtml(): string {
+/** El probador: cada opción se ve puesta en tu muñeco antes de elegirla. */
+function wardrobeHtml(s: Wire, seat: PublicSeat): string {
   const stats = mine.stats;
-  return PARTS.map((p) => `<div class="label">${p.name}</div><div class="album">${cosmeticsOf(p.id).map((c) => {
-    const got = c.got(stats);
-    return `<div class="cosa ${got ? 'si' : ''}"><b>${esc(c.name)}</b><small>${got ? (c.how ? 'Desbloqueado' : 'De entrada') : esc(c.how)}</small></div>`;
-  }).join('')}</div>`).join('');
+  const tabs = [{ id: 'color', name: 'Color' } as { id: Part | 'color'; name: string }].concat(PARTS)
+    .map((p) => `<button class="btn tab ${tab === p.id ? 'on' : ''}" data-act="tab" data-tab="${p.id}">${p.name}</button>`).join('');
+  let tiles: string;
+  if (tab === 'color') {
+    const taken = new Set(s.seats.filter((x) => x.id !== myId).map((x) => x.color));
+    tiles = COLORS.map((c, i) => `<button class="btn tile color ${seat.color === i ? 'on' : ''}" style="--c:${rgb(c)}" data-act="wear" data-part="color" data-id="${i}" ${taken.has(i) ? 'disabled' : ''}>`
+      + `<i></i><b>${COLOR_NAMES[i]}</b>${taken.has(i) ? '<small>Ocupado</small>' : ''}</button>`).join('');
+  } else {
+    const part = tab;
+    tiles = cosmeticsOf(part).map((c) => {
+      const got = c.got(stats);
+      const look = { ...mine.look, [part]: c.id };
+      return `<button class="btn tile ${mine.look[part] === c.id ? 'on' : ''} ${got ? '' : 'falta'}" data-act="wear" data-part="${part}" data-id="${c.id}" ${got ? '' : 'disabled'}>`
+        + `<canvas class="mini" width="144" height="144" data-look="${esc(JSON.stringify(look))}"></canvas><b>${esc(c.name)}</b>${got ? '' : `<small>${esc(c.how)}</small>`}</button>`;
+    }).join('');
+  }
+  return `<div class="tabs">${tabs}</div><div class="grilla">${tiles}</div>`;
 }
 
 function lobbyHtml(s: Wire, seat: PublicSeat): string {
   const lead = s.lead === myId;
   const stats = mine.stats;
-  const count = (part: Part) => { const all = cosmeticsOf(part); return `${all.filter((c) => c.got(stats)).length} de ${all.length}`; };
-  const nameOf = (part: Part) => (COSMETICS.find((c) => c.part === part && c.id === mine.look[part]) || { name: '' }).name;
   const total = COSMETICS.filter((c) => c.got(stats)).length;
   const length = LENGTHS.find((l) => l.id === s.length) as NightLength;
   const ch = CHAPTERS[s.chapter];
-  return `<div class="retrato" style="--c:${rgb(COLORS[seat.color])}"><canvas id="yo" width="240" height="240" data-look="${esc(Object.values(mine.look).join('-'))}"></canvas><div><div class="tag">Tu muñeco</div><div class="title">${esc(seat.name)}</div>`
-    + `<div class="nota">${stats.noches} ${stats.noches === 1 ? 'noche' : 'noches'} · ${stats.ganadas} ganadas · ${stats.puestos} puestos</div></div></div>`
-    + `<div class="box">${stepper('Color', COLOR_NAMES[seat.color], 'look-color')}${PARTS.map((p) => stepper(p.name, nameOf(p.id), `look-${p.id}`, count(p.id))).join('')}</div>`
-    + `<button class="btn ancho" data-act="album">${albumOpen ? 'Cerrar el álbum' : `Álbum: ${total} de ${COSMETICS.length} cosas`}</button>`
-    + (albumOpen ? `<div class="box">${albumHtml()}</div>` : '')
-    + `<div class="box"><div class="label">Capítulo ${s.chapter + 1}</div><b class="cap">${esc(ch.title)}</b><p class="nota">${esc(ch.text)}</p></div>`
+  const others = s.seats.map((x) => `<span class="quien" style="--c:${rgb(COLORS[x.color])}"><i></i>${esc(x.name)}</span>`).join('');
+  return `<div class="heroe"><canvas id="yo" width="360" height="360"></canvas><div class="quien-soy"><div class="tag">Tu muñeco</div><div class="title">${esc(seat.name)}</div>`
+    + `<div class="cifras"><div><b>${stats.noches}</b><span>${stats.noches === 1 ? 'noche' : 'noches'}</span></div><div><b>${stats.ganadas}</b><span>ganadas</span></div><div><b>${total}/${COSMETICS.length}</b><span>cosas</span></div></div></div></div>`
+    + wardrobeHtml(s, seat)
+    + `<div class="box"><div class="label">En la plaza · ${s.seats.length}</div><div class="gente">${others}</div></div>`
+    + `<div class="box cinta"><div class="label">Capítulo ${s.chapter + 1}</div><b class="cap">${esc(ch.title)}</b><p class="nota">${esc(ch.text)}</p></div>`
     + (lead
       ? `<div class="box"><div class="label">La noche</div>${stepper('Largo', `${length.name} · ${length.rounds} puestos`, 'length')}${stepper('Muñecos del club', String(s.bots), 'bots', 'Juegan solos para completar')}</div>`
-        + `<button class="btn grande" data-act="start">Empezar la noche</button>`
-      : `<div class="box espera">Cuando estén todos, ${esc((s.seats.find((x) => x.id === s.lead) || { name: 'el anfitrión' }).name)} da comienzo.</div>`);
+        + `<div class="pie"><button class="btn grande" data-act="start">Empezar la noche</button></div>`
+      : `<div class="pie"><div class="box espera">Cuando estén todos, ${esc((s.seats.find((x) => x.id === s.lead) || { name: 'el anfitrión' }).name)} da comienzo.</div></div>`);
 }
 
 function prizesHtml(s: Wire, usable: boolean): string {
@@ -139,32 +166,39 @@ function prizesHtml(s: Wire, usable: boolean): string {
   }).join('')}${mine.used ? `<p class="nota">Usaste: ${esc(prizeOf(mine.used).name)}.</p>` : ''}</div>`;
 }
 
+function gameCard(s: Wire, id: GameId, tagText: string): string {
+  const spec = gameOf(id);
+  const how = HOW[id];
+  return `<div class="box puesto"><div class="tag">${esc(tagText)} · ${esc(spec.sponsor)}</div><div class="title">${esc(spec.name)}</div><p class="nota">${esc(spec.rule)}${s.final ? ' Es el último: vale doble.' : ''}</p>`
+    + `<ol class="como"><li><i>1</i>${esc(how[0])}</li><li><i>2</i>${esc(how[1])}</li></ol></div>`;
+}
+
 function betHtml(s: Wire, seat: PublicSeat): string {
-  const spec = gameOf(s.game || 'latas');
   const max = Math.min(MAX_BET, seat.chips);
   if (betRound !== s.round) { betRound = s.round; betPick = 0; }
   betPick = Math.min(betPick, max);
   const top = Math.max(1, Math.floor(s.seats.length / 2));
   const done = mine.ready;
-  return `<div class="box"><div class="tag">Sale</div><div class="title">${esc(spec.name)}</div><p class="nota">${esc(spec.rule)}${s.final ? ' Es el último: vale doble.' : ''}</p></div>`
+  return gameCard(s, s.game || 'latas', 'Sale')
     + `<div class="box"><div class="label">Tu apuesta, en secreto</div><div class="apuesta">${[0, 1, 2, 3].map((n) => `<button class="btn ficha ${betPick === n ? 'on' : ''}" data-act="pick" data-n="${n}" ${n > max || done ? 'disabled' : ''}>${n}</button>`).join('')}</div>`
     + `<p class="nota">${max === 0 ? 'Todavía no tenés fichas para apostar.' : `Si quedás entre los ${top} primeros, ganás lo apostado. Si no, lo perdés.`}</p></div>`
     + prizesHtml(s, !done)
-    + `<button class="btn grande ${done ? 'on' : ''}" data-act="bet" ${done ? 'disabled' : ''}>${done ? `Listo · apostaste ${mine.bet}` : betPick ? `Apostar ${betPick} y listo` : 'Paso, sin apostar'}</button>`;
+    + `<div class="pie"><button class="btn grande ${done ? 'on' : ''}" data-act="bet" ${done ? 'disabled' : ''}>${done ? `Listo · apostaste ${mine.bet}` : betPick ? `Apostar ${betPick} y listo` : 'Paso, sin apostar'}</button></div>`;
 }
 
 function controlHtml(s: Wire): string {
   const spec = gameOf(s.game || 'latas');
   const out = !mine.alive;
   const top = `<div class="juego-top"><div><div class="tag">${s.phase === 'ensayo' ? 'Ensayo · no cuenta' : `Quedan ${s.left} s`}</div><b>${esc(spec.name)}</b></div><div class="hud" id="hud">${esc(mine.hud)}</div></div>`
-    + (s.phase === 'ensayo' ? `<p class="nota tip">${esc(spec.tip)}</p>` : '');
+    + (s.phase === 'ensayo' ? `<p class="nota tip">${esc(HOW[spec.id][0])} ${esc(HOW[spec.id][1])}</p>` : '');
   if (out) return `${top}<div class="box espera">Quedaste afuera de este puesto. Mirá la pared.</div>`;
-  const second = spec.second ? `<button class="btn accion dos" data-tap="1">${esc(spec.second)}</button>` : '';
-  if (spec.control === 'pad+boton') return `${top}<div class="mando"><div class="pad" id="pad"><i id="perilla"></i><span class="tag">Arrastrá para mover</span></div><button class="btn accion" data-tap="0">${esc(spec.button)}</button></div>`;
-  if (spec.control === 'boton') return `${top}<div class="mando col"><button class="btn accion enorme" data-tap="0">${esc(spec.button)}</button>${second}</div>`;
+  const action = (extra = '', inner = '') => `<button class="btn accion ${extra}" ${inner}>${esc(spec.button)}`;
+  if (spec.control === 'mira+boton') return `${top}<div class="mando"><div class="pad mira" id="pad"><i id="perilla"></i><span class="tag">Tu dedo es la mira</span></div>${action('', 'data-tap="0"')}</button></div>`;
+  if (spec.control === 'pad+boton') return `${top}<div class="mando"><div class="pad" id="pad"><i id="perilla"></i><span class="tag">Arrastrá para manejar</span></div>${action('', 'data-tap="0"')}</button></div>`;
+  if (spec.control === 'boton') return `${top}<div class="mando col">${action('enorme', 'data-tap="0"')}</button></div>`;
   const hold = spec.control === 'riel+mantener';
   return `${top}<div class="mando col"><div class="pad riel" id="pad"><i id="perilla"></i><span class="tag">Deslizá a los lados</span></div>`
-    + `<button class="btn accion" ${hold ? 'data-hold="1"' : 'data-tap="0"'}>${esc(spec.button)}${hold ? '<small>Mantené apretado</small>' : ''}</button></div>`;
+    + `${action('', hold ? 'data-hold="1"' : 'data-tap="0"')}${hold ? '<small>Mantené apretado</small>' : ''}</button></div>`;
 }
 
 function scoreHtml(s: Wire): string {
@@ -173,59 +207,58 @@ function scoreHtml(s: Wire): string {
   return `<div class="box resultado"><div class="tag">${esc(gameOf(s.game || 'latas').name)}</div><div class="lugar">${row.place + 1}°</div><div class="gano">+${row.won} fichas</div>`
     + (row.bet ? `<p class="nota ${row.betWon > 0 ? 'bien' : 'mal'}">Apuesta: ${row.betWon > 0 ? `ganaste ${row.betWon}` : `perdiste ${-row.betWon}`}</p>` : '')
     + (row.used ? `<p class="nota">Usaste ${esc(prizeOf(row.used).name)}.</p>` : '') + `</div>`
-    + `<div class="box"><div class="label">Cómo paga un puesto</div><p class="nota">${[0, 1, 2, 3].map((p) => `${p + 1}° ${payout(p) * (s.final ? 2 : 1)}`).join(' · ')}</p></div>`;
+    + `<div class="box"><div class="label">Cómo paga ${s.final ? 'el último puesto' : 'un puesto'}</div><div class="paga">${[0, 1, 2, 3].map((p) => `<div class="${row.place === p ? 'yo' : ''}"><span>${p + 1}°</span><b>${payout(p) * (s.final ? 2 : 1)}</b></div>`).join('')}</div></div>`;
 }
 
 function prizeHtml(s: Wire): string {
   const picker = s.seats.find((x) => x.id === s.picker);
   if (s.picker !== myId) return `<div class="box espera">Elige ${esc(picker ? picker.name : '…')}. Va primero el que salió último.</div>${prizesHtml(s, false)}`;
-  return `<div class="box"><div class="tag">Te toca · ${s.left} s</div><div class="title">Elegí un premio</div>${mine.prizes.length >= 2 ? `<p class="nota">Tenés las manos llenas: el nuevo reemplaza al más viejo.</p>` : ''}</div>`
+  return `<div class="box cinta"><div class="tag">Te toca · ${s.left} s</div><div class="title">Elegí un premio</div>${mine.prizes.length >= 2 ? `<p class="nota">Tenés las manos llenas: el nuevo reemplaza al más viejo.</p>` : ''}</div>`
     + s.offer.map((id, i) => { const p = prizeOf(id); return `<button class="btn carta" data-act="take" data-i="${i}"><span class="tag">${esc(p.kind)}</span><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></button>`; }).join('');
 }
 
 function podiumHtml(s: Wire, seat: PublicSeat): string {
   const place = mine.place + 1;
-  const got = mine.unlock.length ? { names: mine.unlock } : null;
   const awards = mine.awards;
   const ch = s.newChapter >= 0 ? CHAPTERS[s.newChapter] : null;
-  return `<div class="box resultado"><div class="tag">Terminó la noche</div><div class="lugar">${place}°</div><div class="gano">${seat.chips} fichas</div></div>`
+  return `<div class="heroe podio"><canvas id="yo" width="360" height="360" data-mood="${place === 1 ? 'festejo' : 'normal'}"></canvas><div class="quien-soy"><div class="tag">Terminó la noche</div><div class="lugar">${place}°</div><div class="gano">${seat.chips} fichas</div></div></div>`
     + (awards.length ? `<div class="box"><div class="label">Tus galardones</div>${awards.map((a) => `<div class="premio"><div><b>${esc(a.name)}</b><small>${esc(a.why)}</small></div></div>`).join('')}</div>` : '')
-    + (got ? `<div class="box nuevo"><div class="label">Desbloqueaste</div><b class="cap">${got.names.map(esc).join(' · ')}</b><p class="nota">Ya los podés usar en tu muñeco.</p></div>` : '')
-    + (ch ? `<div class="box nuevo"><div class="label">Capítulo nuevo</div><b class="cap">${esc(ch.title)}</b><p class="nota">${esc(ch.text)}</p><p class="nota">${esc(ch.adds)}.</p></div>` : '')
-    + (s.lead === myId ? `<button class="btn grande" data-act="lobby">Otra noche</button><button class="btn ancho" data-act="close">Salir</button>` : `<div class="box espera">El anfitrión decide si va otra noche.</div>`);
+    + (mine.unlock.length ? `<div class="box cinta"><div class="label">Desbloqueaste</div><b class="cap">${mine.unlock.map(esc).join(' · ')}</b><p class="nota">Ya los podés usar en tu muñeco.</p></div>` : '')
+    + (ch ? `<div class="box cinta"><div class="label">Capítulo nuevo</div><b class="cap">${esc(ch.title)}</b><p class="nota">${esc(ch.text)}</p><p class="nota">${esc(ch.adds)}.</p></div>` : '')
+    + (s.lead === myId ? `<div class="pie"><button class="btn grande" data-act="lobby">Otra noche</button></div><button class="btn ancho" data-act="close">Salir</button>` : `<div class="box espera">El anfitrión decide si va otra noche.</div>`);
 }
 
 function render(): void {
   let html: string;
   let sub = '';
   if (!myName) {
-    html = `<div class="screen"><header><div class="marca">Noche de Kerm<i>é</i>s</div></header><div class="box"><div class="title">¿Cómo te llamás?</div>`
+    html = `<div class="screen entrada"><header><div class="marca"><span class="tag">galfredev · juntada</span><b>Noche de Kerm<i>é</i>s</b></div></header><div class="box cinta"><div class="title">¿Cómo te llamás?</div>`
       + `<p class="nota">Con ese nombre el proyector guarda tu muñeco y todo lo que vayas desbloqueando.</p><div class="row"><input id="nombre" type="text" maxlength="14" autocomplete="off" placeholder="Tu nombre"><button class="btn on" data-act="name">Entrar</button></div></div></div>`;
   } else if (problem) {
-    html = `<div class="screen">${head(null, 'Sin entrar')}<div class="box espera">${esc(problem)}</div><button class="btn ancho" data-act="rename">Cambiar mi nombre</button></div>`;
+    html = `<div class="screen">${head(null, 'sin entrar')}<div class="box espera">${esc(problem)}</div><button class="btn ancho" data-act="rename">Cambiar mi nombre</button></div>`;
   } else if (!online || !shared || myId === null || (!gotMine && me())) {
-    html = `<div class="screen">${head(null, 'Conectando')}<div class="box espera">Buscando la kermés…</div></div>`;
+    html = `<div class="screen">${head(null, 'conectando')}<div class="box espera"><span class="late"></span>Buscando la kermés…</div></div>`;
   } else {
     const s = shared;
     const seat = me();
     let body: string;
-    if (!seat) { sub = 'Mirando'; body = `<div class="box espera">La noche ya empezó. Entrás en la próxima.</div>`; }
-    else if (menuOpen) { sub = 'Menú'; body = menuHtml(s); }
-    else if (s.phase === 'lobby') { sub = 'La plaza'; body = lobbyHtml(s, seat); }
+    if (!seat) { sub = 'mirando'; body = `<div class="box espera">La noche ya empezó. Entrás en la próxima.</div>`; }
+    else if (menuOpen) { sub = 'menú'; body = menuHtml(s); }
+    else if (s.phase === 'lobby') { sub = 'la plaza'; body = lobbyHtml(s, seat); }
     else if (s.phase === 'spin') {
-      sub = s.final ? 'Último puesto' : `Puesto ${s.round + 1} de ${s.rounds}`;
+      sub = s.final ? 'último puesto' : `puesto ${s.round + 1} de ${s.rounds}`;
       body = s.chooser === myId
-        ? `<div class="box"><div class="tag">Vas último · ${s.left} s</div><div class="title">Elegí el último puesto</div><p class="nota">Vale doble. Elegí el que mejor te sale.</p></div>${s.choices.map((g) => `<button class="btn carta" data-act="choose" data-game="${g}"><b>${esc(gameOf(g).name)}</b><small>${esc(gameOf(g).rule)}</small></button>`).join('')}`
-        : `<div class="box espera">${s.chooser !== null ? 'El que va último elige el puesto final.' : 'Gira la ruleta. Mirá la pared.'}</div>${prizesHtml(s, false)}`;
-    } else if (s.phase === 'bet') { sub = s.final ? 'Último puesto · doble' : `Puesto ${s.round + 1} de ${s.rounds}`; body = betHtml(s, seat); }
-    else if (s.phase === 'ensayo' || s.phase === 'play') { sub = s.phase === 'ensayo' ? 'Ensayo' : 'Jugando'; body = controlHtml(s); }
-    else if (s.phase === 'score') { sub = 'Reparto'; body = scoreHtml(s); }
-    else if (s.phase === 'prize') { sub = 'Premios'; body = prizeHtml(s); }
-    else { sub = 'Podio'; body = podiumHtml(s, seat); }
+        ? `<div class="box cinta"><div class="tag">Vas último · ${s.left} s</div><div class="title">Elegí el último puesto</div><p class="nota">Vale doble. Elegí el que mejor te sale.</p></div>${s.choices.map((g) => `<button class="btn carta" data-act="choose" data-game="${g}"><b>${esc(gameOf(g).name)}</b><small>${esc(gameOf(g).rule)}</small></button>`).join('')}`
+        : `<div class="box espera"><span class="late"></span>${s.chooser !== null ? 'El que va último elige el puesto final.' : 'Gira la ruleta. Mirá la pared.'}</div>${prizesHtml(s, false)}`;
+    } else if (s.phase === 'bet') { sub = s.final ? 'último puesto · doble' : `puesto ${s.round + 1} de ${s.rounds}`; body = betHtml(s, seat); }
+    else if (s.phase === 'ensayo' || s.phase === 'play') { sub = s.phase === 'ensayo' ? 'ensayo' : 'jugando'; body = controlHtml(s); }
+    else if (s.phase === 'score') { sub = 'reparto'; body = scoreHtml(s); }
+    else if (s.phase === 'prize') { sub = 'premios'; body = prizeHtml(s); }
+    else { sub = 'podio'; body = podiumHtml(s, seat); }
     html = `<div class="screen ${playing() && !menuOpen ? 'fija' : ''}" style="--c:${rgb(COLORS[seat ? seat.color : 0])}">${head(s, sub)}${body}</div>`;
   }
   // Mientras se juega, el reloj y el texto del puesto cambian sin redibujar los botones.
-  const key = playing() && !menuOpen ? html.replace(/Quedan \d+ s/, '').replace(/<div class="hud" id="hud">[^<]*/, '').replace(/<b>\d+<\/b> fichas/, '') : html;
+  const key = playing() && !menuOpen ? html.replace(/Quedan \d+ s/, '').replace(/<div class="hud" id="hud">[^<]*/, '').replace(/<b>\d+<\/b><span>fichas/, '') : html;
   if (key === drawn) {
     const hud = document.getElementById('hud');
     if (hud && hud.textContent !== mine.hud) hud.textContent = mine.hud;
@@ -235,23 +268,58 @@ function render(): void {
   if (typing && !myName) return;
   drawn = key;
   padX = 0; padY = 0; holding = false;
+  // Al redibujar se conserva por dónde ibas leyendo.
+  const old = app.firstElementChild;
+  const scroll = old ? old.scrollTop : 0;
+  const strip = app.querySelector('.tabs');
+  const side = strip ? strip.scrollLeft : 0;
   app.innerHTML = html;
+  if (app.firstElementChild) app.firstElementChild.scrollTop = scroll;
+  const strip2 = app.querySelector('.tabs');
+  if (strip2) strip2.scrollLeft = side;
   wire();
 }
 
-function wire(): void {
+/** El retrato está vivo: parpadea, y festeja cuando le cambiás algo. */
+function portrait(): void {
   const canvas = document.getElementById('yo') as HTMLCanvasElement | null;
-  const seat = me();
-  if (canvas && seat) drawAvatar(canvas.getContext('2d') as CanvasRenderingContext2D, mine.look, 240, 'normal');
+  if (!canvas) return;
+  const now = Date.now();
+  const fixed = canvas.dataset.mood as Mood | undefined;
+  const mood: Mood = now < cheer ? 'festejo' : fixed || (now % 3600 < 130 ? 'parpadeo' : 'normal');
+  const sig = `${mood}|${JSON.stringify(mine.look)}`;
+  if (canvas.dataset.sig === sig) return;
+  canvas.dataset.sig = sig;
+  const c = canvas.getContext('2d') as CanvasRenderingContext2D;
+  c.clearRect(0, 0, canvas.width, canvas.height);
+  drawAvatar(c, mine.look, canvas.width, mood);
+}
+setInterval(portrait, 60);
+
+function wire(): void {
+  portrait();
+  app.querySelectorAll<HTMLCanvasElement>('canvas.mini').forEach((m) => {
+    drawAvatar(m.getContext('2d') as CanvasRenderingContext2D, JSON.parse(m.dataset.look as string), m.width, 'normal');
+  });
   const pad = document.getElementById('pad');
   const knob = document.getElementById('perilla');
   if (pad && knob) {
     const rail = pad.classList.contains('riel');
+    const aim = pad.classList.contains('mira');
     let id = -1;
     let ox = 0;
     let oy = 0;
     const move = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
+      if (aim) {
+        // La mira es absoluta: el cuadro es la estantería y el dedo señala dónde va la pelota.
+        const box = pad.getBoundingClientRect();
+        const m = 28;
+        padX = Math.max(-1, Math.min(1, ((e.clientX - box.left - m) / (box.width - m * 2)) * 2 - 1));
+        padY = Math.max(-1, Math.min(1, ((e.clientY - box.top - m) / (box.height - m * 2)) * 2 - 1));
+        knob.style.transform = `translate(${padX * (box.width / 2 - m)}px,${padY * (box.height / 2 - m)}px)`;
+        return;
+      }
       const reach = rail ? pad.clientWidth * 0.36 : Math.min(pad.clientWidth, pad.clientHeight) * 0.3;
       let dx = (e.clientX - ox) / reach;
       let dy = rail ? 0 : (e.clientY - oy) / reach;
@@ -262,9 +330,11 @@ function wire(): void {
     };
     const end = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
-      id = -1; padX = 0; padY = 0;
-      knob.style.transform = '';
+      id = -1;
       pad.classList.remove('on');
+      if (aim) return;
+      padX = 0; padY = 0;
+      knob.style.transform = '';
     };
     pad.addEventListener('pointerdown', (e) => {
       if (id !== -1) return;
@@ -319,9 +389,17 @@ app.addEventListener('click', (e) => {
     location.reload();
     return;
   } else if (act === 'menu') menuOpen = !menuOpen;
-  else if (act === 'album') albumOpen = !albumOpen;
-  else if (act.indexOf('look-') === 0) cmd({ a: 'look', part: act.slice(5) as Part | 'color', d });
-  else if (act === 'length' || act === 'bots' || act === 'volume') cmd({ a: act, d });
+  else if (act === 'tab') tab = b.dataset.tab as Part | 'color';
+  else if (act === 'wear') {
+    const part = b.dataset.part as Part | 'color';
+    const id = part === 'color' ? Number(b.dataset.id) : (b.dataset.id as string);
+    // Se ve al instante en el celular; la pared confirma enseguida.
+    mine = { ...mine, look: { ...mine.look, [part]: id } };
+    const seat = me();
+    if (seat && part === 'color') seat.color = id as number;
+    cheer = Date.now() + 500;
+    cmd({ a: 'wear', part, id });
+  } else if (act === 'length' || act === 'bots' || act === 'volume') cmd({ a: act, d });
   else if (act === 'start' || act === 'skip' || act === 'close') cmd({ a: act });
   else if (act === 'lobby') { menuOpen = false; cmd({ a: 'lobby' }); }
   else if (act === 'pick') betPick = Number(b.dataset.n) || 0;

@@ -42,7 +42,7 @@ function qrSvg(code: string): string {
 
 // --- La escena ---
 const canvas = document.getElementById('escena') as HTMLCanvasElement;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.get('aa') === '1', powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.get('aa') !== '0', powerPreference: 'high-performance' });
 let scale = Number(query.get('px')) || Math.min(1, window.devicePixelRatio || 1);
 renderer.setPixelRatio(scale);
 renderer.setSize(innerWidth, innerHeight, false);
@@ -228,6 +228,19 @@ function handleCommand(id: number, cmd: Command): void {
     } else {
       const mine = cosmeticsOf(cmd.part).filter((c) => c.got(slot.stats)).map((c) => c.id);
       if (mine.length) slot.look = { ...slot.look, [cmd.part]: cycle(mine, slot.look[cmd.part], d) };
+    }
+    const doll = dolls[seatsNow().indexOf(slot)];
+    if (doll) doll.hop = 1;
+    sound.ready();
+  } else if (cmd.a === 'wear' && slot && !night) {
+    // El celular elige tocando: se respeta solo si el color está libre o la cosa ya es suya.
+    if (cmd.part === 'color') {
+      const c = Math.floor(Number(cmd.id));
+      const taken = Array.from(slots.values()).some((s) => s !== slot && s.look.color === c);
+      if (c >= 0 && c < COLORS.length && !taken) slot.look = { ...slot.look, color: c };
+    } else {
+      const item = cosmeticsOf(cmd.part).find((c) => c.id === cmd.id);
+      if (item && item.got(slot.stats)) slot.look = { ...slot.look, [cmd.part]: item.id };
     }
     const doll = dolls[seatsNow().indexOf(slot)];
     if (doll) doll.hop = 1;

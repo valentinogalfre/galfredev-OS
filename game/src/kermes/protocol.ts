@@ -272,6 +272,7 @@ export interface Mine {
 
 export type Command =
   | { a: 'look'; part: Part | 'color'; d: 1 | -1 }
+  | { a: 'wear'; part: Part | 'color'; id: string | number }
   | { a: 'length'; d: 1 | -1 } | { a: 'bots'; d: 1 | -1 } | { a: 'volume'; d: 1 | -1 }
   | { a: 'start' } | { a: 'lobby' } | { a: 'close' } | { a: 'skip' }
   | { a: 'bet'; n: number } | { a: 'use'; prize: PrizeId }
