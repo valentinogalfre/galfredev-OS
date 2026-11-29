@@ -430,18 +430,18 @@ function burst(x: number, y: number, z: number, n: number, hex: number, speed: n
   }
 }
 
-interface Float { el: HTMLDivElement; x: number; y: number; z: number; t: number; life: number }
+interface Float { el: HTMLDivElement; x: number; y: number; z: number; t: number; life: number; follow: THREE.Object3D | null }
 const floatPool: Float[] = Array.from({ length: 16 }, () => {
   const el = document.createElement('div');
   el.className = 'flota';
   el.style.display = 'none';
   floats.appendChild(el);
-  return { el, x: 0, y: 0, z: 0, t: 9, life: 1 };
+  return { el, x: 0, y: 0, z: 0, t: 9, life: 1, follow: null };
 });
-function label(x: number, y: number, z: number, text: string, tone: Tone | 'nombre', life = 1.1): void {
+function label(x: number, y: number, z: number, text: string, tone: Tone | 'nombre', life = 1.1, follow: THREE.Object3D | null = null): void {
   let f = floatPool.find((p) => p.t >= p.life);
   if (!f) f = floatPool.reduce((a, b) => (a.t > b.t ? a : b));
-  f.x = x; f.y = y; f.z = z; f.t = 0; f.life = life;
+  f.x = x; f.y = y; f.z = z; f.t = 0; f.life = life; f.follow = follow;
   f.el.className = `flota ${tone}`;
   f.el.textContent = text;
   f.el.style.display = 'block';
@@ -569,7 +569,7 @@ function render(sh: Shared): string {
     return topBar(sh, title, true) + `<div class="cartel medio"><h1>Hagan sus apuestas</h1><p>En secreto, desde el celular: hasta 3 fichas. Si quedás en la mitad de arriba, las doblás.</p></div>`
       + (sh.note ? `<div class="aviso">${esc(sh.note)}</div>` : '') + seatRow(sh);
   }
-  if (sh.phase === 'ensayo') return topBar(sh, title, false) + `<div class="cartel medio"><h1>Ensayo</h1><p>Probá el control. Esto no cuenta.</p></div>` + seatRow(sh);
+  if (sh.phase === 'ensayo') return topBar(sh, title, false) + `<div class="cartel bajo"><h1>Ensayo</h1><p>Probá el control. Esto no cuenta.</p></div>` + seatRow(sh);
   if (sh.phase === 'play') return topBar(sh, title, true) + seatRow(sh);
   if (sh.phase === 'score') {
     return topBar(sh, '', false) + `<div class="tabla"><h2>${esc(spec.name)}${sh.final ? ' · doble' : ''}</h2>${sh.rows.map((r, i) => {
@@ -727,7 +727,7 @@ function frame(now: number): void {
   } else if ((phase === 'ensayo' || phase === 'play' || phase === 'score') && activeStand && night) {
     if (night.game && phase !== 'score') activeStand.update(night.game, dt, time);
     if (nameTags > 0 && (nameTags -= dt) <= 0) {
-      table.forEach((s, i) => { dolls[i].mesh.getWorldPosition(tmp); label(tmp.x, tmp.y + 2.2, tmp.z, s.name, 'nombre', 4.5); });
+      table.forEach((s, i) => label(0, 0, 0, s.name, 'nombre', 5, dolls[i].mesh));
     }
     aimAt(activeStand.group, activeStand.cam);
     if (phase === 'score') dim = 0.5;
@@ -827,7 +827,8 @@ function frame(now: number): void {
   for (const f of floatPool) {
     if (f.t >= f.life) { if (f.el.style.display !== 'none') f.el.style.display = 'none'; continue; }
     f.t += dt;
-    tmp.set(f.x, f.y + f.t * 1.1, f.z).project(camera);
+    if (f.follow) { f.follow.getWorldPosition(tmp); tmp.y += 2.5; } else tmp.set(f.x, f.y + f.t * 1.1, f.z);
+    tmp.project(camera);
     const pop = Math.min(1, f.t * 8);
     f.el.style.transform = `translate(${((tmp.x + 1) / 2) * sx}px,${((1 - tmp.y) / 2) * sy}px) scale(${0.5 + pop * 0.5})`;
     f.el.style.opacity = String(Math.min(1, (f.life - f.t) * 4));

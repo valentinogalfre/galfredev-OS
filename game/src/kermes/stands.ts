@@ -312,7 +312,7 @@ class ChocadoresStand extends Stand {
 const POND = 3.7;
 
 class PatosStand extends Stand {
-  readonly cam = [0, 13, 13.5, 0, 1, 0.3] as const;
+  readonly cam = [0, 15.5, 15.5, 0, 0.6, 1.2] as const;
   private ducks: THREE.Mesh[] = [];
   private rods: THREE.Mesh[] = [];
   private hooks: THREE.Mesh[] = [];
