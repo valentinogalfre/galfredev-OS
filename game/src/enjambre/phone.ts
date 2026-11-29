@@ -149,7 +149,7 @@ function render(): void {
             <div class="badge" id="pick-time">${shared.pickTime} s</div>
           </div>
           ${seat.picked
-            ? '<div class="box" style="text-align:center;font-size:16px">Listo. Esperando al resto…</div>'
+            ? '<div class="box" style="text-align:center;font-size:var(--f4)">Listo. Esperando al resto…</div>'
             : `<div class="cards">${seat.cards.map(cardHtml).join('')}</div>
                <button class="btn" id="reroll" ${seat.rerolls > 0 ? '' : 'disabled style="opacity:.4"'}>Cambiar cartas (${seat.rerolls})</button>`}
         </div>`;
@@ -189,7 +189,7 @@ function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
         <img src="${logoUrl}" alt="galfredev">
         <div class="head-right">
           ${fromRemote ? '<a class="back-remote" href="/">← Control</a>' : ''}
-          <span class="badge" style="color:${seat ? hex(seat.color) : '#f1ede6'}">${isLead ? 'Líder' : online ? 'Conectado' : 'Sin conexión'}</span>
+          <span class="badge" style="color:${seat ? hex(seat.color) : 'var(--hueso)'}">${isLead ? 'Líder' : online ? 'Conectado' : 'Sin conexión'}</span>
         </div>
       </header>
       <div><span class="tag">Cooperativo · hasta 4</span><div class="title">Enjambre</div></div>
@@ -197,7 +197,7 @@ function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
       ${ended ? `
         <div class="box">
           <div class="label">${s.phase === 'won' ? 'Datacenter recuperado' : `Cayeron en ${SECTORS[s.sector].name}`}</div>
-          <div style="font-size:19px;font-weight:600;margin-bottom:6px">Nivel ${s.level} · ${seat ? seat.kills : 0} bajas · ${s.secrets} secretos</div>
+          <div style="font-size:var(--f5);margin-bottom:8px">Nivel ${s.level} · ${seat ? seat.kills : 0} bajas · ${s.secrets} secretos</div>
           ${isLead ? '<button class="btn primary" id="again">Jugar otra vez</button><button class="btn" id="to-lobby" style="width:100%;margin-top:8px">Volver a la sala</button>' : '<div style="opacity:.75">Esperando al líder…</div>'}
         </div>` : ''}
       ${seat ? `
@@ -215,7 +215,7 @@ function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
       </div>` : ''}
       <div class="box">
         <div class="label">Cómo se juega</div>
-        <div class="legend" style="margin-bottom:10px">
+        <div class="legend" style="margin-bottom:12px">
           <div><b>TRACKPAD</b> Arrastrá para moverte</div>
           <div><b>ATAQUES</b> Salen solos</div>
           <div><b>ESQUIVE</b> Impulso sin daño; rompe paredes rajadas</div>
@@ -280,7 +280,7 @@ function drawPad(seat: SeatState, isLead: boolean): void {
     <div class="pad" id="pad">
       <div class="hud-bar">
         <div class="hp-wrap">
-          <span id="my-name" style="font-size:13px;font-weight:700;color:${hex(seat.color)}">${esc(seat.name)}</span>
+          <span id="my-name" style="font-size:var(--f3);color:${hex(seat.color)}">${esc(seat.name)}</span>
           <div class="hp-bar"><div class="hp-ghost" id="hp-ghost"></div><div class="hp-fill" id="hp-fill"></div><b id="hp-num"></b></div>
         </div>
         <div class="mis" id="mis"></div>
@@ -300,9 +300,9 @@ function drawPad(seat: SeatState, isLead: boolean): void {
     </div>
     ${menuOpen ? `
     <div class="modal"><div class="modal-card">
-      <div class="title" style="margin-bottom:14px">${esc(seat.name)}</div>
+      <div class="title" style="margin-bottom:16px">${esc(seat.name)}</div>
       ${sheetHtml(seat)}
-      ${isLead && shared ? `<div class="label" style="margin-top:6px">Ajustes del proyector</div>${settingsHtml(shared)}` : ''}
+      ${isLead && shared ? `<div class="label" style="margin-top:8px">Ajustes del proyector</div>${settingsHtml(shared)}` : ''}
       <button class="btn on" id="m-resume">Seguir</button>
       ${isLead ? '<button class="btn" id="m-again">Reiniciar partida</button><button class="btn" id="m-lobby">Volver a la sala</button><button class="btn danger" id="m-exit">Cerrar en el proyector</button>' : ''}
     </div></div>` : ''}`;
@@ -401,7 +401,7 @@ function updatePad(seat: SeatState): void {
   if (fill) {
     const k = seat.hp / seat.maxHp;
     fill.style.width = `${Math.max(0, Math.min(100, k * 100))}%`;
-    fill.style.background = seat.downed ? '#ff9f1c' : k > 0.4 ? '#4fd97a' : '#ff5555';
+    fill.style.background = seat.downed ? 'var(--caido)' : k > 0.4 ? 'var(--ok)' : 'var(--peligro)';
     const ghost = document.getElementById('hp-ghost');
     if (ghost) ghost.style.width = fill.style.width;
     const num = document.getElementById('hp-num');
