@@ -1,5 +1,5 @@
 #wep-icon { display:inline-flex; width:30px; justify-content:center; }
-#wep-icon canvas { height:12px; max-width:30px; image-rendering:pixelated; }
+#wep-icon canvas { height:24px; width:auto; }
 @font-face { font-family: 'Archivo'; font-weight: 800; src: url('../../../app/src/main/res/font/archivo_extrabold.ttf') format('truetype'); }
 @font-face { font-family: 'Archivo'; font-weight: 700; src: url('../../../app/src/main/res/font/archivo_bold.ttf') format('truetype'); }
 @font-face { font-family: 'Instrument Sans'; font-weight: 500; src: url('../../../app/src/main/res/font/instrument_sans_medium.ttf') format('truetype'); }
@@ -127,3 +127,10 @@ input[type="text"]:focus { border-color: var(--hueso); outline: 0; }
 }
 .modal-card { width: 100%; max-width: 360px; background: var(--carbon2); border: 1px solid var(--linea); padding: 18px; display: flex; flex-direction: column; gap: 10px; }
 .modal-card .btn { width: 100%; }
+
+.looks { display: flex; flex-wrap: wrap; margin: -4px; }
+.look { width: calc(33.33% - 8px); margin: 4px; padding: 6px 4px 8px; min-height: 44px; background: rgba(255,255,255,.04); border: 2px solid rgba(255,255,255,.12); border-radius: 12px; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.look.on { border-color: var(--cinta); background: rgba(228,163,43,.12); }
+.look canvas { width: 66px; height: 66px; display: block; margin: 0 auto; }
+.look b { display: block; font-size: 14px; }
+.look span { display: block; font-size: 11px; opacity: .7; line-height: 1.25; }

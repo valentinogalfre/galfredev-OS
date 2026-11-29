@@ -72,10 +72,23 @@ export const PLAYER_COLORS = [
   0xff7f2a, // naranja
 ];
 
+export type HairStyle = 'corto' | 'afro' | 'cresta' | 'largo' | 'gorra' | 'pelado';
+
+/** Los seis del escuadrón. [build] va de 0 (atlético) a 1 (mole). */
+export const CHARACTERS: readonly { name: string; tag: string; skin: string; skinLo: string; hair: string; style: HairStyle; beard: boolean; build: number }[] = [
+  { name: 'Tanque', tag: 'Rapado y enorme', skin: '#edc094', skinLo: '#c9946c', hair: '#5a4632', style: 'corto', beard: false, build: 1 },
+  { name: 'Dante', tag: 'Afro y espalda ancha', skin: '#6b4329', skinLo: '#4c2e1b', hair: '#17110d', style: 'afro', beard: false, build: 0.8 },
+  { name: 'Vale', tag: 'Pelo largo, puntería fina', skin: '#d9a273', skinLo: '#b07c52', hair: '#3a2416', style: 'largo', beard: false, build: 0.2 },
+  { name: 'Oso', tag: 'Pelado con barba', skin: '#f0c9a4', skinLo: '#cf9f78', hair: '#8a4a22', style: 'pelado', beard: true, build: 1 },
+  { name: 'Púa', tag: 'Cresta y nervio', skin: '#c58a5c', skinLo: '#9c6740', hair: '#e04a6b', style: 'cresta', beard: false, build: 0.4 },
+  { name: 'Gorra', tag: 'Gorra y barba candado', skin: '#8d5a3a', skinLo: '#6a4028', hair: '#20262b', style: 'gorra', beard: true, build: 0.6 },
+];
+
 export interface SeatState {
   id: number;
   name: string;
   color: number;
+  look: number;
   hp: number;
   maxHp: number;
   downed: boolean;
@@ -106,6 +119,7 @@ export interface Shared {
 export type Command =
   | { a: 'name'; name: string }
   | { a: 'color'; color: number }
+  | { a: 'look'; look: number }
   | { a: 'arena'; arena: ArenaId }
   | { a: 'mode'; mode: ModeId }
   | { a: 'ff'; on: boolean }

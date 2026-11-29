@@ -7,10 +7,12 @@ import { connect } from '../net/link';
 import { SPONSORS, drawSponsorBoard, sponsorStrip, onGalleryReady } from '../sponsors';
 import {
   ARENAS,
+  CHARACTERS,
   MAX_PLAYERS,
   MODES,
   PLAYER_COLORS,
   WEAPON_BY_ID,
+  WEAPONS,
   type ArenaId,
   type Command,
   type FromRoom,
@@ -22,7 +24,8 @@ import {
 } from './protocol';
 import { BoxheadSim, PLAN_W, PLAN_H, ARENA_SCALE, TICK, WORLD_H, WORLD_W, type Enemy, type Player, type PlayerSeed } from './sim';
 import { Sound } from './sound';
-import { drawProjectile, heldWeapon } from './armory';
+import { drawProjectile } from './armory';
+import { drawFighter } from './fighter';
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const secret = hash.get('s') ?? '';
@@ -82,6 +85,7 @@ interface Slot {
   id: number;
   name: string;
   color: number;
+  look: number;
 }
 const slots = new Map<number, Slot>();
 let sim: BoxheadSim | null = null;
@@ -336,6 +340,7 @@ function makeShared(): Shared {
         id: p.id,
         name: p.name,
         color: p.color,
+        look: p.look,
         hp: Math.ceil(p.hp),
         maxHp: p.maxHp,
         downed: p.downed,
@@ -356,6 +361,7 @@ function makeShared(): Shared {
         id: s.id,
         name: s.name,
         color: s.color,
+        look: s.look,
         hp: 100,
         maxHp: 100,
         downed: false,
@@ -397,10 +403,12 @@ function startMatch(): void {
   sound.prepare();
   const seeds: PlayerSeed[] = [];
   for (const s of slots.values()) {
-    seeds.push({ id: s.id, name: s.name, color: s.color });
+    seeds.push({ id: s.id, name: s.name, color: s.color, look: s.look });
   }
   if (seeds.length === 0) {
-    seeds.push({ id: -1, name: 'Demo', color: PLAYER_COLORS[0] });
+    for (let i = 0; i < Math.max(1, demoPlayers); i++) {
+      seeds.push({ id: -1 - i, name: CHARACTERS[i % CHARACTERS.length].name, color: PLAYER_COLORS[i % PLAYER_COLORS.length], look: i % CHARACTERS.length });
+    }
   }
   sim = new BoxheadSim(arenaId, modeId, friendlyFire, seeds, Date.now());
   bakeFloor();
@@ -432,6 +440,7 @@ const link = connect<FromRoom>(
             id: e.id,
             name: e.name || `Jugador ${e.id}`,
             color: PLAYER_COLORS[(e.id - 1) % PLAYER_COLORS.length],
+            look: (e.id - 1) % CHARACTERS.length,
           });
         }
       }
@@ -461,6 +470,10 @@ function handleCommand(id: number, cmd: Command): void {
     broadcast(true);
   } else if (cmd.a === 'color' && slot) {
     if (PLAYER_COLORS.indexOf(cmd.color) >= 0) slot.color = cmd.color;
+    renderOverlay();
+    broadcast(true);
+  } else if (cmd.a === 'look' && slot) {
+    if (cmd.look >= 0 && cmd.look < CHARACTERS.length) slot.look = Math.floor(cmd.look);
     renderOverlay();
     broadcast(true);
   } else if (cmd.a === 'arena' && isLead && phase === 'lobby') {
@@ -882,7 +895,7 @@ function drawPlayer(p: Player): void {
     }
     ctx.fillStyle = col;
     ctx.fillRect(p.x - 13, p.y - 6, 26, 12);
-    ctx.fillStyle = '#ffddbb';
+    ctx.fillStyle = (CHARACTERS[p.look] || CHARACTERS[0]).skin;
     ctx.fillRect(p.x - 8, p.y - 10, 16, 12);
     ctx.fillStyle = '#fff';
     ctx.font = '600 12px Archivo, sans-serif';
@@ -918,44 +931,51 @@ function drawPlayer(p: Player): void {
   const moving = Math.hypot(p.vx, p.vy) > 25;
   const bob = moving && sim ? Math.abs(Math.sin(sim.time * 13 + p.id)) * 3.2 : 0;
 
-  // Cuerpo cuadrado (chaqueta de color) + cabeza cuadrada piel clara 2.5D (Boxhead clásico).
-  ctx.fillStyle = p.hitFlash > 0 ? '#ffffff' : col;
-  ctx.fillRect(p.x - 11, p.y - 4 - bob, 22, 16);
-  ctx.strokeStyle = '#111';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(p.x - 11, p.y - 4 - bob, 22, 16);
-
-  // Chaleco, botas y cabeza en bloques; el color de equipo queda limpio alrededor de la cara.
-  ctx.fillStyle='#383e45'; ctx.fillRect(p.x-10,p.y+10-bob,8,5); ctx.fillRect(p.x+3,p.y+10,8,5);
-  ctx.fillStyle='#263039'; ctx.fillRect(p.x-7,p.y-3-bob,14,10);
-  ctx.fillStyle='#b7a881'; ctx.fillRect(p.x-5,p.y+3-bob,4,3); ctx.fillRect(p.x+1,p.y+3-bob,4,3);
-  blockHead(p.x-13,p.y-23-bob,26,19,6,p.dashT>0 ? '#fff5d9' : '#edc094');
-  // Vincha / pelo del color del jugador para distinguir mejor entre 6.
-  ctx.fillStyle = col;
-  ctx.fillRect(p.x - 12, p.y - 21 - bob, 24, 5);
-
-  ctx.fillStyle='rgba(71,48,40,.42)'; ctx.fillRect(p.x-11,p.y-17-bob,22,1.6);
-  ctx.fillStyle='#bf8d73'; ctx.fillRect(p.x-11,p.y-9-bob,3,2); ctx.fillRect(p.x+8,p.y-9-bob,3,2);
-  // Ojos mirando hacia aimX/aimY.
-  const ex = p.aimX * 4;
-  const ey = p.aimY * 2;
-  ctx.fillStyle = '#111';
-  ctx.fillRect(p.x + ex - 5, p.y - 13 + ey - bob, 3, 3);
-  ctx.fillRect(p.x + ex + 2, p.y - 13 + ey - bob, 3, 3);
-
-  const cooldown = WEAPON_BY_ID[p.weapon].cooldown / (p.rateMult * (p.frenzyT>0 ? 2.1 : 1));
-  const recoil = Math.max(0,1-(cooldown-p.fireCd)/.055)*2;
-  heldWeapon(ctx,p.weapon,p.x,p.y+2-bob,p.aimX,p.aimY,Math.min(3,recoil));
+  const cooldown = WEAPON_BY_ID[p.weapon].cooldown / (p.rateMult * (p.frenzyT > 0 ? 2.1 : 1));
+  const since = cooldown - p.fireCd;
+  drawFighter(ctx, p.x, p.y, {
+    look: p.look,
+    color: col,
+    aimX: p.aimX,
+    aimY: p.aimY,
+    bob,
+    stride: moving && sim ? (sim.time * 2.1 + p.id * 0.37) % 1 : 0,
+    weapon: p.weapon,
+    recoil: Math.min(3, Math.max(0, 1 - since / .055) * 2),
+    flash: p.fireCd > 0 ? Math.max(0, 1 - since / .05) : 0,
+    hit: p.hitFlash > 0,
+    dash: p.dashT > 0,
+  });
 
   // Nombre corto + barrita de vida.
   ctx.fillStyle = '#ffffff';
   ctx.font = '700 14px Archivo, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(p.name, p.x, p.y - 37);
+  ctx.fillText(p.name, p.x, p.y - 44);
   ctx.fillStyle = '#111';
-  ctx.fillRect(p.x - 16, p.y - 27, 32, 4);
+  ctx.fillRect(p.x - 16, p.y - 40, 32, 4);
   ctx.fillStyle = p.hp > 40 ? '#7dff6b' : '#ff5555';
-  ctx.fillRect(p.x - 16, p.y - 27, 32 * (p.hp / p.maxHp), 4);
+  ctx.fillRect(p.x - 16, p.y - 40, 32 * (p.hp / p.maxHp), 4);
+}
+
+// boxhead.html?demo=6 larga una partida sin celulares, con los personajes caminando en ronda y disparando.
+const demoQuery = new URLSearchParams(location.search).get('demo');
+const demoPlayers = demoQuery === null ? 0 : Math.max(1, Math.min(MAX_PLAYERS, Number(demoQuery) || 6));
+const demoPose = new URLSearchParams(location.search).has('pose');
+function driveDemo(): void {
+  if (!sim) return;
+  for (let i = 0; i < sim.players.length; i++) {
+    const p = sim.players[i];
+    const a = sim.time * 0.7 + i * 1.05;
+    if (demoPose) {
+      // Formados en fila y girando en el lugar: sirve para mirar armas y personajes de cerca.
+      p.x = WORLD_W / 2 + (i - (sim.players.length - 1) / 2) * 90; p.y = WORLD_H / 2;
+      sim.setInput(p.id, 0, 0, false, false, false);
+      p.hp = p.maxHp; p.aimX = Math.cos(a); p.aimY = Math.sin(a); p.fireCd = (sim.time * 3 + i * 0.3) % 1 < 0.2 ? WEAPON_BY_ID[p.weapon].cooldown : 0;
+    } else sim.setInput(p.id, Math.cos(a), Math.sin(a), true, false, false);
+    const want = WEAPONS[(i + Math.floor(sim.time / 6)) % WEAPONS.length].id;
+    if (p.weapon !== want) { p.unlocked = WEAPONS.map((w) => w.id); p.weapon = want; }
+  }
 }
 
 // --- Loop principal ---
@@ -970,6 +990,7 @@ function loop(ts: number): void {
     acc += dt;
     while (acc >= TICK) {
       acc -= TICK;
+      if (demoPlayers > 0) driveDemo();
       sim.step(TICK);
       for (let i = 0; i < sim.events.length; i++) {
         const ev = sim.events[i];
@@ -1049,6 +1070,7 @@ function loop(ts: number): void {
 
 // Exponer helper mínimo para depuración si hace falta.
 
+if (demoPlayers > 0) setTimeout(startMatch, 400);
 renderOverlay();
 requestAnimationFrame(loop);
 

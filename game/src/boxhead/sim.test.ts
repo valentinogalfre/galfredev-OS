@@ -170,3 +170,12 @@ describe('Boxhead — simulación', () => {
     }
   });
 });
+
+it('cada jugador conserva el personaje que eligió y el resto se reparte', () => {
+  const sim = new BoxheadSim('plaza', 'coop', false, [
+    { id: 1, name: 'A', color: 0, look: 4 },
+    { id: 2, name: 'B', color: 0 },
+  ], 7);
+  assert.equal(sim.players[0].look, 4);
+  assert.equal(sim.players[1].look, 1);
+});

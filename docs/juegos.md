@@ -14,6 +14,7 @@ Hoy hay dos juegos, y conviene copiar el que más se parezca al tuyo:
 | Data Center 2.0: Enjambre | `game/enjambre.html` | `game/enjambre-celu.html` | `game/src/enjambre/` |
 | Noche de Kermés | `game/kermes.html` | `game/kermes-celu.html` | `game/src/kermes/` |
 | Gravedad | `game/gravedad.html` | `game/gravedad-celu.html` | `game/src/gravedad/` |
+| Horda | `game/boxhead.html` | `game/boxhead-celu.html` | `game/src/boxhead/` |
 
 Enjambre es el que hay que mirar para un juego en 3D con muchos enemigos: `enjambre/sim.ts` es la partida,
 `enjambre/wall.ts` la dibuja con Three.js y los modelos salen de `game/tools/enjambre/modelos.py`, un
@@ -30,6 +31,13 @@ rango de dificultad en `DIFFICULTY`. Cada corredor tiene tres vidas por ronda; s
 de cuatro bots por mapa y muestra cuántos llegan, cuánto duran y cuántas veces se caen;
 `node tools/gravedad/balance.ts 20 1 1` usa un bot que nunca falla y con una sola vida, y sirve para comprobar
 que una pieza nueva se puede pasar. `gravedad.html?demo=caos` larga una partida de bots sin celulares.
+
+Horda es el que hay que mirar para un juego de disparos visto de arriba en 2D. Las armas se dibujan una vez
+con trazos en `boxhead/armory.ts` (un lienzo por arma, cuatro veces más denso que la pantalla) y después solo se
+estampan giradas; ahí también están el fogonazo y los proyectiles. Los seis personajes están en `CHARACTERS`
+(`boxhead/protocol.ts`: piel, pelo, barba y contextura) y los dibuja `boxhead/fighter.ts`, que usan la pared y el
+selector del celular. `boxhead.html?demo=6` larga una partida sin celulares y `boxhead.html?demo=6&pose` los
+forma en fila girando en el lugar, para mirar armas y personajes de cerca.
 
 El picadito es el más corto de leer: `futbol/wall.ts` es la pared, `futbol/phone.ts` el celular,
 `futbol/sim.ts` la física y `futbol/protocol.ts` lo que se dicen entre ellos.

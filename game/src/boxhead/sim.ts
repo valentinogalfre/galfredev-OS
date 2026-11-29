@@ -35,6 +35,7 @@ export interface Player {
   id: number;
   name: string;
   color: number;
+  look: number;
   x: number;
   y: number;
   vx: number;
@@ -165,6 +166,7 @@ export interface PlayerSeed {
   id: number;
   name: string;
   color: number;
+  look?: number;
 }
 
 function mulberry32(seed: number): () => number {
@@ -290,6 +292,7 @@ export class BoxheadSim {
         id: s.id,
         name: s.name,
         color: s.color || PLAYER_COLORS[i % PLAYER_COLORS.length],
+        look: s.look === undefined ? i % 6 : s.look,
         x: base.x,
         y: base.y,
         vx: 0,
