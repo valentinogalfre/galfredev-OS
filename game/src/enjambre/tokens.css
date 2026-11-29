@@ -1,0 +1,86 @@
+/*
+ * El sistema de diseño de Enjambre. Pared y celular salen de acá: ningún otro archivo
+ * define un color, un tamaño de letra, un espacio ni un tiempo por su cuenta.
+ * `design.test.ts` lo comprueba. Las reglas están en docs/enjambre-diseno.md.
+ * Chromium 66: variables sí, `gap` en flex no (en la pared se usa margen).
+ */
+@font-face { font-family: 'Archivo'; font-weight: 800; src: url('../../../app/src/main/res/font/archivo_extrabold.ttf') format('truetype'); }
+@font-face { font-family: 'Archivo'; font-weight: 700; src: url('../../../app/src/main/res/font/archivo_bold.ttf') format('truetype'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 500; src: url('../../../app/src/main/res/font/instrument_sans_medium.ttf') format('truetype'); }
+@font-face { font-family: 'Geist Mono'; font-weight: 500; src: url('../../../app/src/main/res/font/geist_mono_medium.ttf') format('truetype'); }
+
+:root {
+  /* Marca: carbón como papel, hueso como tinta y una sola cinta. */
+  --carbon: #111111;
+  --carbon2: #1b1b1a;
+  --carbon3: #26262b;
+  --hueso: #f1ede6;
+  --cinta: #e4a32b;
+  --tenue: rgba(241, 237, 230, .6);
+  --linea: rgba(241, 237, 230, .16);
+  --velo: rgba(17, 17, 17, .9);
+  --velo-medio: rgba(17, 17, 17, .55);
+  --sombra: rgba(0, 0, 0, .16);
+  --tinta-tenue: rgba(17, 17, 17, .75);
+  --hueso-fondo: rgba(241, 237, 230, .04);
+  --blanco: #ffffff;
+  --negro: #000000;
+
+  /* Estado: solo significan vida, peligro y listo. */
+  --ok: #3ecf8e;
+  --ok-sombra: #2fae62;
+  --peligro: #ff4438;
+  --peligro-sombra: #d8352b;
+  --peligro-fondo: #241213;
+  --peligro-tenue: rgba(255, 68, 56, .35);
+  --caido: #ff9f1c;
+  --bsod: #1747d1;
+
+  /* Rareza: el mismo color en la pared, en el celular y en el mundo. */
+  --r0: #c9c4ba;
+  --r1: #38e8ff;
+  --r2: #a371f7;
+  --r3: #e4a32b;
+  --r1-fondo: rgba(56, 232, 255, .1);
+  --r2-fondo: rgba(163, 113, 247, .14);
+  --r3-fondo: rgba(228, 163, 43, .16);
+  --r3-brillo: rgba(228, 163, 43, .35);
+
+  /* Letra: tres voces. Archivo titula y cuenta, Instrument Sans explica, Geist Mono rotula. */
+  --titulo: 'Archivo', sans-serif;
+  --texto: 'Instrument Sans', system-ui, sans-serif;
+  --rotulo: 'Geist Mono', monospace;
+  --f1: 10px;
+  --f2: 12px;
+  --f3: 14px;
+  --f4: 16px;
+  --f5: 20px;
+  --f6: 24px;
+  --f7: 32px;
+  --f8: 44px;
+  --f9: 72px;
+
+  /* Espacio: grilla de 4. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+
+  /* Filetes: 1 px separa, 2 px marca, 4 px es el color de quien habla. */
+  --filete: 1px;
+  --marca: 2px;
+  --acento: 4px;
+
+  /* Tiempo: respuesta, cambio, entrada y rastro. */
+  --t1: .12s;
+  --t2: .25s;
+  --t3: .45s;
+  --t4: .7s;
+  --salto: cubic-bezier(.2, .9, .3, 1.2);
+}
+
+/* Negrita solo donde una regla la pide con una letra que la trae. */
+b, strong, h1, h2, h3 { font-weight: inherit; }
