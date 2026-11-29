@@ -55,20 +55,17 @@ test('latas: seis pelotas por tanda y después recarga', () => {
   assert.equal(g.balls[0], 6);
 });
 
-test('martillo: vale el último golpe y se puede plantar', () => {
+test('martillo: son tres golpes y suman todos', () => {
   const g = new Martillo(1, 3);
-  g.tap(0, 1);
-  assert.equal(g.planted[0], false, 'no se planta sin haber pegado');
+  let sum = 0;
+  for (let k = 0; k < 3; k++) {
+    g.tap(0, 0);
+    sum += Math.round(g.last[0] * 100) + (g.bell[0] ? MARTILLO.BONUS : 0);
+    assert.equal(g.score[0], sum);
+    for (let i = 0; i < 60; i++) g.step(DT);
+  }
   g.tap(0, 0);
-  const first = g.score[0];
-  for (let i = 0; i < 60; i++) g.step(DT);
-  g.tap(0, 0);
-  assert.equal(g.score[0], Math.round(g.last[0] * 100) + (g.bell[0] ? MARTILLO.BONUS : 0));
-  assert.ok(first >= 0);
-  for (let i = 0; i < 60; i++) g.step(DT);
-  g.tap(0, 1);
-  assert.ok(g.planted[0]);
-  for (let i = 0; i < 60; i++) g.step(DT);
+  assert.equal(g.score[0], sum, 'no hay cuarto golpe');
   assert.ok(g.done);
 });
 
@@ -81,9 +78,10 @@ test('chocadores: el que se cae queda afuera y el último en pie gana', () => {
   assert.ok(g.score[1] > g.score[0]);
 });
 
-test('patos: pescar suma el número del pato y el pato cambia de lugar', () => {
+test('patos: el dorado suma cinco, el negro resta dos y el pato cambia de lugar', () => {
   const g = new Patos(1, 5);
-  const d = g.ducks[9];
+  assert.equal(g.ducks[9].val, -2);
+  const d = g.ducks[0];
   const slot = d.slot;
   for (let i = 0; i < 30 * 8 && d.state === 'agua'; i++) {
     g.rod[0] = g.angleOf(d) + 0.01;
