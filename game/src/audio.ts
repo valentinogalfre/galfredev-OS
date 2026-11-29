@@ -1,4 +1,5 @@
 import { TUNING } from './sim/race';
+import { openAudio } from './mezcla';
 import { CLIPS } from './assets/sonido';
 import clipsUrl from './assets/sonido.wav?url';
 
@@ -202,10 +203,10 @@ export class Sound {
 
 /** El sonido, o null si este navegador no tiene con qué. */
 export function mountSound(): Sound | null {
-  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctx) return null;
+  const ctx = openAudio();
+  if (!ctx) return null;
   try {
-    const sound = new Sound(new Ctx());
+    const sound = new Sound(ctx);
     for (const gesture of ['keydown', 'pointerdown']) addEventListener(gesture, () => sound.wake());
     return sound;
   } catch {

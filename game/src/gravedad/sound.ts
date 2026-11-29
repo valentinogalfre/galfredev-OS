@@ -1,38 +1,12 @@
-/** Efectos sintéticos livianos por Web Audio (sin archivos externos). */
+import { Mixer } from '../mezcla';
+
+/** Efectos sintéticos livianos (sin archivos externos), por la mesa de sonido que comparten los juegos. */
 export class Sound {
-  private ctx: AudioContext | null = null;
+  private readonly mix = new Mixer(8, 0.9);
   muted = false;
 
-  private ensure(): AudioContext | null {
-    if (this.muted) return null;
-    if (!this.ctx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return null;
-      try {
-        this.ctx = new AC();
-      } catch {
-        return null;
-      }
-    }
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => undefined);
-    return this.ctx;
-  }
-
-  private tone(freq0: number, freq1: number, dur: number, type: OscillatorType, vol: number): void {
-    const ctx = this.ensure();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq0, now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq1), now + dur);
-    gain.gain.setValueAtTime(vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + dur + 0.01);
+  private tone(freq0: number, freq1: number, dur: number, type: OscillatorType, vol: number, delay = 0): void {
+    if (!this.muted) this.mix.tone(freq0, Math.max(30, freq1), dur, type, vol, delay);
   }
 
   flip(dir: 1 | -1): void {
@@ -65,7 +39,7 @@ export class Sound {
 
   arrive(): void {
     this.tone(660, 990, 0.12, 'triangle', 0.14);
-    setTimeout(() => this.tone(990, 1320, 0.2, 'triangle', 0.13), 100);
+    this.tone(990, 1320, 0.2, 'triangle', 0.13, 0.1);
   }
 
   die(): void {
@@ -78,6 +52,6 @@ export class Sound {
 
   win(): void {
     this.tone(523, 784, 0.14, 'triangle', 0.14);
-    setTimeout(() => this.tone(659, 1046, 0.22, 'triangle', 0.14), 110);
+    this.tone(659, 1046, 0.22, 'triangle', 0.14, 0.11);
   }
 }

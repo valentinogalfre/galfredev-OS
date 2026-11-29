@@ -1,3 +1,5 @@
+import { Mixer } from '../mezcla';
+
 /** Los sonidos de la kermés, hechos con Web Audio: no hay archivos que cargar. */
 
 /** La musiquita de calesita: nota (semitonos desde La 4) y duración en corcheas. Cero es silencio. */
@@ -7,13 +9,11 @@ const TUNE: readonly (readonly [number, number])[] = [
 ];
 const BASS = [3, 3, 8, 3, 3, 3, 10, 3];
 
+/** La música va con la prioridad más baja: un efecto siempre le gana la voz. */
+const MUSIC = -1;
+
 export class Sound {
-  private ctx: AudioContext | null = null;
-  private bus: AudioNode | null = null;
-  private master: GainNode | null = null;
-  private musicGain: GainNode | null = null;
-  private hiss: AudioBuffer | null = null;
-  private volume = 0.8;
+  private readonly mix = new Mixer(14, 0.96);
   private last: Record<string, number> = {};
   private musicOn = false;
   private musicLevel = 0;
@@ -22,42 +22,7 @@ export class Sound {
   private tempo = 0.19;
 
   /** De 0 a 1. */
-  setVolume(v: number): void {
-    this.volume = Math.max(0, Math.min(1, v)) * 1.2;
-    if (this.master) this.master.gain.value = this.volume;
-  }
-
-  private ensure(): AudioContext | null {
-    if (!this.ctx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return null;
-      try { this.ctx = new AC(); } catch { return null; }
-    }
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => undefined);
-    return this.ctx;
-  }
-
-  private out(ctx: AudioContext): AudioNode {
-    if (!this.bus) {
-      const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -16;
-      comp.ratio.value = 5;
-      const master = ctx.createGain();
-      master.gain.value = this.volume;
-      this.master = master;
-      comp.connect(master);
-      master.connect(ctx.destination);
-      this.bus = comp;
-      this.musicGain = ctx.createGain();
-      this.musicGain.gain.value = 0;
-      this.musicGain.connect(comp);
-      const len = Math.floor(ctx.sampleRate * 0.5);
-      this.hiss = ctx.createBuffer(1, len, ctx.sampleRate);
-      const data = this.hiss.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-    }
-    return this.bus;
-  }
+  setVolume(v: number): void { this.mix.setVolume(v); }
 
   private often(key: string, gap: number): boolean {
     const now = performance.now();
@@ -66,46 +31,12 @@ export class Sound {
     return false;
   }
 
-  private tone(f0: number, f1: number, dur: number, type: OscillatorType, vol: number, delay = 0, to?: AudioNode): void {
-    const ctx = this.ensure();
-    if (!ctx) return;
-    const dest = to || this.out(ctx);
-    const now = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(f0, now);
-    if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(28, f1), now + dur);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(vol, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc.connect(gain);
-    gain.connect(dest);
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
+  private tone(f0: number, f1: number, dur: number, type: OscillatorType, vol: number, delay = 0, prio = 1): void {
+    this.mix.tone(f0, Math.max(28, f1), dur, type, vol, delay, prio);
   }
 
   private noise(dur: number, freq: number, q: number, vol: number, delay = 0, type: BiquadFilterType = 'bandpass'): void {
-    const ctx = this.ensure();
-    if (!ctx) return;
-    const dest = this.out(ctx);
-    if (!this.hiss) return;
-    const now = ctx.currentTime + delay;
-    const src = ctx.createBufferSource();
-    src.buffer = this.hiss;
-    src.loop = true;
-    const filter = ctx.createBiquadFilter();
-    filter.type = type;
-    filter.frequency.value = freq;
-    filter.Q.value = q;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(dest);
-    src.start(now, Math.random() * 0.3);
-    src.stop(now + dur + 0.02);
+    this.mix.noise(freq, freq, dur, vol, type, delay, 1, q);
   }
 
   // --- La noche ---
@@ -166,40 +97,39 @@ export class Sound {
   // --- La música ---
   /** `level` de 0 a 1; cero la corta en seco (así se oye la parada de las sillas). */
   music(level: number, fast = false): void {
-    const ctx = this.ensure();
+    const ctx = this.mix.wake();
     if (!ctx) return;
-    this.out(ctx);
     this.tempo = fast ? 0.15 : 0.19;
     if (level === this.musicLevel) return;
     this.musicLevel = level;
-    const g = (this.musicGain as GainNode).gain;
-    g.cancelScheduledValues(ctx.currentTime);
-    g.setTargetAtTime(level, ctx.currentTime, level === 0 ? 0.015 : 0.12);
     if (level > 0 && !this.musicOn) {
       this.musicOn = true;
       this.nextNote = ctx.currentTime + 0.05;
       const pump = () => {
-        if (!this.musicOn || !this.ctx) return;
-        while (this.nextNote < this.ctx.currentTime + 0.25) this.playNote();
+        if (!this.musicOn) return;
+        // Si el juego se trabó, la música retoma desde ahora en vez de tocar de golpe todo lo atrasado.
+        if (this.nextNote < ctx.currentTime) this.nextNote = ctx.currentTime + 0.03;
+        while (this.nextNote < ctx.currentTime + 0.25) this.playNote(ctx);
         setTimeout(pump, 90);
       };
       pump();
-    } else if (level === 0) this.musicOn = false;
+    } else if (level === 0) {
+      this.musicOn = false;
+      this.mix.hush(MUSIC);
+    }
   }
 
-  private playNote(): void {
-    const ctx = this.ctx as AudioContext;
+  private playNote(ctx: AudioContext): void {
     const [n, len] = TUNE[this.noteIndex % TUNE.length];
-    const delay = Math.max(0, this.nextNote - ctx.currentTime);
-    const dest = this.musicGain as GainNode;
+    const delay = Math.max(0, this.nextNote - ctx.currentTime), lv = this.musicLevel;
     if (n > -50) {
       const f = 440 * 2 ** (n / 12);
-      this.tone(f, f, len * this.tempo * 0.92, 'square', 0.05, delay, dest);
-      this.tone(f * 2, f * 2, len * this.tempo * 0.5, 'triangle', 0.05, delay, dest);
+      this.tone(f, f, len * this.tempo * 0.92, 'triangle', 0.08 * lv, delay, MUSIC);
+      this.tone(f * 2, f * 2, len * this.tempo * 0.5, 'sine', 0.05 * lv, delay, MUSIC);
     }
     if (this.noteIndex % 2 === 0) {
       const b = 110 * 2 ** (BASS[(this.noteIndex >> 1) % BASS.length] / 12);
-      this.tone(b, b, this.tempo * 1.6, 'triangle', 0.12, delay, dest);
+      this.tone(b, b, this.tempo * 1.6, 'triangle', 0.12 * lv, delay, MUSIC);
     }
     this.nextNote += len * this.tempo;
     this.noteIndex++;

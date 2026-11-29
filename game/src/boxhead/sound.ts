@@ -1,5 +1,6 @@
 import { CLIPS, HZ } from '../assets/horda-clips';
 import bankUrl from '../assets/horda.wav?url';
+import { openAudio } from '../mezcla';
 import type { WeaponId } from './protocol';
 import type { Enemy } from './sim';
 
@@ -17,10 +18,9 @@ export class Sound {
 
   prepare(): void {
     if (!this.ctx) {
-      const AC = window.AudioContext || (window as unknown as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
-      if (!AC) return;
+      const ctx = openAudio();
+      if (!ctx) return;
       try {
-        const ctx = new AC();
         this.ctx = ctx;
         this.bus = ctx.createDynamicsCompressor();
         this.bus.threshold.value = -16; this.bus.ratio.value = 8;
