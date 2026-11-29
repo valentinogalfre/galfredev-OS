@@ -94,6 +94,10 @@ Algunas cosas que conviene respetar:
 - La pared del proyector es lenta. Apuntá a 30 cuadros por segundo con un WebView de Android 9
   (Chrome 67, por eso `target: 'chrome67'`). Probá con la pestaña limitada a 4× de CPU.
 - El celular puede ser cualquiera. Usá botones grandes y que todo entre acostado en 844×390.
+- La interfaz del celular es común a todos los juegos. La cabecera (logo, nombre del juego y
+  estado: Líder, Conectado o Sin conexión) sale de `cabecera()` en `game/src/ui/cabecera.ts`, y
+  los botones, cajas, campos y etiquetas de `game/src/ui/celular.css`. Importá esa hoja en tu
+  `phone.css` y dejá ahí solo lo propio del juego.
 - Nada de recursos de internet. El juego se sirve desde el proyector y la red puede no tener salida.
 - Si usás un modelo, un sonido o una tipografía de otro, que sea libre y anotalo en `game/CREDITS.md`.
 

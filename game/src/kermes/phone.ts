@@ -1,5 +1,6 @@
 /** El celular de Noche de Kermés: armás tu muñeco, apostás en secreto, jugás cada puesto y guardás tus premios. */
 import './phone.css';
+import { cabecera } from '../ui/cabecera';
 import { connect, type Link } from '../net/link';
 import { goFull, holdStill } from '../futbol/touch';
 import { drawAvatar, type Mood } from './avatar.ts';
@@ -96,8 +97,10 @@ function head(s: Wire | null, sub: string): string {
   const seat = me();
   const steps = s && s.phase !== 'lobby' && s.phase !== 'podium'
     ? `<div class="tramo">${Array.from({ length: s.rounds }, (_, i) => `<i class="${i < s.round ? 'ya' : i === s.round ? 'va' : ''}"></i>`).join('')}</div>` : '';
-  return `<header><div class="marca"><span class="tag">galfredev · ${esc(sub)}</span><b>Noche de Kerm<i>é</i>s</b></div>`
-    + `<div class="head-right">${seat && s && s.phase !== 'lobby' ? `<div class="fichas"><b>${seat.chips}</b><span>${seat.chips === 1 ? "ficha" : "fichas"}</span></div>` : ''}<button class="btn chico" data-act="menu">${menuOpen ? 'Cerrar' : 'Menú'}</button></div></header>${steps}`;
+  return cabecera({
+    juego: `Kermés · ${esc(sub)}`,
+    extra: `${seat && s && s.phase !== 'lobby' ? `<div class="fichas"><b>${seat.chips}</b><span>${seat.chips === 1 ? "ficha" : "fichas"}</span></div>` : ''}<button class="btn chico" data-act="menu">${menuOpen ? 'Cerrar' : 'Menú'}</button>`,
+  }) + steps;
 }
 
 function stepper(label: string, value: string, act: string, sub = ''): string {
@@ -232,7 +235,7 @@ function render(): void {
   let html: string;
   let sub = '';
   if (!myName) {
-    html = `<div class="screen entrada"><header><div class="marca"><span class="tag">galfredev · juntada</span><b>Noche de Kerm<i>é</i>s</b></div></header><div class="box cinta"><div class="title">¿Cómo te llamás?</div>`
+    html = `<div class="screen entrada">${cabecera({ juego: 'Noche de Kermés' })}<div class="box cinta"><div class="title">¿Cómo te llamás?</div>`
       + `<p class="nota">Con ese nombre el proyector guarda tu muñeco y todo lo que vayas desbloqueando.</p><div class="row"><input id="nombre" type="text" maxlength="14" autocomplete="off" placeholder="Tu nombre"><button class="btn on" data-act="name">Entrar</button></div></div></div>`;
   } else if (problem) {
     html = `<div class="screen">${head(null, 'sin entrar')}<div class="box espera">${esc(problem)}</div><button class="btn ancho" data-act="rename">Cambiar mi nombre</button></div>`;

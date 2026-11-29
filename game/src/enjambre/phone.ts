@@ -1,6 +1,6 @@
 /** El celular de Enjambre: un trackpad para moverse, dos botones y las cartas de mejora. */
 import './phone.css';
-import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
+import { cabecera, estadoDe } from '../ui/cabecera';
 import { connect } from '../net/link';
 import { goFull, holdStill } from '../futbol/touch';
 import { openGuide } from './guide';
@@ -196,14 +196,8 @@ function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
   const full = !seat && myId !== null;
   app.innerHTML = `
     <div class="screen">
-      <header>
-        <img src="${logoUrl}" alt="galfredev">
-        <div class="head-right">
-          ${fromRemote ? '<a class="back-remote" href="/">← Control</a>' : ''}
-          <span class="badge" style="color:${seat ? hex(seat.color) : 'var(--hueso)'}">${isLead ? 'Líder' : online ? 'Conectado' : 'Sin conexión'}</span>
-        </div>
-      </header>
-      <div class="cabeza"><div><span class="tag">Data Center 2.0 · cooperativo hasta 4</span><div class="title">Enjambre</div></div><button class="btn" id="guia">Guía</button></div>
+      ${cabecera({ juego: 'Data Center 2.0', estado: estadoDe(online, isLead), color: seat ? hex(seat.color) : undefined, volver: fromRemote })}
+      <div class="title-row"><div><span class="tag">Cooperativo · hasta 4</span><div class="title">Enjambre</div></div><button class="btn guide-btn" id="guia">Guía</button></div>
       ${full ? '<div class="box">La sala ya tiene cuatro jugadores. Mirá la partida desde el sillón.</div>' : ''}
       ${ended ? `
         <div class="box">

@@ -1,5 +1,5 @@
 import './style.css';
-import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
+import { cabecera, estadoDe } from '../ui/cabecera';
 import { decodeFrame } from '../net/frame';
 import { connect, type Link } from '../net/link';
 import { MODELS, type Command, type FromRoom, type Mine, type Shared, type Wish } from '../net/protocol';
@@ -103,7 +103,7 @@ function stage(state: Shared): void {
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const head = () => `<header><img src="${logoUrl}" alt="galfredev"><span class="tag ${online ? 'up' : ''}"><i></i>${online ? 'Conectado' : 'Sin conexión'}</span></header>`;
+const head = () => cabecera({ juego: 'Carrera', estado: estadoDe(online, false) });
 const command = (c: Command | Wish) => link?.send({ t: 'cmd', d: c });
 
 function join(name: string): void {

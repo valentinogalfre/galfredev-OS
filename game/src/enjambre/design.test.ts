@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const read = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
 const tokens = read('./tokens.css');
-const sheets = ['wall.css', 'phone.css'].map((name) => ({ name, css: read(`./${name}`).replace(/\/\*[\s\S]*?\*\//g, '') }));
+const sheets = ['wall.css', 'phone.css', '../ui/celular.css'].map((name) => ({ name, css: read(`./${name}`).replace(/\/\*[\s\S]*?\*\//g, '') }));
 const sources = ['wall.ts', 'phone.ts'].map((name) => ({ name, code: read(`./${name}`) }));
 const TIMES = ['.08s', '.12s', '.16s', '.25s', '.45s', '.7s'];
 
@@ -71,7 +71,7 @@ test('diseño - en la pared nada se escribe más chico que 12 px', () => {
 });
 
 test('diseño - en el celular todo lo que se toca mide 44 px o más', () => {
-  const css = sheets[1].css;
+  const css = sheets[1].css + sheets[2].css;
   for (const sel of ['.btn', '.wep-btn']) {
     const rule = new RegExp(`\\${sel} \\{[^}]*height: (\\d+)px`).exec(css);
     assert.ok(rule && Number(rule[1]) >= 44, sel);

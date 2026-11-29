@@ -1,5 +1,5 @@
 import './phone.css';
-import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
+import { cabecera, estadoDe } from '../ui/cabecera';
 import { connect, type Link } from '../net/link';
 import { KITS, cleanAvatar, type Command, type FromRoom, type Shared, type Team, type Wish } from './protocol';
 import { goFull, holdStill } from './touch';
@@ -69,7 +69,7 @@ const STICK_PX: Record<PadPrefs['stickSize'], { ring: number; knob: number; reac
 };
 const KICK_PX: Record<PadPrefs['kickSize'], number> = { s: 112, m: 140, l: 168 };
 
-const head = () => `<header><img src="${logoUrl}" alt="galfredev"><div class="head-right">${fromRemote ? '<a class="back-remote" href="/">← Control</a>' : ''}<span class="tag ${online ? 'up' : ''}"><i></i>${online ? 'Conectado' : 'Sin conexión'}</span></div></header>`;
+const head = () => cabecera({ juego: 'Picadito', estado: estadoDe(online, false), volver: fromRemote });
 const command = (c: Command | Wish) => link?.send({ t: 'cmd', d: c });
 
 function join(name: string): void {
