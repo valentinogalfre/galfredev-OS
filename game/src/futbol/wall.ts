@@ -1,7 +1,7 @@
 import './wall.css';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
-import { SPONSORS, drawSponsorBoard } from '../sponsors';
+import { SPONSORS, drawSponsorBoard, onGalleryReady } from '../sponsors';
 import { BALL, FIELDS, Match, PLAYER, TICK, type Disc, type Field } from './sim';
 import { GOALS, KITS, MINUTES, TEMPOS, cleanAvatar, type Command, type FromRoom, type Phase, type Seat, type Shared, type Team, type Wish } from './protocol';
 import { Whistle } from './sound';
@@ -280,11 +280,17 @@ function drawField(): void {
   roundRect(c, -ow, -oh, ow * 2, oh * 2, 18);
   c.fill();
   // Vallas de sponsors tech/IA alrededor del estadio (pintadas una vez en el fondo: 0 FPS).
+  c.fillStyle = '#19472e';
+  for (const side of [-1, 1]) for (let i=0;i<28;i++) {
+    const x = (i-13.5)*f.w/16, y = side*(oh-4) + (i%3)-1;
+    c.beginPath(); c.arc(x,y-2,2.2,0,Math.PI*2); c.fill();
+    c.fillRect(x-3,y,6,3);
+  }
   const boardCount = 6, bw = (f.w * 1.92) / boardCount, bh = Math.max(18, f.margin * 0.44);
   for (let i = 0; i < boardCount; i++) {
     const bx = -f.w * 0.96 + i * bw + 4;
     drawSponsorBoard(c, SPONSORS[i % SPONSORS.length], bx, -f.h - bh - 8, bw - 8, bh, 0.92);
-    drawSponsorBoard(c, SPONSORS[(i + 3) % SPONSORS.length], bx, f.h + 8, bw - 8, bh, 0.92);
+    drawSponsorBoard(c, SPONSORS[(i + boardCount) % SPONSORS.length], bx, f.h + 8, bw - 8, bh, 0.92);
   }
   const stripes = 10, sw = (f.w * 2) / stripes;
   for (let i = 0; i < stripes; i++) {
@@ -749,3 +755,5 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+onGalleryReady(drawField);

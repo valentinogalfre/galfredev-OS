@@ -1,65 +1,67 @@
+import { CLIPS, HZ } from '../assets/horda-clips';
+import bankUrl from '../assets/horda.wav?url';
 import type { WeaponId } from './protocol';
+import type { Enemy } from './sim';
 
-/** Sonidos arcade retro para Boxhead por Web Audio (sin archivos externos). */
+type Clip = keyof typeof CLIPS;
+type Group = 'shots' | 'death' | 'boom' | 'foley';
+
 export class Sound {
-  private ctx: AudioContext | null = null;
-  muted = false;
+  private ctx?: AudioContext;
+  private bus?: DynamicsCompressorNode;
+  private bank?: AudioBuffer;
+  private active = { shots: 0, death: 0, boom: 0, foley: 0 };
+  private last: Partial<Record<Clip, number>> = {};
+  private deathAt = -1;
+  private voice = 0;
 
-  private ensure(): AudioContext | null {
-    if (this.muted) return null;
+  prepare(): void {
     if (!this.ctx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return null;
+      const AC = window.AudioContext || (window as unknown as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
+      if (!AC) return;
       try {
-        this.ctx = new AC();
-      } catch {
-        return null;
-      }
+        const ctx = new AC();
+        this.ctx = ctx;
+        this.bus = ctx.createDynamicsCompressor();
+        this.bus.threshold.value = -16; this.bus.ratio.value = 8;
+        this.bus.connect(ctx.destination);
+        void fetch(bankUrl).then(r => {
+          if (!r.ok) throw Error('audio');
+          return r.arrayBuffer();
+        }).then(bytes => ctx.decodeAudioData(bytes, buffer => { this.bank=buffer; }, () => {})).catch(() => {});
+      } catch { return; }
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => undefined);
-    return this.ctx;
+    if (this.ctx.state==='suspended') void this.ctx.resume().catch(() => {});
   }
 
-  private tone(f0: number, f1: number, dur: number, type: OscillatorType, vol: number): void {
-    const ctx = this.ensure();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(f0, now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(28, f1), now + dur);
-    gain.gain.setValueAtTime(vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + dur + 0.01);
+  private play(key: Clip, group: Group, volume: number, pitch=1): void {
+    const ctx=this.ctx;
+    if (!ctx || ctx.state!=='running' || !this.bank || !this.bus) return;
+    const now=ctx.currentTime, prev=this.last[key], cap=group==='shots' ? 5 : 2;
+    if (this.active[group]>=cap || (prev!==undefined && now-prev<(group==='boom' ? .085 : .027))) return;
+    this.last[key]=now;
+    const source=ctx.createBufferSource(), gain=ctx.createGain();
+    const [start,length]=CLIPS[key];
+    source.buffer=this.bank; source.playbackRate.value=pitch*(.97+Math.random()*.06);
+    gain.gain.value=volume; source.connect(gain); gain.connect(this.bus);
+    this.active[group]++;
+    source.onended=()=>{ this.active[group]--; source.disconnect(); gain.disconnect(); };
+    source.start(now,start/HZ,length/HZ);
   }
 
-  shot(w: WeaponId): void {
-    if (w === 'uzi') this.tone(360, 120, 0.045, 'square', 0.08);
-    else if (w === 'shotgun') this.tone(170, 48, 0.14, 'sawtooth', 0.16);
-    else if (w === 'rocket') this.tone(240, 80, 0.18, 'sawtooth', 0.14);
-    else if (w === 'railgun') this.tone(980, 190, 0.18, 'triangle', 0.15);
-    else if (w === 'barrel' || w === 'wall' || w === 'mine') this.tone(200, 140, 0.06, 'sine', 0.09);
-    else this.tone(420, 140, 0.07, 'square', 0.1);
+  shot(w: WeaponId): void { this.play(w,'shots',w==='uzi' ? .28 : .46); }
+  boom(radius: number): void { this.play('boom','boom',.68,radius>120 ? .87 : 1.07); }
+  death(kind: Enemy['kind']): void {
+    const now=this.ctx?.currentTime ?? 0;
+    if(now-this.deathAt<.11) return;
+    this.deathAt=now;
+    const big=kind==='boss' || kind==='bloater';
+    this.play(big ? 'groan2' : this.voice++%2 ? 'groan0' : 'groan1','death',.50,
+      big ? .84 : kind==='runner' ? 1.15 : 1);
   }
-
-  boom(): void {
-    this.tone(130, 32, 0.32, 'sawtooth', 0.2);
-  }
-
-  dash(): void {
-    this.tone(280, 620, 0.09, 'triangle', 0.09);
-  }
-
-  pickup(): void {
-    this.tone(520, 920, 0.12, 'triangle', 0.11);
-  }
-
-  wave(): void {
-    this.tone(440, 660, 0.14, 'triangle', 0.13);
-    setTimeout(() => this.tone(660, 880, 0.22, 'triangle', 0.13), 120);
-  }
+  dash(): void { this.play('dash','foley',.23); }
+  pickup(): void { this.play('latch','foley',.35); }
+  inbound(): void { this.play('chute','foley',.33,.76); }
+  land(): void { this.play('land','foley',.56,.91); }
+  wave(): void { this.play('latch','foley',.42,.78); }
 }

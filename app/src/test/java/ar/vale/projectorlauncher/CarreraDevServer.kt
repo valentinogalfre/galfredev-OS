@@ -2,6 +2,7 @@ package ar.vale.projectorlauncher
 
 import ar.vale.projectorlauncher.carrera.Carrera
 import ar.vale.projectorlauncher.carrera.CarreraActivity
+import ar.vale.projectorlauncher.carrera.CarreraFiles
 import ar.vale.projectorlauncher.remote.HttpResponse
 import ar.vale.projectorlauncher.remote.Pairing
 import ar.vale.projectorlauncher.remote.RemoteServer
@@ -15,12 +16,12 @@ import java.io.File
  */
 fun main(args: Array<String>) {
     val dist = File(args.getOrElse(0) { "game/dist" }).canonicalFile
-    val types = mapOf("html" to "text/html; charset=utf-8", "js" to "text/javascript", "css" to "text/css", "svg" to "image/svg+xml", "ttf" to "font/ttf", "glb" to "model/gltf-binary", "wav" to "audio/wav")
     val carrera = Carrera()
     val router = Router(Pairing("t".repeat(48), {}), FakeDevice(), race = carrera::serve) { path ->
         val file = File(dist, path.removePrefix("/carrera/")).canonicalFile
-        if (!path.startsWith("/carrera/") || !file.startsWith(dist) || !file.isFile) null
-        else HttpResponse(200, types[file.extension] ?: "application/octet-stream", bytes = file.readBytes(), policy = HttpResponse.GAME_POLICY)
+        val type = CarreraFiles.TYPES[file.extension]
+        if (!path.startsWith("/carrera/") || !file.startsWith(dist) || !file.isFile || type == null) null
+        else HttpResponse(200, type, bytes = file.readBytes(), policy = HttpResponse.GAME_POLICY)
     }
     val port = RemoteServer(router).start()
     val room = carrera.open()

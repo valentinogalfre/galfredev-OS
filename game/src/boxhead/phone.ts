@@ -1,3 +1,4 @@
+import { weaponSprite } from './armory';
 import './phone.css';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
@@ -111,6 +112,11 @@ function updatePlayHud(): void {
     fill.style.background = seat.downed ? '#ff9f1c' : seat.hp > 40 ? '#7dff6b' : '#ff5555';
   }
   const wepName = document.getElementById('wep-name');
+  const icon = document.getElementById('wep-icon');
+  if (icon && icon.dataset.weapon !== seat.weapon) {
+    icon.textContent = ''; icon.appendChild(weaponSprite(seat.weapon));
+    icon.dataset.weapon = seat.weapon;
+  }
   if (wepName) {
     const spec = WEAPON_BY_ID[seat.weapon];
     wepName.textContent = `${spec.name}${seat.ammo >= 0 ? ` (${seat.ammo})` : ' ∞'}`;
@@ -178,6 +184,7 @@ function render(force: boolean): void {
           </div>
           <div class="wep-bar">
             <button class="wep-btn" id="wep-prev">‹</button>
+            <span id="wep-icon" aria-hidden="true"></span>
             <div class="wep-name" id="wep-name">${spec.name}${seat && seat.ammo >= 0 ? ` (${seat.ammo})` : ' ∞'}</div>
             <button class="wep-btn" id="wep-next">›</button>
           </div>
@@ -198,6 +205,7 @@ function render(force: boolean): void {
       </div>
       ${menuOpen ? renderMenu(isLead) : ''}`;
 
+    updatePlayHud();
     bindPlayControls();
     bindMenu(isLead);
     return;
@@ -243,12 +251,18 @@ function render(force: boolean): void {
           <div><b>ESQUIVE</b> Impulso rápido sin daño</div>
           <div><b>BARRIL</b> Planta barril o tira granada</div>
           <div><b>‹ / ›</b> Cambia de arma</div>
+          <div><b>CÁPSULA</b> Esperá el aterrizaje y acercate para recargar y curarte.</div>
         </div>
         <div class="row">
           <button class="btn ${!lefty ? 'on' : ''}" id="hand-r">Diestro</button>
           <button class="btn ${lefty ? 'on' : ''}" id="hand-l">Zurdo</button>
           <button class="btn ${vibeOn ? 'on' : ''}" id="vibe-tog">Vibración: ${vibeOn ? 'Sí' : 'No'}</button>
         </div>
+        <details style="margin-top:8px"><summary>Créditos de sonido</summary>
+          Disparos: Gunshot Sounds, © 2009 Vincent Sevedge (Tabasco), CC BY 3.0
+          (creativecommons.org/licenses/by/3.0/); recortes, mezcla y conversión a mono.
+          Voces: artisticdude. Explosiones: Iwan Gabovitch. Foley: qubodup, magnuswaker, seth-m y strexet.
+        </details>
       </div>
 
       ${isLead && shared.phase === 'lobby' ? `

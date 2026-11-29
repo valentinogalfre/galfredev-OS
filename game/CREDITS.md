@@ -33,3 +33,20 @@ python3 tools/car/adaptar.py bajado.glb src/assets/car-deportivo.glb
 
 Las grabaciones de `src/assets/sonido.wav` son de freesound.org, en dominio público (CC0 1.0). La lista y cómo
 rehacer el archivo están en `tools/sonido/LEEME.md`.
+
+**Boxhead: Horda.** Banco mono local de 24 kHz, recortado, mezclado y normalizado para el parlante del proyector:
+
+- [Gunshot Sounds](https://opengameart.org/content/gunshot-sounds), © 2009 Vincent Sevedge (Tabasco). La ficha indica CC0 pero el ZIP incluye **[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)**. Conservamos la atribución, también visible en la sala del celular. Cuatro fragmentos adaptados, no ráfagas pregrabadas.
+- Voces de [Zombies Sound Pack](https://opengameart.org/content/zombies-sound-pack), artisticdude, CC0.
+- [Synthesized explosion](https://opengameart.org/content/synthesized-explosion) y [Dull explosion](https://opengameart.org/content/dull-explosion), Iwan Gabovitch (qubodup), CC0. Capas con el ripio, aire y metal del banco de Carrera.
+- Para regenerar: guardar `sounds.zip`, `zombies.zip`, `synthetic_explosion_1.flac` y `explosion_dull.flac` de esas fichas en una carpeta y, desde `game`, ejecutar `python3 tools/sonido/horda.py CARPETA`. No se descargan archivos durante la compilación ni al jugar.
+
+### Galería tech de la Juntada
+
+Ambientación de fans, no patrocinio ni afiliación. El atlas local conserva la rotulación de cada marca; los logos y marcas siguen siendo de sus respectivos titulares. No se cargan recursos remotos al jugar.
+
+- [Claude](https://claude.com/), [Grok](https://grok.com/) y [Devin](https://devin.ai/): artes vectoriales de las cabeceras oficiales.
+- [Supabase](https://supabase.com/brand-assets) y [Vercel, Next.js, Turborepo](https://vercel.com/geist/brands): logotipos de los kits oficiales.
+- Codex: [símbolo de OpenAI](https://developers.openai.com/images/codex/icons/app-homepage-logo.svg) y [rotulación de la página oficial](https://images.ctfassets.net/8su2tbn87fck/1AFmJlFiOIpmqlLkWyw9oR/2a2e9319ad785a14078b6c6e5f650269/codex-og-image.png).
+- [Godot Engine](https://godotengine.org/press/): logo de Andrea Calabró, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Conversión a mapa de bits.
+- galfredev: archivo del kit de marca del propio launcher.
