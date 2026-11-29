@@ -3,7 +3,7 @@
  * decide todo lo demás. No dibuja nada; lo que hay para mostrar sale por [events].
  */
 import {
-  CONTRACT_BONUS, DIFFICULTIES, HEROES, ITEMS, ITEM_MAX, MAX_ITEMS, MAX_PLAYERS, MAX_SKILLS, RARITIES, SKILLS, SKILL_MAX,
+  CONTRACT_BONUS, DIFFICULTIES, HEROES, INCIDENTS, ITEMS, ITEM_MAX, MAX_ITEMS, MAX_PLAYERS, MAX_SKILLS, RARITIES, SKILLS, SKILL_MAX, gemTier,
   type Card, type Difficulty, type HeroId, type ItemId, type SkillId,
 } from './protocol.ts';
 import {
@@ -27,8 +27,9 @@ const QUOTA = [240, 340, 440, 60];
 const SECTOR_LIMIT = 240;
 const PICK_TIME = 14;
 
-export type EnemyKind = 'bug' | 'acaro' | 'glitch' | 'gusano' | 'troyano' | 'dorado' | 'null' | 'leak' | 'nodo' | 'kernel';
-export const KINDS: readonly EnemyKind[] = ['bug', 'acaro', 'glitch', 'gusano', 'troyano', 'dorado', 'null', 'leak', 'nodo', 'kernel'];
+export type EnemyKind = 'bug' | 'acaro' | 'glitch' | 'gusano' | 'troyano' | 'dorado' | 'daemon' | 'overflow' | 'null' | 'leak' | 'nodo' | 'kernel' | 'loop' | 'gc' | 'ransom';
+export const KINDS: readonly EnemyKind[] = ['bug', 'acaro', 'glitch', 'gusano', 'troyano', 'dorado', 'daemon', 'overflow', 'null', 'leak', 'nodo', 'kernel', 'loop', 'gc', 'ransom'];
+const IS_BOSS: { [k: string]: boolean } = { null: true, leak: true, nodo: true, kernel: true, loop: true, gc: true, ransom: true };
 
 interface KindSpec { hp: number; speed: number; dmg: number; r: number; xp: number }
 const SPEC: Record<EnemyKind, KindSpec> = {
@@ -38,10 +39,15 @@ const SPEC: Record<EnemyKind, KindSpec> = {
   gusano: { hp: 90, speed: 2.0, dmg: 10, r: 0.85, xp: 5 },
   troyano: { hp: 18, speed: 4.4, dmg: 12, r: 0.5, xp: 2 },
   dorado: { hp: 120, speed: 6.2, dmg: 0, r: 0.6, xp: 60 },
-  null: { hp: 3200, speed: 3.4, dmg: 14, r: 2.0, xp: 40 },
+  daemon: { hp: 70, speed: 0.9, dmg: 4, r: 0.7, xp: 6 },
+  overflow: { hp: 30, speed: 3.0, dmg: 6, r: 0.55, xp: 3 },
+  loop: { hp: 3400, speed: 5, dmg: 13, r: 2.0, xp: 40 },
+  gc: { hp: 4600, speed: 3.1, dmg: 14, r: 2.4, xp: 50 },
+  ransom: { hp: 3000, speed: 0, dmg: 14, r: 2.0, xp: 50 },
+  null: { hp: 3600, speed: 3.4, dmg: 14, r: 2.0, xp: 40 },
   leak: { hp: 1500, speed: 2.6, dmg: 12, r: 2.4, xp: 14 },
   nodo: { hp: 190, speed: 0, dmg: 14, r: 1.2, xp: 10 },
-  kernel: { hp: 8500, speed: 2.8, dmg: 16, r: 2.8, xp: 80 },
+  kernel: { hp: 9500, speed: 2.8, dmg: 16, r: 2.8, xp: 80 },
 };
 
 export interface Enemy {
@@ -63,6 +69,10 @@ export interface Enemy {
   /** El reloj de la mecánica especial de jefes y minijefes. */
   aux: number;
   shielded: boolean;
+  /** Qué minijefe es (índice en `MINIS`), o -1. */
+  mini: number;
+  /** Adónde va a caer: lo usan los que se teletransportan. */
+  tx: number; ty: number;
 }
 
 /** `pow` es el daño extra que le fueron sumando las cartas raras; `contract`, si además tiene el objeto de su sponsor. */
@@ -93,12 +103,16 @@ export interface Shot {
 /** Una zona de peligro: avisa en el piso durante `t` segundos y después explota. */
 export interface Hazard { alive: boolean; x: number; y: number; r: number; t: number; total: number; dmg: number }
 export const MAX_HAZARDS = 20;
-/** Los minijefes: uno por sector, cada uno con su maña. */
+/** Los minijefes: sale uno al azar, cada uno con su maña. */
 export const MINIS: readonly { kind: EnemyKind; name: string; hint: string }[] = [
   { kind: 'bug', name: 'STACK OVERFLOW', hint: 'Salta y aplasta: salgan del círculo' },
   { kind: 'acaro', name: 'RACE CONDITION', hint: 'Rápido y tira en abanico' },
   { kind: 'gusano', name: 'FORK BOMB', hint: 'Al morir se multiplica' },
   { kind: 'glitch', name: 'ZERO DAY', hint: 'Anillos de tiros y zonas marcadas' },
+  { kind: 'troyano', name: 'PHISHING', hint: 'Aparece donde marca el piso' },
+  { kind: 'gusano', name: 'MEMORY HOG', hint: 'Te tironea hacia él y suelta un anillo' },
+  { kind: 'glitch', name: 'SPAGHETTI CODE', hint: 'Marca una fila de explosiones hacia vos' },
+  { kind: 'bug', name: 'CRYPTOMINER', hint: 'Embiste y deja el piso minado' },
 ];
 export interface FoeShot { alive: boolean; x: number; y: number; vx: number; vy: number; life: number; dmg: number }
 /** kind: 0 experiencia, 1 vida. */
@@ -148,6 +162,8 @@ export class EnjambreSim {
   sectorKills = 0;
   sectorTime = 0;
   bossUp = false;
+  /** Segundos que lleva la pelea con el jefe. Pasados los 150 se recalienta y cada golpe le duele más. */
+  bossClock = 0;
   /** Jugando solo no hay quien te levante: un respaldo por sector te salva una vez. */
   backup = 0;
   secrets = 0;
@@ -165,6 +181,12 @@ export class EnjambreSim {
   private nextId = 1;
   private pendingPicks: ('nivel' | 'cofre' | 'token')[] = [];
   private spawnBank = 0;
+  /** Qué jefe despierta en cada sector: uno de dos, al azar. */
+  bossKinds: EnemyKind[];
+  /** El incidente del sector (índice en `INCIDENTS`), o -1. */
+  incident = -1;
+  private incidentT = 6;
+  private lastMini = -1;
   private eliteT = 50;
   private surgeT = 75;
   private goldT = 40;
@@ -184,13 +206,15 @@ export class EnjambreSim {
     this.map = buildMap();
     this.difficulty = difficulty;
     this.rng = mulberry32(seed);
+    const coin = mulberry32(seed ^ 0x5eed);
+    this.bossKinds = [coin() < 0.5 ? 'null' : 'loop', coin() < 0.5 ? 'leak' : 'gc', coin() < 0.5 ? 'nodo' : 'ransom', 'kernel'];
     const diff = DIFFICULTIES.find((d) => d.id === difficulty) ?? DIFFICULTIES[0];
     const list = seeds.slice(0, MAX_PLAYERS);
     this.hpMul = diff.hp * (1 + 0.35 * (list.length - 1));
     this.dmgMul = diff.dmg;
     this.backup = list.length === 1 ? 1 : 0;
     for (let i = 0; i < MAX_ENEMIES; i++) {
-      this.enemies.push({ alive: false, id: 0, kind: 'bug', x: 0, y: 0, vx: 0, vy: 0, hp: 0, maxHp: 0, r: 0, speed: 0, dmg: 0, elite: false, boss: false, mark: 0, markAmp: 0, slow: 0, stun: 0, orbCd: 0, auraCd: 0, biteCd: 0, shootCd: 0, flash: 0, t: 0, aux: 0, mode: 0, gen: 0, shielded: false });
+      this.enemies.push({ alive: false, id: 0, kind: 'bug', x: 0, y: 0, vx: 0, vy: 0, hp: 0, maxHp: 0, r: 0, speed: 0, dmg: 0, elite: false, boss: false, mark: 0, markAmp: 0, slow: 0, stun: 0, orbCd: 0, auraCd: 0, biteCd: 0, shootCd: 0, flash: 0, t: 0, aux: 0, mode: 0, gen: 0, shielded: false, mini: -1, tx: 0, ty: 0 });
     }
     for (let i = 0; i < MAX_SHOTS; i++) this.shots.push({ alive: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, dmg: 0, r: 0, pierce: 0, kind: 0, owner: 0, target: -1, last: 0, flags: 0 });
     for (let i = 0; i < MAX_FOE_SHOTS; i++) this.foeShots.push({ alive: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, dmg: 0 });
@@ -294,6 +318,7 @@ export class EnjambreSim {
     }
     this.time += dt;
     this.sectorTime += dt;
+    this.bossClock = this.bossUp ? this.bossClock + dt : 0;
     this.movePlayers(dt);
     this.centroid();
     this.fieldT -= dt;
@@ -489,8 +514,9 @@ export class EnjambreSim {
       const e = this.enemies[i];
       if (e.alive) continue;
       const s = SPEC[kind];
-      const boss = kind === 'null' || kind === 'leak' || kind === 'nodo' || kind === 'kernel';
-      const scale = (1 + 0.55 * this.sector + this.time / 240) * this.hpMul * (elite ? 6 : 1);
+      const boss = !!IS_BOSS[kind];
+      const inc = this.incidentId();
+      const scale = (1 + 0.55 * this.sector + this.time / 240) * this.hpMul * (elite ? 6 : 1) * (inc === 'densidad' ? 0.8 : inc === 'blindaje' ? 1.3 : 1);
       e.alive = true;
       e.id = this.nextId++;
       e.kind = kind;
@@ -498,12 +524,12 @@ export class EnjambreSim {
       e.maxHp = Math.round(s.hp * (boss ? this.hpMul * (1 + 0.25 * this.sector) * (1 + 0.2 * (this.players.length - 1)) : kind === 'dorado' ? this.hpMul : scale));
       e.hp = e.maxHp;
       e.r = s.r * (elite ? 1.5 : 1);
-      e.speed = s.speed;
+      e.speed = s.speed * (inc === 'overclock' && !boss ? 1.2 : 1);
       e.dmg = s.dmg * (1 + 0.25 * this.sector) * (1 + 0.07 * (this.players.length - 1)) * (elite ? 1.3 : 1);
       e.elite = elite; e.boss = boss;
       e.mark = 0; e.markAmp = 0; e.slow = 0; e.stun = 0;
       e.orbCd = 0; e.auraCd = 0; e.biteCd = 0; e.shootCd = 1 + this.rng() * 2;
-      e.flash = 0; e.t = 0; e.aux = 0; e.mode = 0; e.gen = 0; e.shielded = false;
+      e.flash = 0; e.t = 0; e.aux = 0; e.mode = 0; e.gen = 0; e.shielded = false; e.mini = -1; e.tx = x; e.ty = y;
       this.enemyCount++;
       return e;
     }
@@ -531,8 +557,12 @@ export class EnjambreSim {
   private direct(dt: number): void {
     const s = this.sector;
     const n = this.players.length;
+    if (this.incidentId() === 'ddos' && !this.bossUp) {
+      this.incidentT -= dt;
+      if (this.incidentT <= 0) { this.incidentT = 6.5; this.zoneAll(2.6, 1.3, 9 * (1 + 0.25 * s)); }
+    }
     if (!this.bossUp && (this.sectorKills >= this.quota() || this.sectorTime > (s === 3 ? 45 : SECTOR_LIMIT))) this.wakeBoss();
-    const rate = (0.9 + s * 0.7 + Math.min(2.4, this.sectorTime / 60) + Math.min(1, this.time / 60) * 0.5) * (1 + 0.45 * (n - 1)) * (this.bossUp ? 0.4 : 1);
+    const rate = (0.9 + s * 0.7 + Math.min(2.4, this.sectorTime / 60) + Math.min(1, this.time / 60) * 0.5) * (1 + 0.45 * (n - 1)) * (this.bossUp ? 0.4 : 1) * (this.incidentId() === 'densidad' ? 1.35 : 1);
     this.spawnBank += rate * dt;
     const cap = Math.min(MAX_ENEMIES - 24, 60 + s * 25 + n * 12);
     while (this.spawnBank >= 1) {
@@ -546,17 +576,23 @@ export class EnjambreSim {
       else if (roll < 0.34 && this.time > 25) kind = 'glitch';
       else if (s >= 1 && roll < 0.42) kind = 'troyano';
       else if (s >= 2 && roll < 0.5) kind = 'gusano';
+      else if (roll < 0.57 && (s >= 1 || this.sectorTime > 110) && this.countOf('overflow') < 3 + s * 2) kind = 'overflow';
+      else if (s >= 1 && roll < 0.61 && this.countOf('daemon') < 3) kind = 'daemon';
       else if (s === 0 && roll > 0.9 && this.time > 40) kind = 'acaro';
       this.spawn(kind, at.x, at.y);
     }
     this.eliteT -= dt;
     if (this.eliteT <= 0 && !this.bossUp) {
-      this.eliteT = 55;
+      this.eliteT = this.incidentId() === 'fiebre' ? 38 : 55;
       const at = this.spawnSpot();
       if (at) {
-        const mini = MINIS[s];
+        let pick = Math.floor(this.rng() * MINIS.length);
+        if (pick === this.lastMini) pick = (pick + 1) % MINIS.length;
+        this.lastMini = pick;
+        const mini = MINIS[pick];
         const e = this.spawn(mini.kind, at.x, at.y, true);
         if (e) {
+          e.mini = pick;
           // Un ácaro o un glitch inflados seis veces siguen siendo poca cosa: los minijefes parten de una vida pareja.
           e.maxHp = Math.round(Math.max(e.maxHp, 260 * (1 + 0.55 * s) * this.hpMul));
           e.hp = e.maxHp;
@@ -577,7 +613,7 @@ export class EnjambreSim {
     }
     this.goldT -= dt;
     if (this.goldT <= 0) {
-      this.goldT = 95;
+      this.goldT = this.incidentId() === 'fiebre' ? 45 : 95;
       const at = this.spawnSpot();
       if (at) {
         this.spawn('dorado', at.x, at.y);
@@ -586,20 +622,47 @@ export class EnjambreSim {
     }
   }
 
+  private countOf(kind: EnemyKind): number {
+    let n = 0;
+    for (let i = 0; i < MAX_ENEMIES; i++) if (this.enemies[i].alive && this.enemies[i].kind === kind) n++;
+    return n;
+  }
+
+  incidentId(): string {
+    return this.incident >= 0 ? INCIDENTS[this.incident].id : '';
+  }
+
+  /** Las tres llaves del Ransomware: mientras quede una, no se lo puede tocar. */
+  private spawnKeys(e: Enemy): void {
+    const base = this.rng() * Math.PI * 2;
+    for (let k = 0; k < 3; k++) {
+      const a = base + (k / 3) * Math.PI * 2;
+      let d = 8;
+      while (d > 2 && blocked(this.map, e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, 1.2)) d -= 1.5;
+      const key = this.spawn('nodo', e.x + Math.cos(a) * d, e.y + Math.sin(a) * d);
+      if (key) { key.gen = 10 + k; key.maxHp = Math.round(key.maxHp * 0.8); key.hp = key.maxHp; key.shootCd = 1.5 + k * 0.6; }
+    }
+    e.shielded = true;
+  }
+
   private wakeBoss(): void {
     const s = this.sector;
     const at = this.map.boss[s];
+    const kind = this.bossKinds[s];
     this.bossUp = true;
-    if (s === 0) this.spawn('null', at.x, at.y);
-    else if (s === 1) this.spawn('leak', at.x, at.y);
-    else if (s === 2) {
+    if (kind !== 'nodo') {
+      const e = this.spawn(kind, at.x, at.y);
+      if (e && kind === 'ransom') { e.aux = 4; this.spawnKeys(e); }
+      if (e && kind === 'gc') e.aux = 5;
+      if (e && kind === 'loop') e.aux = 5;
+    } else {
       for (let k = 0; k < 5; k++) {
         const a = (k / 5) * Math.PI * 2;
         const e = this.spawn('nodo', at.x + Math.cos(a) * 6, at.y + Math.sin(a) * 6);
         if (e) { e.gen = k; e.shielded = k !== 0; e.shootCd = 1 + k * 0.45; }
       }
-    } else this.spawn('kernel', at.x, at.y);
-    this.emit({ t: 'boss', k: ['null', 'leak', 'nodo', 'kernel'][s], x: at.x, y: at.y });
+    }
+    this.emit({ t: 'boss', k: kind, x: at.x, y: at.y });
   }
 
   private nearestPlayer(x: number, y: number): Player | null {
@@ -642,6 +705,31 @@ export class EnjambreSim {
           if (dist < 8) speed = 0;
           if (e.shootCd <= 0) { e.shootCd = 2.4; this.foeShoot(e.x, e.y, ax * 7, ay * 7, 8); }
         }
+      } else if (e.kind === 'daemon') {
+        e.shootCd -= dt;
+        if (dist < 16 && e.shootCd <= 0 && this.enemyCount < MAX_ENEMIES - 30) {
+          e.shootCd = 5;
+          this.emit({ t: 'spark', x: e.x, y: e.y, c: 5 });
+          for (let k = 0; k < 2; k++) {
+            const a = this.rng() * Math.PI * 2;
+            if (!blocked(this.map, e.x + Math.cos(a) * 1.2, e.y + Math.sin(a) * 1.2, 0.4)) this.spawn('acaro', e.x + Math.cos(a) * 1.2, e.y + Math.sin(a) * 1.2);
+          }
+        }
+      } else if (e.kind === 'overflow') {
+        // El ariete: se planta, avisa con una línea y embiste derecho.
+        e.aux -= dt;
+        if (e.mode === 0 && dist < 9 && e.aux <= 0) {
+          e.mode = 1; e.t = 0.7; e.vx = ax; e.vy = ay;
+          this.emit({ t: 'tele', x: e.x, y: e.y, x2: e.x + ax * 8, y2: e.y + ay * 8 });
+        } else if (e.mode === 1) {
+          speed = 0;
+          e.t -= dt;
+          if (e.t <= 0) { e.mode = 2; e.t = 0.55; }
+        } else if (e.mode === 2) {
+          speed = 12;
+          e.t -= dt;
+          if (e.t <= 0) { e.mode = 0; e.aux = 3.5; }
+        }
       } else if (e.kind === 'troyano' && dist < 1.6) {
         this.emit({ t: 'boom', x: e.x, y: e.y, r: 2.5, c: 1 });
         for (let j = 0; j < this.players.length; j++) {
@@ -651,7 +739,7 @@ export class EnjambreSim {
         this.kill(e, -1);
         continue;
       }
-      if (e.boss && (e.kind === 'null' || e.kind === 'kernel') && e.mode === 2) { ax = e.vx; ay = e.vy; }
+      if ((e.boss && (e.kind === 'null' || e.kind === 'kernel' || e.kind === 'loop') || e.kind === 'overflow' || e.mini === 7) && e.mode === 2) { ax = e.vx; ay = e.vy; }
       else if (dist > 6 && (!e.boss || (e.speed > 0 && e.mode === 0))) {
         // Lejos del grupo baja por el campo de distancias para rodear las paredes.
         const tx = Math.floor(e.x / TILE);
@@ -689,6 +777,135 @@ export class EnjambreSim {
   private bossMind(e: Enemy, p: Player, dist: number, ax: number, ay: number, dt: number): number {
     e.t += dt;
     e.shootCd -= dt;
+    if (e.kind === 'loop') {
+      if (e.gen === 0 && e.hp < e.maxHp * 0.5) {
+        e.gen = 1;
+        this.say('STACK TRACE', 'Segunda fase: tres brazos y gira más rápido');
+        this.emit({ t: 'phase', x: e.x, y: e.y });
+      }
+      if (e.shootCd <= 0) {
+        e.shootCd = e.gen ? 0.22 : 0.28;
+        e.auraCd += 0.3;
+        const arms = e.gen ? 3 : 2;
+        for (let k = 0; k < arms; k++) {
+          const a = e.auraCd + (k / arms) * Math.PI * 2;
+          this.foeShoot(e.x, e.y, Math.cos(a) * 5.5, Math.sin(a) * 5.5, 8);
+        }
+      }
+      e.aux -= dt;
+      if (e.aux <= 0) {
+        // Un anillo con un hueco hacia un jugador y el piso marcado: hay que moverse hacia el hueco.
+        e.aux = e.gen ? 5 : 7;
+        const gap = Math.atan2(ay, ax);
+        for (let k = 2; k < 17; k++) {
+          const a = gap + (k / 18) * Math.PI * 2;
+          this.foeShoot(e.x, e.y, Math.cos(a) * 4.5, Math.sin(a) * 4.5, 9);
+        }
+        this.zoneAll(2.8, 1.2, e.dmg);
+        if (e.gen && this.enemyCount < MAX_ENEMIES - 14) {
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2;
+            if (!blocked(this.map, e.x + Math.cos(a) * 3, e.y + Math.sin(a) * 3, 0.5)) this.spawn('acaro', e.x + Math.cos(a) * 3, e.y + Math.sin(a) * 3);
+          }
+        }
+      }
+      // Cada ocho segundos se recalienta y se queda quieto tres: es la ventana para pegarle de cerca.
+      if (e.t % 8 > 5) { e.mode = 0; return 0; }
+      // Da vueltas alrededor del jugador, a unos seis metros.
+      const radial = dist > 7 ? 1 : dist < 5 ? -1 : 0;
+      const ox = -ay * 0.9 + ax * radial * 0.6;
+      const oy = ax * 0.9 + ay * radial * 0.6;
+      const on = Math.hypot(ox, oy) || 1;
+      e.vx = ox / on; e.vy = oy / on;
+      e.mode = 2;
+      return e.speed * (e.gen ? 1.25 : 1);
+    }
+    if (e.kind === 'gc') {
+      if (e.gen === 0 && e.hp < e.maxHp * 0.5) {
+        e.gen = 1;
+        this.say('STOP THE WORLD', 'Segunda fase: aspira más seguido y suelta bichos');
+        this.emit({ t: 'phase', x: e.x, y: e.y });
+      }
+      e.aux -= dt;
+      if (e.mode === 0) {
+        if (e.shootCd <= 0) {
+          e.shootCd = 1.7;
+          const a = Math.atan2(ay, ax);
+          const half = e.gen ? 2 : 1;
+          for (let k = -half; k <= half; k++) this.foeShoot(e.x, e.y, Math.cos(a + k * 0.2) * 7, Math.sin(a + k * 0.2) * 7, 9);
+        }
+        if (e.aux <= 0) {
+          e.mode = 1; e.t = 0;
+          this.emit({ t: 'phase', x: e.x, y: e.y });
+          this.zone(e.x, e.y, 5.5, 1.7, e.dmg * 1.6);
+        }
+        return e.speed;
+      }
+      // Aspirando: tironea a todos hacia la boca; el que no sale del círculo, cobra.
+      for (let j = 0; j < this.players.length; j++) {
+        const q = this.players[j];
+        if (q.downed || q.dashT > 0) continue;
+        const qx = e.x - q.x;
+        const qy = e.y - q.y;
+        const qd = Math.hypot(qx, qy);
+        if (qd < 1 || qd > 22) continue;
+        const nx = q.x + (qx / qd) * 5.2 * dt;
+        const ny = q.y + (qy / qd) * 5.2 * dt;
+        if (!blocked(this.map, nx, q.y, PLAYER_R)) q.x = nx;
+        if (!blocked(this.map, q.x, ny, PLAYER_R)) q.y = ny;
+      }
+      if (e.t > 1.7) {
+        e.mode = 0; e.t = 0; e.aux = e.gen ? 5.5 : 8;
+        if (e.gen) {
+          this.zoneAll(2.6, 1.1, e.dmg);
+          for (let k = 0; k < 5 && this.enemyCount < MAX_ENEMIES - 14; k++) {
+            const a = (k / 5) * Math.PI * 2;
+            if (!blocked(this.map, e.x + Math.cos(a) * 4, e.y + Math.sin(a) * 4, 0.5)) this.spawn('bug', e.x + Math.cos(a) * 4, e.y + Math.sin(a) * 4);
+          }
+        }
+      }
+      return 0;
+    }
+    if (e.kind === 'ransom') {
+      const keys = this.countOf('nodo');
+      if (e.gen === 0 && keys === 0) {
+        e.gen = 1; e.shielded = false; e.vx = 10;
+        this.say('SIN CIFRADO', '¡Peguen ahora! Las llaves vuelven en 10 segundos');
+        this.emit({ t: 'phase', x: e.x, y: e.y });
+      } else if (e.gen === 1) {
+        e.vx -= dt;
+        if (e.vx <= 0) {
+          e.gen = 0;
+          this.spawnKeys(e);
+          this.say('RE-CIFRADO', 'Rompan las tres llaves otra vez');
+        }
+      }
+      const rage = e.hp < e.maxHp * 0.4;
+      if (e.shootCd <= 0) {
+        e.shootCd = rage ? 0.8 : 1.2;
+        this.foeShoot(e.x, e.y, ax * 7.5, ay * 7.5, 9);
+      }
+      e.aux -= dt;
+      if (e.mode === 0 && e.aux <= 0) {
+        // Marca dónde va a caer, cerca de un jugador, y un segundo después aparece ahí.
+        for (let tries = 0; tries < 8; tries++) {
+          const a = this.rng() * Math.PI * 2;
+          const tx = p.x + Math.cos(a) * 5.5;
+          const ty = p.y + Math.sin(a) * 5.5;
+          if (blocked(this.map, tx, ty, 1.6)) continue;
+          e.tx = tx; e.ty = ty; e.mode = 1; e.t = 0;
+          this.zone(tx, ty, 3.4, 1, e.dmg * 1.3);
+          break;
+        }
+        e.aux = rage ? 3.8 : 5.5;
+      } else if (e.mode === 1 && e.t > 1) {
+        this.emit({ t: 'spark', x: e.x, y: e.y, c: 5 });
+        e.x = e.tx; e.y = e.ty; e.mode = 0;
+        const n = rage ? 16 : 12;
+        for (let k = 0; k < n; k++) this.foeShoot(e.x, e.y, Math.cos((k / n) * Math.PI * 2) * 5.5, Math.sin((k / n) * Math.PI * 2) * 5.5, 9);
+      }
+      return 0;
+    }
     if (e.kind === 'null' || e.kind === 'kernel') {
       const rage = e.kind === 'kernel' && e.hp < e.maxHp * 0.5;
       if (e.kind === 'null' && e.gen === 0 && e.hp < e.maxHp * 0.5) {
@@ -775,11 +992,11 @@ export class EnjambreSim {
     for (let i = 0; i < MAX_ENEMIES; i++) if (this.enemies[i].alive && this.enemies[i].kind === 'nodo') left++;
     if (e.shootCd <= 0 && dist < 22) {
       // Cuantos menos nodos quedan, más rápido tiran.
-      e.shootCd = 1.2 + 0.2 * left;
+      e.shootCd = e.gen >= 10 ? 2.6 : 1.2 + 0.2 * left;
       this.foeShoot(e.x, e.y, ax * 7.5, ay * 7.5, 9);
     }
     // El nodo sin escudo coordina el ataque: un DDoS que marca el piso bajo cada uno.
-    if (!e.shielded) {
+    if (!e.shielded && e.gen < 10) {
       e.aux -= dt;
       if (e.aux <= 0) {
         e.aux = left <= 2 ? 3.5 : 5.5;
@@ -797,11 +1014,49 @@ export class EnjambreSim {
     if (e.mode === 1) {
       // Plantado mientras carga el golpe.
       e.t -= dt;
-      if (e.t <= 0) e.mode = 0;
+      if (e.t <= 0) {
+        if (e.mini === 4) { this.emit({ t: 'spark', x: e.x, y: e.y, c: 5 }); e.x = e.tx; e.y = e.ty; e.mode = 0; }
+        else if (e.mini === 7) { e.mode = 2; e.t = 1; }
+        else e.mode = 0;
+      }
       return 0;
     }
+    if (e.mode === 2) {
+      // El Cryptominer embiste y va dejando el piso minado.
+      e.t -= dt;
+      e.shootCd -= dt;
+      if (e.shootCd <= 0) { e.shootCd = 0.22; this.zone(e.x, e.y, 1.7, 0.7, e.dmg * 0.7); }
+      if (e.t <= 0) e.mode = 0;
+      return speed * 3;
+    }
     if (e.aux > 0 || dist > 14) return speed;
-    if (e.kind === 'bug') {
+    if (e.mini === 4) {
+      e.aux = 4;
+      const tx = p.x - p.dirX * 2.5;
+      const ty = p.y - p.dirY * 2.5;
+      if (!blocked(this.map, tx, ty, 0.8)) {
+        e.tx = tx; e.ty = ty; e.mode = 1; e.t = 0.9;
+        this.zone(tx, ty, 3, 0.9, e.dmg * 1.3);
+      }
+    } else if (e.mini === 5) {
+      e.aux = 5;
+      for (let k = 0; k < 14; k++) this.foeShoot(e.x, e.y, Math.cos((k / 14) * Math.PI * 2) * 5, Math.sin((k / 14) * Math.PI * 2) * 5, 8);
+      for (let j = 0; j < this.players.length; j++) {
+        const q = this.players[j];
+        const qd = Math.hypot(e.x - q.x, e.y - q.y);
+        if (q.downed || qd < 2 || qd > 12) continue;
+        const nx = q.x + ((e.x - q.x) / qd) * 2.5;
+        const ny = q.y + ((e.y - q.y) / qd) * 2.5;
+        if (!blocked(this.map, nx, ny, PLAYER_R)) { q.x = nx; q.y = ny; }
+      }
+      this.emit({ t: 'phase', x: e.x, y: e.y });
+    } else if (e.mini === 6) {
+      e.aux = 3.6;
+      for (let k = 1; k <= 5; k++) this.zone(e.x + ax * k * 2.4, e.y + ay * k * 2.4, 1.9, 0.6 + k * 0.18, e.dmg);
+    } else if (e.mini === 7) {
+      e.aux = 4; e.mode = 1; e.t = 0.6; e.vx = ax; e.vy = ay;
+      this.emit({ t: 'tele', x: e.x, y: e.y, x2: e.x + ax * 12, y2: e.y + ay * 12 });
+    } else if (e.kind === 'bug') {
       e.aux = 4.5; e.mode = 1; e.t = 1;
       this.zone(e.x, e.y, 4.5, 1, e.dmg * 1.5);
     } else if (e.kind === 'acaro') {
@@ -935,6 +1190,7 @@ export class EnjambreSim {
     let crit = false;
     if (p && (p.ultT > 0 && p.hero === 'sec' || this.rng() < p.crit)) { d *= 2; crit = true; }
     if (e.mark > 0) d *= 1 + e.markAmp;
+    if (e.boss && this.bossClock > 150) d *= 1 + (this.bossClock - 150) / 45;
     e.hp -= d;
     e.flash = 0.12;
     if (crit || d >= 40) this.emit({ t: 'hit', x: e.x, y: e.y, d: Math.round(d), c: crit ? 1 : 0 });
@@ -962,7 +1218,7 @@ export class EnjambreSim {
 
   private kill(e: Enemy, owner: number): void {
     // Se copia lo que hace falta: lo que nazca de esta baja puede ocupar este mismo lugar del pool.
-    const { kind, boss, gen, maxHp, r, dmg, x, y } = e;
+    const { kind, boss, gen, maxHp, r, dmg, x, y, mini } = e;
     e.alive = false;
     this.enemyCount--;
     this.emit({ t: 'die', x: e.x, y: e.y, k: e.kind, r: e.r, c: e.elite ? 1 : 0 });
@@ -979,11 +1235,18 @@ export class EnjambreSim {
       }
     }
     if (!e.boss && e.kind !== 'dorado') this.sectorKills++;
-    const xp = SPEC[e.kind].xp * (e.elite ? 8 : 1) * (e.mark > 0 && e.markAmp > 0.5 ? 2 : 1);
+    const inc = this.incidentId();
+    const xp = SPEC[e.kind].xp * (e.elite ? 8 : 1) * (e.mark > 0 && e.markAmp > 0.5 ? 2 : 1) * (inc === 'overclock' ? 1.25 : 1);
     if (xp > 0) this.drop(e.x, e.y, xp, 0);
-    if (this.rng() < (e.elite ? 1 : 0.012)) this.drop(e.x + 0.5, e.y, 20, 1);
+    // Cada tanto un bicho cualquiera suelta un cristal que vale mucho más: conviene ir a buscarlo.
+    if (!e.boss && !e.elite) {
+      const lucky = this.rng();
+      if (lucky < 0.004) this.drop(e.x - 0.5, e.y, 25, 0);
+      else if (lucky < 0.03) this.drop(e.x - 0.5, e.y, 5, 0);
+    }
+    if (this.rng() < (e.elite ? 1 : inc === 'blindaje' ? 0.03 : 0.012)) this.drop(e.x + 0.5, e.y, 20, 1);
     if (e.elite) this.pendingPicks.push('cofre');
-    if (e.elite && kind === 'gusano') {
+    if (e.elite && mini === 2) {
       for (let k = 0; k < 6; k++) {
         const a = (k / 6) * Math.PI * 2;
         if (!blocked(this.map, x + Math.cos(a) * 1.5, y + Math.sin(a) * 1.5, 0.4)) this.spawn('acaro', x + Math.cos(a) * 1.5, y + Math.sin(a) * 1.5);
@@ -1038,7 +1301,9 @@ export class EnjambreSim {
     this.sectorKills = 0;
     this.sectorTime = 0;
     this.pendingPicks.push('token');
-    this.say(`SECTOR 0${this.sector + 1}`, 'Se abrió la compuerta');
+    this.incident = Math.floor(this.rng() * INCIDENTS.length);
+    this.incidentT = 8;
+    this.say(`SECTOR 0${this.sector + 1}`, `Incidente: ${INCIDENTS[this.incident].name}. ${INCIDENTS[this.incident].desc}`);
   }
 
   // --- Lo que se levanta del piso ---
@@ -1072,7 +1337,7 @@ export class EnjambreSim {
           g.alive = false;
           if (g.kind === 1) p.hp = Math.min(p.maxHp, p.hp + g.v);
           else this.gain(g.v);
-          this.emit({ t: 'gem', x: g.x, y: g.y, c: g.kind, id: p.id });
+          this.emit({ t: 'gem', x: g.x, y: g.y, c: g.kind, id: p.id, d: g.kind ? 0 : gemTier(g.v) });
           break;
         }
         if (d < p.magnet) {

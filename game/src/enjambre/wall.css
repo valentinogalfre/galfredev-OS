@@ -156,3 +156,14 @@ h1 { font: 800 var(--f8)/1 var(--titulo); letter-spacing: -.02em; margin-bottom:
 @keyframes aviso-in { from { opacity: 0; transform: scale(1.5); } to { opacity: 1; transform: none; } }
 .boss i { box-shadow: 0 0 14px var(--peligro); }
 .xp i { transition: width .25s ease-out; box-shadow: 0 0 10px var(--cinta); }
+
+/* De a tres o cuatro: fichas angostas, sin la fila de números. */
+.equipo.compacto .ficha { width: 168px; margin-right: 8px; padding: 8px 8px 4px; }
+.equipo.compacto .ficha .nombre { font-size: var(--f3); }
+.equipo.compacto .ficha .nombre em, .equipo.compacto .ficha .stats { display: none; }
+.equipo.compacto .ficha .vida { height: 14px; margin: 4px 0 2px; }
+.equipo.compacto .ficha .vida b { line-height: 14px; }
+.equipo.compacto .ficha .ulti { margin-bottom: 4px; }
+.equipo.compacto .ficha .sk { width: 22px; height: 20px; margin-right: 2px; font-size: var(--f2); }
+.equipo.compacto .ficha .sk b { display: none; }
+.equipo.compacto .ficha .sk { padding-top: 0; line-height: 20px; }

@@ -5,7 +5,7 @@ import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { EnjambreSim, KINDS, MAX_ENEMIES, MAX_FOE_SHOTS, MAX_GEMS, MAX_HAZARDS, MAX_MINES, MAX_SHOTS, VIEW_HH, VIEW_HW, type EnemyKind, type Player, type PlayerSeed, type SimEvent } from './sim';
 import {
-  DEFAULT_SETTINGS, DIFFICULTIES, HEROES, MAX_PLAYERS, PLAYER_COLORS, RARITIES, SECTORS, SKILLS, cardText,
+  BOSSES, DEFAULT_SETTINGS, DIFFICULTIES, GEM_TIERS, HEROES, INCIDENTS, MAX_PLAYERS, PLAYER_COLORS, RARITIES, SECTORS, SKILLS, cardText, gemTier,
   type Card, type Command, type Difficulty, type FromRoom, type HeroId, type Phase, type RosterEntry, type SeatState, type Settings, type Shared,
 } from './protocol';
 import { GH, GW, TILE, WALL, buildMap } from './map';
@@ -44,7 +44,7 @@ function qrSvg(code: string): string {
 
 // --- La escena ---
 const canvas = document.getElementById('escena') as HTMLCanvasElement;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.get('aa') === '1', powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.get('aa') !== '0', powerPreference: 'high-performance' });
 let scale = Number(query.get('px')) || Math.min(1, window.devicePixelRatio || 1);
 renderer.setPixelRatio(scale);
 renderer.setSize(innerWidth, innerHeight, false);
@@ -149,6 +149,7 @@ function makeShared(): Shared {
   return {
     phase, difficulty, lead: leadId, sector: sim ? sim.sector : 0, level: sim ? sim.level : 1, time: sim ? Math.floor(sim.time) : 0,
     pickTime: sim ? Math.ceil(sim.pickTime) : 0, pickWhy: (sim && sim.pick) || 'nivel', secrets: sim ? sim.secrets : 0, seats, best, settings,
+    boss: sim ? BOSSES[sim.bossKinds[sim.sector]].name : '', incident: sim && sim.incident >= 0 ? INCIDENTS[sim.incident].name : '',
   };
 }
 
@@ -244,8 +245,13 @@ function handleCommand(id: number, cmd: Command): void {
 type Kit = Awaited<ReturnType<typeof loadModels>>;
 let kit: Kit | null = null;
 const enemyMesh = {} as Record<EnemyKind, THREE.InstancedMesh>;
-const WOBBLE: Record<EnemyKind, number> = { bug: 12, acaro: 18, glitch: 5, gusano: 6, troyano: 10, dorado: 16, null: 3, leak: 2.5, nodo: 0, kernel: 1.5 };
-const CAP: Record<EnemyKind, number> = { bug: MAX_ENEMIES, acaro: MAX_ENEMIES, glitch: 80, gusano: 60, troyano: 80, dorado: 4, null: 2, leak: 16, nodo: 6, kernel: 2 };
+const WOBBLE: Record<EnemyKind, number> = { bug: 12, acaro: 18, glitch: 5, gusano: 6, troyano: 10, dorado: 16, null: 3, leak: 2.5, nodo: 0, kernel: 1.5, daemon: 3, overflow: 8, loop: 1.5, gc: 2, ransom: 0 };
+const CAP: Record<EnemyKind, number> = { bug: MAX_ENEMIES, acaro: MAX_ENEMIES, glitch: 80, gusano: 60, troyano: 80, dorado: 4, null: 2, leak: 16, nodo: 6, kernel: 2, daemon: 8, overflow: 60, loop: 2, gc: 2, ransom: 2 };
+const rgbOf = (hexa: string): number[] => { const c = new THREE.Color(hexa); return [c.r, c.g, c.b]; };
+const GEM_RGB = GEM_TIERS.map((g) => rgbOf(g.color));
+const GEM_HEX = GEM_TIERS.map((g) => new THREE.Color(g.color).getHex());
+const GEM_SIZE = [0.7, 0.95, 1.25, 1.6];
+const HEAL_RGB = [1, 0.3, 0.38];
 const world = new THREE.Group();
 scene.add(world);
 const fx = buildFx();
@@ -312,7 +318,11 @@ function startMatch(): void {
   if (!kit) return;
   const seeds: PlayerSeed[] = [];
   slots.forEach((s) => seeds.push({ id: s.id, name: s.name, color: s.color, hero: s.hero }));
-  if (seeds.length === 0) seeds.push({ id: -1, name: 'Demo', color: PLAYER_COLORS[0], hero: (query.get('heroe') as HeroId) || 'dev' });
+  if (seeds.length === 0) {
+    // Demo en la compu: ?n=4 arma una mesa llena para mirar el HUD.
+    const n = Math.max(1, Math.min(4, Number(query.get('n')) || 1));
+    for (let i = 0; i < n; i++) seeds.push({ id: -1 - i, name: i ? 'Demo ' + (i + 1) : 'Demo', color: PLAYER_COLORS[i], hero: i ? HEROES[i].id : (query.get('heroe') as HeroId) || 'dev' });
+  }
   clearMatch();
   sim = new EnjambreSim(difficulty, seeds, Date.now());
   stage = buildStage(sim.map, kit.geo);
@@ -392,7 +402,7 @@ function renderOverlay(): void {
     overlay.innerHTML = `
       <div class="card">
         <div class="col-main">
-          <div class="brand"><img src="${logoUrl}" alt=""><span>galfredev · Enjambre</span></div>
+          <div class="brand"><img src="${logoUrl}" alt=""><span>galfredev · Data Center 2.0</span></div>
           <h1>Enjambre</h1>
           <div class="sub">El datacenter se llenó de bichos. Cuatro sectores, cuatro jefes, y más de un secreto en las paredes.</div>
           <div class="chips">${DIFFICULTIES.map((d) => `<div class="chip ${d.id === difficulty ? 'on' : ''}">${d.name}</div>`).join('')}</div>
@@ -431,7 +441,7 @@ function renderOverlay(): void {
 function say(title: string, sub: string): void {
   notice.innerHTML = `<b>${esc(title)}</b><span>${esc(sub)}</span>`;
   notice.classList.remove('hidden');
-  noticeT = 3;
+  noticeT = sub.length > 40 ? 4.5 : 3;
 }
 
 // --- Las fichas del equipo: nodos fijos, así las barras se animan en vez de saltar ---
@@ -440,6 +450,8 @@ const fichas: Ficha[] = [];
 function renderTeam(): void {
   if (!sim) return;
   while (fichas.length > sim.players.length) team.removeChild(fichas.pop()!.root);
+  // De a tres o cuatro las fichas se achican: lo que no se mira en plena pelea se va.
+  team.classList.toggle('compacto', sim.players.length >= 3);
   sim.players.forEach((p, i) => {
     let f = fichas[i];
     if (!f || f.owner !== p.id) {
@@ -494,12 +506,12 @@ function renderHud(): void {
   const ss = String(Math.floor(sim.time % 60)).padStart(2, '0');
   hud.innerHTML = `<div class="pill"><b>${s.tag}</b>${s.name}<small>${mm}:${ss}</small></div><div class="pill">NIVEL ${sim.level}<small>${sim.secrets} SECRETOS</small></div>`;
   xpBar.style.width = `${Math.min(100, (sim.xp / sim.xpNeed()) * 100)}%`;
-  meta.innerHTML = sim.bossUp ? '' : `Señal de ${s.boss}<div><i style="width:${Math.round(sim.progress() * 100)}%"></i></div>`;
+  meta.innerHTML = sim.bossUp ? '' : `Señal de ${BOSSES[sim.bossKinds[sim.sector]].name}<div><i style="width:${Math.round(sim.progress() * 100)}%"></i></div>`;
   let hp = 0;
   let max = 0;
   for (const e of sim.enemies) if (e.alive && e.boss) { hp += e.hp; max += e.maxHp; }
   bossBar.classList.toggle('hidden', !sim.bossUp);
-  if (sim.bossUp) bossBar.innerHTML = `<span>${s.boss}</span><div><i style="width:${Math.max(0, Math.min(100, (hp / Math.max(1, bossMax = Math.max(bossMax, max))) * 100))}%"></i></div>`;
+  if (sim.bossUp) bossBar.innerHTML = `<span>${BOSSES[sim.bossKinds[sim.sector]].name}</span><div><i style="width:${Math.max(0, Math.min(100, (hp / Math.max(1, bossMax = Math.max(bossMax, max))) * 100))}%"></i></div>`;
   else bossMax = 0;
   renderTeam();
   drawMini();
@@ -549,7 +561,7 @@ function target(): { x: number; y: number } | null {
 
 // --- Lo que pasa en la partida, a la vista ---
 const SKILL_COLOR = [0xd97757, 0xd97757, 0x3ecf8e, 0xe4a32b, 0x6cc4f0, 0x38e8ff, 0xf48120, 0x2496ed, 0xc9c4ba, 0xea4b71, 0xa371f7, 0x635bff, 0xf4c430];
-const DIE_COLOR: Record<string, number> = { bug: 0x38e8ff, acaro: 0xff3df0, glitch: 0xff3df0, gusano: 0xe4a32b, troyano: 0xff4438, dorado: 0xf4c430, null: 0xff4438, leak: 0x3ecf8e, nodo: 0xff3df0, kernel: 0xff4438 };
+const DIE_COLOR: Record<string, number> = { bug: 0x38e8ff, acaro: 0xff3df0, glitch: 0xff3df0, gusano: 0xe4a32b, troyano: 0xff4438, dorado: 0xf4c430, null: 0xff4438, leak: 0x3ecf8e, nodo: 0xff3df0, kernel: 0xff4438, daemon: 0xff3df0, overflow: 0xff4438, loop: 0x38e8ff, gc: 0x4fd97a, ransom: 0xff4438 };
 
 function popNumber(x: number, z: number, text: string, crit: boolean): void {
   if (!settings.nums) return;
@@ -585,7 +597,7 @@ function onEvent(e: SimEvent): void {
   const x = e.x || 0;
   const z = e.y || 0;
   switch (e.t) {
-    case 'say': say(e.s || '', e.k || ''); break;
+    case 'say': say(e.s || '', e.k || ''); if (/^(MINIJEFE|SECTOR 0[2-4]|PICO)/.test(e.s || '')) sound.alarm(); break;
     case 'die': {
       const big = (e.r || 0.5) > 1;
       fx.burst(x, 0.5, z, big ? 40 : e.c ? 18 : 7, DIE_COLOR[e.k || 'bug'], big ? 14 : 7, big ? 1.1 : 0.55);
@@ -605,7 +617,14 @@ function onEvent(e: SimEvent): void {
       break;
     }
     case 'imp': fx.burst(x, 0.9, z, 5, SHOT_HEX[e.c || 0], 7, 0.4, 0.4); sound.impact(); break;
-    case 'gem': fx.burst(x, 0.4, z, 3, e.c ? 0x4fd97a : 0x38e8ff, 3, 0.35); sound.gem(); break;
+    case 'gem': {
+      if (e.c) { fx.burst(x, 0.6, z, 10, 0xff5068, 5, 0.5); sound.heal(); break; }
+      const tier = e.d || 0;
+      fx.burst(x, 0.4, z, 3 + tier * 5, GEM_HEX[tier], 3 + tier * 2, 0.35 + tier * 0.1);
+      if (tier >= 2) fx.ring(x, z, 1.5 + tier, GEM_HEX[tier], 0.4);
+      sound.gem(tier);
+      break;
+    }
     case 'hurt': shake = Math.max(shake, 0.35); fx.burst(x, 1, z, 10, 0xff4438, 6, 0.5); sound.hurt(); break;
     case 'down': fx.ring(x, z, 4, 0xff4438, 0.7); say('COMPAÑERO CAÍDO', 'Párense al lado para levantarlo'); break;
     case 'up': fx.ring(x, z, 3, 0x4fd97a, 0.6); fx.burst(x, 1, z, 24, 0x4fd97a, 8, 0.6); sound.pick(); break;
@@ -619,7 +638,7 @@ function onEvent(e: SimEvent): void {
     case 'mark': fx.ring(x, z, 1.6, 0x635bff, 0.5); fx.burst(x, 1.4, z, 6, 0x635bff, 3, 0.4); sound.mark(); break;
     case 'spark': fx.burst(x, 1, z, 4, SKILL_COLOR[e.c || 0], 4, 0.4); break;
     case 'lvl': sound.level(); for (const p of sim!.players) { fx.ring(p.x, p.y, 4, 0xe4a32b, 0.6); fx.burst(p.x, 1, p.y, 20, 0xe4a32b, 7, 0.6); } break;
-    case 'boss': say(SECTORS[sim!.sector].boss, 'Despertó el jefe del sector'); shake = 0.8; sound.boss(); fx.ring(x, z, 12, 0xff4438, 1); break;
+    case 'boss': say(BOSSES[e.k || 'null'].name, BOSSES[e.k || 'null'].hint); shake = 0.8; sound.boss(); fx.ring(x, z, 12, 0xff4438, 1); break;
     case 'tele': fx.bolt(x, z, e.x2 || 0, e.y2 || 0, 0xff4438, 3.4, 0.8, 0.08); break;
     case 'bsod': bsod.classList.remove('hidden'); bsodT = 1.8; sound.lose(); break;
     case 'gate': stage!.openGate(e.c || 0); shake = 0.6; sound.secret(); break;
@@ -708,6 +727,7 @@ function drawWorld(dt: number, t: number): void {
     let ang = angles[i];
     if (e.kind === 'leak') s = (e.r / 2.4) * 1.15;
     else if (e.kind === 'glitch') y = 0.2 + Math.sin(t * 3 + i) * 0.15;
+    else if (e.kind === 'loop') { ang = t * 1.6; y = 0.2 + Math.sin(t * 2) * 0.15; } else if (e.kind === 'ransom') { ang = 0; if (e.mode === 1) s *= Math.max(0.2, 1 - e.t); } else if (e.kind === 'daemon') ang = 0;
     else if (e.kind === 'kernel') { ang = t * 0.3; y = 0.3 + Math.sin(t * 1.4) * 0.2; } else if (e.kind === 'nodo') ang = e.gen;
     const squash = e.boss && e.mode === 1 ? 0.8 : 1;
     put(mesh, counts[e.kind]++, e.x, y, e.y, ang, s / squash, s * squash, s / squash, Math.min(1, e.flash * 7) * 0.8 + (e.mark > 0 ? 0.18 : 0), (i * 0.37) % 1, 0, 0);
@@ -836,8 +856,11 @@ function drawWorld(dt: number, t: number): void {
   for (let i = 0; i < MAX_GEMS; i++) {
     const g = sim.gems[i];
     if (!g.alive) continue;
-    const k = g.kind ? 0.8 : Math.min(1.1, 0.45 + g.v * 0.05);
-    put(gems, n++, g.x, 0.45 + Math.sin(t * 4 + i) * 0.1, g.y, 0, k, k * 1.3, k, g.kind ? 0.3 : 0.22, g.kind ? 0.85 : 0.9, g.kind ? 0.5 : 1, 2.5);
+    // El cristal: el color y el tamaño dicen cuánto vale.
+    const tier = g.kind ? -1 : gemTier(g.v);
+    const k = g.kind ? 0.8 : GEM_SIZE[tier];
+    const c = g.kind ? HEAL_RGB : GEM_RGB[tier];
+    put(gems, n++, g.x, 0.5 + Math.sin(t * 4 + i) * 0.12, g.y, 0, k, k * 1.3, k, c[0], c[1], c[2], 2.5 + tier * 0.6);
   }
   flush(gems, n);
   n = 0;
@@ -906,6 +929,7 @@ function loop(now: number): void {
   tick++;
   UNIFORMS.uTime.value = clock;
 
+  sound.music(sim && (phase === 'play' || phase === 'pick') ? (sim.bossUp ? 2 : 1) : 0);
   if (sim && (phase === 'play' || phase === 'pick')) {
     if (phase === 'play' && sim.players[0].id === -1) {
       const x = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
@@ -979,6 +1003,11 @@ loadModels().then((loaded) => {
   for (const k of KINDS) {
     enemyMesh[k] = instanced(loaded.geo[k], modelMaterial(WOBBLE[k]), CAP[k]);
     scene.add(enemyMesh[k]);
+  }
+  if (loaded.geo.gema) {
+    const g = loaded.geo.gema.clone();
+    g.setAttribute('aInst', gems.geometry.getAttribute('aInst'));
+    gems.geometry = g;
   }
   drones = instanced(loaded.geo.dron, modelMaterial(), 12);
   scene.add(drones);

@@ -50,16 +50,45 @@ triángulo hecho con bordes).
 ## Dificultad medida
 
 `node tools/enjambre/balance.ts` juega partidas enteras con dos bots: el **bueno** esquiva
-bichos, tiros y zonas marcadas; el **flojo** reacciona tarde y no mira el piso. Con 12
+bichos, tiros y zonas marcadas; el **flojo** reacciona tarde y no mira el piso. Con 10
 partidas por caso, de 1 a 4 jugadores:
 
 | Dificultad | Gana el bueno | Gana el flojo | Pelea de jefe |
 | --- | --- | --- | --- |
-| Normal | 67 a 92 % | 50 a 75 % | 35 a 110 s |
-| Difícil | 42 a 75 % | 0 a 25 % | 50 a 200 s |
-| Pesadilla | 8 a 25 % | 0 % | más de 60 s |
+| Normal | 90 a 100 % | 50 a 90 % | 35 a 110 s |
+| Difícil | 40 a 100 % | 0 a 20 % | 45 a 180 s |
+| Pesadilla | 10 a 40 % | 0 % | más de 60 s |
 
 Lo que se busca: en normal se gana jugando bien y los jefes duran lo suficiente para mostrar
 sus fases; en difícil no se gana sin esquivar; pesadilla es para un grupo que ya la conoce.
 Al tocar la vida o el daño de algo, se vuelve a correr y se actualiza esta tabla. Son bots,
 no personas: sirve para comparar un cambio contra otro, no para predecir una juntada.
+
+Pasados 150 segundos de pelea el jefe se recalienta y cada golpe le duele más: ninguna pelea
+queda trabada aunque el equipo pegue poco.
+
+## Qué cambia de una partida a otra
+
+- **Jefes:** cada sector sortea entre dos. Sala de racks: Null Pointer o Infinite Loop.
+  Refrigeración: Memory Leak o Garbage Collector. Red: Botnet o Ransomware. El núcleo es
+  siempre Kernel Panic. Nombres y pistas en `BOSSES` (`protocol.ts`).
+- **Incidentes:** del segundo sector en adelante puede tocar uno de cinco (`INCIDENTS`):
+  overclock, fuga de procesos, lluvia de paquetes, fiebre del oro o parche de seguridad.
+- **Minijefes:** ocho, cada uno con su habilidad (`MINIS` en `sim.ts`), sin repetir seguido.
+- **Bichos nuevos:** el daemon es un nido que larga ácaros; el overflow marca una línea y embiste.
+
+## Experiencia
+
+El cristal dice cuánto vale por color y tamaño (`GEM_TIERS`): Bit celeste (1 o 2), Byte verde
+(3 a 9), Mega violeta (10 a 39) y Giga dorado (40 o más). El rojo cura.
+
+## Guía y vitrina
+
+`guide.ts` es la guía del celular (jugar, experiencia, mejoras, bichos, jefes) y se arma con
+los mismos catálogos que usa la partida, así no se desactualiza. `preview.ts` muestra el héroe
+elegido girando; carga three recién cuando se abre la sala del celular.
+
+## Sonido
+
+`sound.ts` genera todo con Web Audio, afinado en una pentatónica menor: lo que se repite suena
+grave y bajito, lo importante suena claro. La música de fondo tiene un modo normal y uno de jefe.

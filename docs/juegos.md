@@ -11,7 +11,7 @@ Hoy hay dos juegos, y conviene copiar el que más se parezca al tuyo:
 |---|---|---|---|
 | La carrera | `game/index.html` | `game/volante.html` | `game/src/main.ts`, `host/`, `phone/`, `sim/`, `render/` |
 | El picadito | `game/futbol.html` | `game/jugador.html` | `game/src/futbol/` |
-| Enjambre | `game/enjambre.html` | `game/enjambre-celu.html` | `game/src/enjambre/` |
+| Data Center 2.0: Enjambre | `game/enjambre.html` | `game/enjambre-celu.html` | `game/src/enjambre/` |
 | Noche de Kermés | `game/kermes.html` | `game/kermes-celu.html` | `game/src/kermes/` |
 
 Enjambre es el que hay que mirar para un juego en 3D con muchos enemigos: `enjambre/sim.ts` es la partida,

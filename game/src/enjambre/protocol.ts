@@ -194,6 +194,37 @@ export const SECTORS: readonly SectorInfo[] = [
   { name: 'El kernel', tag: 'SECTOR 04', boss: 'Kernel Panic' },
 ];
 
+/** La experiencia viene en cristales: el color dice cuánto vale. */
+export const GEM_TIERS: readonly { name: string; min: number; color: string; text: string }[] = [
+  { name: 'Bit', min: 0, color: '#38e8ff', text: 'Vale 1 o 2. Lo suelta casi todo.' },
+  { name: 'Byte', min: 3, color: '#4fd97a', text: 'Vale de 3 a 9. Bichos grandes y, con suerte, cualquiera.' },
+  { name: 'Mega', min: 10, color: '#a371f7', text: 'Vale de 10 a 39. Minijefes y golpes de suerte.' },
+  { name: 'Giga', min: 40, color: '#e4a32b', text: 'Vale 40 o más. Jefes, el dorado y los minijefes pesados.' },
+];
+export function gemTier(v: number): number {
+  return v >= 40 ? 3 : v >= 10 ? 2 : v >= 3 ? 1 : 0;
+}
+
+/** Los jefes: cada sector despierta a uno de dos, al azar. */
+export const BOSSES: { readonly [kind: string]: { name: string; sector: number; hint: string } } = {
+  null: { name: 'Null Pointer', sector: 0, hint: 'Toma carrera y embiste: correte de la línea roja.' },
+  loop: { name: 'Infinite Loop', sector: 0, hint: 'Gira tirando en espiral y cada tanto se recalienta y frena: ahí se le pega.' },
+  leak: { name: 'Memory Leak', sector: 1, hint: 'Al morir se parte en tres, dos veces. Limpiá los chicos.' },
+  gc: { name: 'Garbage Collector', sector: 1, hint: 'Te aspira y aplasta: esquivá hacia afuera cuando marca el piso.' },
+  nodo: { name: 'Botnet', sector: 2, hint: 'Solo un nodo está sin escudo a la vez. Cuantos menos quedan, más tiran.' },
+  ransom: { name: 'Ransomware', sector: 2, hint: 'Tiene escudo hasta que rompan las tres llaves. Después, diez segundos para pegarle.' },
+  kernel: { name: 'Kernel Panic', sector: 3, hint: 'Tres fases. En la última, los anillos tienen un solo hueco.' },
+};
+
+/** Cada sector, salvo el primero, llega con un incidente que cambia las reglas. */
+export const INCIDENTS: readonly { id: string; name: string; desc: string }[] = [
+  { id: 'overclock', name: 'Overclock', desc: 'Los bichos corren más y dan más experiencia' },
+  { id: 'densidad', name: 'Fuga de procesos', desc: 'Entran muchos más bichos, pero más flojos' },
+  { id: 'ddos', name: 'Lluvia de paquetes', desc: 'Cada tanto se marca el piso bajo cada uno' },
+  { id: 'fiebre', name: 'Fiebre del oro', desc: 'Más dorados y más minijefes' },
+  { id: 'blindaje', name: 'Parche de seguridad', desc: 'Bichos más duros que sueltan más vida' },
+];
+
 export const DIFFICULTIES: readonly { id: Difficulty; name: string; hp: number; dmg: number }[] = [
   { id: 'normal', name: 'Normal', hp: 1, dmg: 1 },
   { id: 'dificil', name: 'Difícil', hp: 1.5, dmg: 1.25 },
@@ -248,6 +279,9 @@ export interface Shared {
   seats: SeatState[];
   best: number;
   settings: Settings;
+  /** El nombre del jefe de este sector y, si hay, el incidente. */
+  boss: string;
+  incident: string;
 }
 
 export type Command =
