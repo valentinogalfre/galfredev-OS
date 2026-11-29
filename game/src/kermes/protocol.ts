@@ -238,8 +238,28 @@ export interface Shared {
   volume: number;
 }
 
+/** Lo que viaja a todos los celulares: lo justo, para que el mensaje sea corto aunque haya ocho jugando. */
+export interface PublicSeat { id: number; name: string; color: number; chips: number; bot: boolean }
+export type Wire = Omit<Shared, 'seats' | 'rows' | 'awards' | 'unlocks'> & { seats: PublicSeat[] };
+
+export function toWire(sh: Shared): Wire {
+  return {
+    phase: sh.phase, lead: sh.lead, length: sh.length, bots: sh.bots, round: sh.round, rounds: sh.rounds, final: sh.final, game: sh.game, left: sh.left,
+    picker: sh.picker, offer: sh.offer, chooser: sh.chooser, choices: sh.choices, chapter: sh.chapter, newChapter: sh.newChapter, note: sh.note, volume: sh.volume,
+    seats: sh.seats.map((s) => ({ id: s.id, name: s.name, color: s.look.color, chips: s.chips, bot: s.bot })),
+  };
+}
+
 /** Lo que la pared le cuenta en privado a cada celular. */
 export interface Mine {
+  look: Look;
+  ready: boolean;
+  alive: boolean;
+  /** Su fila en el reparto del último puesto, sus galardones, lo que desbloqueó y su lugar en la noche. */
+  row: RoundRow | null;
+  awards: Award[];
+  unlock: string[];
+  place: number;
   prizes: PrizeId[];
   bet: number;
   used: PrizeId | null;
@@ -264,7 +284,7 @@ export interface RosterEntry { id: number; name: string; on: boolean; boss?: boo
 export type FromRoom =
   | { t: 'joined'; id: number; key: string; name: string }
   | { t: 'error'; code: 'room' | 'name' | 'full' | 'moved' | 'out' }
-  | { t: 'all'; d: Shared }
+  | { t: 'all'; d: Wire }
   | { t: 'you'; d: Mine }
   | { t: 'host'; on: boolean }
   | { t: 'roster'; players: RosterEntry[] }

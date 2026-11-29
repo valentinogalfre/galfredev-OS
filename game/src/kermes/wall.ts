@@ -10,7 +10,7 @@ import { Doll, Sparks, UNIFORMS, hexRgb, loadAssets, worldMaterial, type Models 
 import { Night, TIMES } from './night.ts';
 import { closeNight, load, profileOf, save, type Saved } from './progress.ts';
 import {
-  CHAPTERS, COLORS, GAMES, LENGTHS, MAX_PLAYERS, chapterAt, cleanLook, cosmeticsOf, emptyStats, gameOf, prizeOf,
+  CHAPTERS, COLORS, GAMES, LENGTHS, MAX_PLAYERS, chapterAt, cleanLook, cosmeticsOf, emptyStats, gameOf, prizeOf, toWire,
   type Command, type FromRoom, type GameId, type Look, type Mine, type NightLength, type Phase, type PrizeId, type RosterEntry, type Seat, type Shared, type Stats, type Unlock,
 } from './protocol.ts';
 import { Sound } from './sound.ts';
@@ -143,15 +143,22 @@ function broadcast(force = false): void {
   const now = performance.now();
   if (leadGoneAt && now - leadGoneAt > LEAD_WAIT) passLead();
   if (!force && now - lastAllAt < 120) return;
-  const text = JSON.stringify(makeShared());
-  if (text !== lastAll || now - lastAllAt > 1000) { lastAll = text; lastAllAt = now; link.send({ t: 'all', d: JSON.parse(text) }); }
+  const sh = makeShared();
+  const wire = toWire(sh);
+  const text = JSON.stringify(wire);
+  if (text !== lastAll || now - lastAllAt > 1000) { lastAll = text; lastAllAt = now; link.send({ t: 'all', d: wire }); }
+  const order = night ? night.standing() : [];
   seatsNow().forEach((s, i) => {
     if (s.bot) return;
     const n = night ? night.seats[i] : null;
     const game = night && night.game;
     const buzz = game ? game.buzz[i] : 0;
     if (game) game.buzz[i] = 0;
-    const mine: Mine = { prizes: n ? n.prizes : [], bet: n ? n.bet : 0, used: n ? n.used : null, stats: s.stats, buzz, hud: game && night && (night.phase === 'play' || night.phase === 'ensayo') ? game.hud(i) : '' };
+    const mine: Mine = {
+      look: s.look, ready: n ? n.ready : false, alive: game ? game.alive[i] : true, row: sh.rows.find((r) => r.id === s.id) || null,
+      awards: sh.awards.filter((a) => a.id === s.id), unlock: (unlocks.find((u) => u.id === s.id) || { names: [] }).names, place: Math.max(0, order.indexOf(i)),
+      prizes: n ? n.prizes : [], bet: n ? n.bet : 0, used: n ? n.used : null, stats: s.stats, buzz, hud: game && night && (night.phase === 'play' || night.phase === 'ensayo') ? game.hud(i) : '',
+    };
     const key = JSON.stringify(mine);
     if (key === lastMine.get(s.id) && !buzz) return;
     lastMine.set(s.id, key);
@@ -587,7 +594,14 @@ function render(sh: Shared): string {
 }
 
 let lastHtml = '';
+let paintedAt = 0;
+let paintedPhase = '';
+/** La pantalla se rearma diez veces por segundo, o en el acto si cambió la fase. */
 function paint(): void {
+  const now = performance.now();
+  if (now - paintedAt < 100 && paintedPhase === phaseNow()) return;
+  paintedAt = now;
+  paintedPhase = phaseNow();
   const html = models ? render(makeShared()) : '<div class="cartel medio"><p>Armando la kermés…</p></div>';
   if (html !== lastHtml) { lastHtml = html; panel.innerHTML = html; }
 }
@@ -662,6 +676,7 @@ let acc = 0;
 let lastLeft = 0;
 let slow = 0;
 let frames = 0;
+let work = 0;
 let fpsAt = last;
 let fpsText = '';
 const showFps = query.has('fps');
@@ -823,12 +838,13 @@ function frame(now: number): void {
 
   // Si la pared no llega, se dibuja con menos puntos antes que con menos cuadros.
   frames++;
+  work += performance.now() - now;
   if (raw > 0.024) slow++;
   if (now - fpsAt >= 1000) {
-    fpsText = `${frames} cps · ${renderer.info.render.calls} llamadas · ${renderer.info.render.triangles} tri · x${scale.toFixed(2)}`;
+    fpsText = `${frames} cps · ${(work / Math.max(1, frames)).toFixed(1)} ms · ${renderer.info.render.calls} llamadas · ${renderer.info.render.triangles} tri · x${scale.toFixed(2)}`;
     if (showFps) fpsEl.textContent = fpsText;
     if (!query.has('px') && slow > frames * 0.5 && scale > 0.5) { scale = Math.max(0.5, scale - 0.1); renderer.setPixelRatio(scale); renderer.setSize(innerWidth, innerHeight, false); }
-    frames = 0; slow = 0; fpsAt = now;
+    frames = 0; slow = 0; work = 0; fpsAt = now;
   }
 }
 

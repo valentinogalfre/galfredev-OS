@@ -286,3 +286,15 @@ test('perfiles: una noche suma al perfil, desbloquea cosas y abre capítulos', a
   assert.equal(closeNight(again, [{ id: 7, name: 'VALE', tally, look }]).unlocks.length, 0);
   assert.equal(profileOf(again, 'Vale').stats.noches, 2);
 });
+
+test('lo que viaja a todos los celulares entra en un mensaje corto aunque haya ocho jugando', async () => {
+  const { toWire, defaultLook, PRIZES } = await import('./protocol.ts');
+  const seats = Array.from({ length: 8 }, (_, i) => ({ id: 100 + i, name: 'Maximilianooo'.slice(0, 14) + i, look: defaultLook(i), on: true, bot: false, chips: 120, held: 2, ready: true, score: 99.5, alive: true }));
+  const wire = toWire({
+    phase: 'prize', lead: 100, length: 'normal', bots: 7, round: 11, rounds: 12, final: true, game: 'chocadores', left: 75, seats, rows: [], picker: 107,
+    offer: Array.from({ length: 9 }, (_, i) => PRIZES[i % PRIZES.length].id), chooser: 107, choices: ['chocadores', 'martillo', 'sortija'], awards: [], unlocks: [],
+    chapter: 7, newChapter: 7, note: 'Maximilianooo7 se cubrió de la honda de Maximilianooo6 con el patito', volume: 10,
+  });
+  // La sala corta la conexión de la pared si un mensaje pasa de 2048 bytes.
+  assert.ok(new TextEncoder().encode(JSON.stringify({ t: 'all', d: wire })).length < 1500);
+});

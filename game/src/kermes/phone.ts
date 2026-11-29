@@ -4,8 +4,8 @@ import { connect, type Link } from '../net/link';
 import { goFull, holdStill } from '../futbol/touch';
 import { drawAvatar } from './avatar.ts';
 import {
-  CHAPTERS, COLORS, COLOR_NAMES, COSMETICS, LENGTHS, MAX_BET, PARTS, cosmeticsOf, emptyStats, gameOf, payout, prizeOf,
-  type Command, type FromRoom, type Mine, type NightLength, type Part, type Seat, type Shared,
+  CHAPTERS, COLORS, COLOR_NAMES, COSMETICS, LENGTHS, MAX_BET, PARTS, cosmeticsOf, defaultLook, emptyStats, gameOf, payout, prizeOf,
+  type Command, type FromRoom, type GameId, type Mine, type NightLength, type Part, type PublicSeat, type Wire,
 } from './protocol.ts';
 
 holdStill();
@@ -22,8 +22,9 @@ const buzz = (ms: number) => { if (navigator.vibrate) navigator.vibrate(ms); };
 let myId: number | null = null;
 let myKey = sessionStorage.getItem(`gd.kermes.k.${room}`) || '';
 let myName = (hash.get('n') || localStorage.getItem('gd.jname') || '').trim();
-let shared: Shared | null = null;
-let mine: Mine = { prizes: [], bet: 0, used: null, stats: emptyStats(), buzz: 0, hud: '' };
+let shared: Wire | null = null;
+let mine: Mine = { look: defaultLook(0), ready: false, alive: true, row: null, awards: [], unlock: [], place: 0, prizes: [], bet: 0, used: null, stats: emptyStats(), buzz: 0, hud: '' };
+let gotMine = false;
 let online = false;
 let problem = '';
 let menuOpen = false;
@@ -50,6 +51,7 @@ function join(): void {
       } else if (msg.t === 'all') shared = msg.d;
       else if (msg.t === 'you') {
         mine = msg.d;
+        gotMine = true;
         if (mine.buzz) buzz(mine.buzz);
       } else if (msg.t === 'error') {
         problem = msg.code === 'full' ? 'La kermés está llena: entran ocho.' : msg.code === 'room' ? 'Esa sala ya no existe. Escaneá de nuevo el código de la pared.' : msg.code === 'moved' ? 'Entraste desde otro lado con este nombre.' : 'No se pudo entrar. Probá de nuevo.';
@@ -61,7 +63,7 @@ function join(): void {
 }
 
 const cmd = (d: Command): void => { if (link) link.send({ t: 'cmd', d }); };
-const me = (): Seat | undefined => (shared && myId !== null ? shared.seats.find((s) => s.id === myId) : undefined);
+const me = (): PublicSeat | undefined => (shared && myId !== null ? shared.seats.find((s) => s.id === myId) : undefined);
 const playing = (): boolean => !!shared && (shared.phase === 'play' || shared.phase === 'ensayo');
 
 let sentInput = '';
@@ -73,8 +75,12 @@ setInterval(() => {
   link.send({ t: 'in', s: 0, x: Math.round(padX * 100) / 100, y: Math.round(padY * 100) / 100, b: 0, n: holding ? 1 : 0, k: 0 });
 }, 40);
 
+// La sala corta al celular que no dice nada por un rato: un latido la mantiene abierta en la plaza y en las esperas.
+let beat = 0;
+setInterval(() => { if (link) link.send({ t: 'ping', n: ++beat }); }, 2000);
+
 // --- Pedazos de pantalla ---
-function head(s: Shared | null, sub: string): string {
+function head(s: Wire | null, sub: string): string {
   const seat = me();
   return `<header><div><div class="marca">Noche de Kerm<i>é</i>s</div><div class="tag">${esc(sub)}</div></div>`
     + `<div class="head-right">${seat && s && s.phase !== 'lobby' ? `<div class="fichas"><b>${seat.chips}</b> fichas</div>` : ''}<button class="btn chico" data-act="menu">${menuOpen ? 'Cerrar' : 'Menú'}</button></div></header>`;
@@ -85,7 +91,7 @@ function stepper(label: string, value: string, act: string, sub = ''): string {
     + `<button class="btn flecha" data-act="${act}" data-d="1" aria-label="Siguiente">›</button></div>`;
 }
 
-function menuHtml(s: Shared): string {
+function menuHtml(s: Wire): string {
   const lead = s.lead === myId;
   return `<div class="box"><div class="label">Menú</div>`
     + (lead ? stepper('Volumen de la pared', String(s.volume), 'volume') : `<p class="nota">El volumen y el largo de la noche los maneja quien entró primero.</p>`)
@@ -103,17 +109,17 @@ function albumHtml(): string {
   }).join('')}</div>`).join('');
 }
 
-function lobbyHtml(s: Shared, seat: Seat): string {
+function lobbyHtml(s: Wire, seat: PublicSeat): string {
   const lead = s.lead === myId;
   const stats = mine.stats;
   const count = (part: Part) => { const all = cosmeticsOf(part); return `${all.filter((c) => c.got(stats)).length} de ${all.length}`; };
-  const nameOf = (part: Part) => (COSMETICS.find((c) => c.part === part && c.id === seat.look[part]) || { name: '' }).name;
+  const nameOf = (part: Part) => (COSMETICS.find((c) => c.part === part && c.id === mine.look[part]) || { name: '' }).name;
   const total = COSMETICS.filter((c) => c.got(stats)).length;
   const length = LENGTHS.find((l) => l.id === s.length) as NightLength;
   const ch = CHAPTERS[s.chapter];
-  return `<div class="retrato" style="--c:${rgb(COLORS[seat.look.color])}"><canvas id="yo" width="240" height="240"></canvas><div><div class="tag">Tu muñeco</div><div class="title">${esc(seat.name)}</div>`
+  return `<div class="retrato" style="--c:${rgb(COLORS[seat.color])}"><canvas id="yo" width="240" height="240" data-look="${esc(Object.values(mine.look).join('-'))}"></canvas><div><div class="tag">Tu muñeco</div><div class="title">${esc(seat.name)}</div>`
     + `<div class="nota">${stats.noches} ${stats.noches === 1 ? 'noche' : 'noches'} · ${stats.ganadas} ganadas · ${stats.puestos} puestos</div></div></div>`
-    + `<div class="box">${stepper('Color', COLOR_NAMES[seat.look.color], 'look-color')}${PARTS.map((p) => stepper(p.name, nameOf(p.id), `look-${p.id}`, count(p.id))).join('')}</div>`
+    + `<div class="box">${stepper('Color', COLOR_NAMES[seat.color], 'look-color')}${PARTS.map((p) => stepper(p.name, nameOf(p.id), `look-${p.id}`, count(p.id))).join('')}</div>`
     + `<button class="btn ancho" data-act="album">${albumOpen ? 'Cerrar el álbum' : `Álbum: ${total} de ${COSMETICS.length} cosas`}</button>`
     + (albumOpen ? `<div class="box">${albumHtml()}</div>` : '')
     + `<div class="box"><div class="label">Capítulo ${s.chapter + 1}</div><b class="cap">${esc(ch.title)}</b><p class="nota">${esc(ch.text)}</p></div>`
@@ -123,7 +129,7 @@ function lobbyHtml(s: Shared, seat: Seat): string {
       : `<div class="box espera">Cuando estén todos, ${esc((s.seats.find((x) => x.id === s.lead) || { name: 'el anfitrión' }).name)} da comienzo.</div>`);
 }
 
-function prizesHtml(s: Shared, usable: boolean): string {
+function prizesHtml(s: Wire, usable: boolean): string {
   if (!mine.prizes.length) return `<div class="box"><div class="label">Tus premios</div><p class="nota">Todavía no tenés ninguno. Después de cada puesto se elige uno; el último elige primero.</p></div>`;
   return `<div class="box"><div class="label">Tus premios</div>${mine.prizes.map((id) => {
     const p = prizeOf(id);
@@ -133,13 +139,13 @@ function prizesHtml(s: Shared, usable: boolean): string {
   }).join('')}${mine.used ? `<p class="nota">Usaste: ${esc(prizeOf(mine.used).name)}.</p>` : ''}</div>`;
 }
 
-function betHtml(s: Shared, seat: Seat): string {
+function betHtml(s: Wire, seat: PublicSeat): string {
   const spec = gameOf(s.game || 'latas');
   const max = Math.min(MAX_BET, seat.chips);
   if (betRound !== s.round) { betRound = s.round; betPick = 0; }
   betPick = Math.min(betPick, max);
   const top = Math.max(1, Math.floor(s.seats.length / 2));
-  const done = seat.ready;
+  const done = mine.ready;
   return `<div class="box"><div class="tag">Sale</div><div class="title">${esc(spec.name)}</div><p class="nota">${esc(spec.rule)}${s.final ? ' Es el último: vale doble.' : ''}</p></div>`
     + `<div class="box"><div class="label">Tu apuesta, en secreto</div><div class="apuesta">${[0, 1, 2, 3].map((n) => `<button class="btn ficha ${betPick === n ? 'on' : ''}" data-act="pick" data-n="${n}" ${n > max || done ? 'disabled' : ''}>${n}</button>`).join('')}</div>`
     + `<p class="nota">${max === 0 ? 'Todavía no tenés fichas para apostar.' : `Si quedás entre los ${top} primeros, ganás lo apostado. Si no, lo perdés.`}</p></div>`
@@ -147,10 +153,9 @@ function betHtml(s: Shared, seat: Seat): string {
     + `<button class="btn grande ${done ? 'on' : ''}" data-act="bet" ${done ? 'disabled' : ''}>${done ? `Listo · apostaste ${mine.bet}` : betPick ? `Apostar ${betPick} y listo` : 'Paso, sin apostar'}</button>`;
 }
 
-function controlHtml(s: Shared): string {
+function controlHtml(s: Wire): string {
   const spec = gameOf(s.game || 'latas');
-  const seat = me();
-  const out = seat && !seat.alive;
+  const out = !mine.alive;
   const top = `<div class="juego-top"><div><div class="tag">${s.phase === 'ensayo' ? 'Ensayo · no cuenta' : `Quedan ${s.left} s`}</div><b>${esc(spec.name)}</b></div><div class="hud" id="hud">${esc(mine.hud)}</div></div>`
     + (s.phase === 'ensayo' ? `<p class="nota tip">${esc(spec.tip)}</p>` : '');
   if (out) return `${top}<div class="box espera">Quedaste afuera de este puesto. Mirá la pared.</div>`;
@@ -162,8 +167,8 @@ function controlHtml(s: Shared): string {
     + `<button class="btn accion" ${hold ? 'data-hold="1"' : 'data-tap="0"'}>${esc(spec.button)}${hold ? '<small>Mantené apretado</small>' : ''}</button></div>`;
 }
 
-function scoreHtml(s: Shared): string {
-  const row = s.rows.find((r) => r.id === myId);
+function scoreHtml(s: Wire): string {
+  const row = mine.row;
   if (!row) return `<div class="box espera">Se reparten las fichas.</div>`;
   return `<div class="box resultado"><div class="tag">${esc(gameOf(s.game || 'latas').name)}</div><div class="lugar">${row.place + 1}°</div><div class="gano">+${row.won} fichas</div>`
     + (row.bet ? `<p class="nota ${row.betWon > 0 ? 'bien' : 'mal'}">Apuesta: ${row.betWon > 0 ? `ganaste ${row.betWon}` : `perdiste ${-row.betWon}`}</p>` : '')
@@ -171,18 +176,17 @@ function scoreHtml(s: Shared): string {
     + `<div class="box"><div class="label">Cómo paga un puesto</div><p class="nota">${[0, 1, 2, 3].map((p) => `${p + 1}° ${payout(p) * (s.final ? 2 : 1)}`).join(' · ')}</p></div>`;
 }
 
-function prizeHtml(s: Shared): string {
+function prizeHtml(s: Wire): string {
   const picker = s.seats.find((x) => x.id === s.picker);
   if (s.picker !== myId) return `<div class="box espera">Elige ${esc(picker ? picker.name : '…')}. Va primero el que salió último.</div>${prizesHtml(s, false)}`;
   return `<div class="box"><div class="tag">Te toca · ${s.left} s</div><div class="title">Elegí un premio</div>${mine.prizes.length >= 2 ? `<p class="nota">Tenés las manos llenas: el nuevo reemplaza al más viejo.</p>` : ''}</div>`
     + s.offer.map((id, i) => { const p = prizeOf(id); return `<button class="btn carta" data-act="take" data-i="${i}"><span class="tag">${esc(p.kind)}</span><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></button>`; }).join('');
 }
 
-function podiumHtml(s: Shared, seat: Seat): string {
-  const order = s.seats.slice().sort((a, b) => b.chips - a.chips);
-  const place = order.indexOf(seat) + 1;
-  const got = s.unlocks.find((u) => u.id === myId);
-  const awards = s.awards.filter((a) => a.id === myId);
+function podiumHtml(s: Wire, seat: PublicSeat): string {
+  const place = mine.place + 1;
+  const got = mine.unlock.length ? { names: mine.unlock } : null;
+  const awards = mine.awards;
   const ch = s.newChapter >= 0 ? CHAPTERS[s.newChapter] : null;
   return `<div class="box resultado"><div class="tag">Terminó la noche</div><div class="lugar">${place}°</div><div class="gano">${seat.chips} fichas</div></div>`
     + (awards.length ? `<div class="box"><div class="label">Tus galardones</div>${awards.map((a) => `<div class="premio"><div><b>${esc(a.name)}</b><small>${esc(a.why)}</small></div></div>`).join('')}</div>` : '')
@@ -199,7 +203,7 @@ function render(): void {
       + `<p class="nota">Con ese nombre el proyector guarda tu muñeco y todo lo que vayas desbloqueando.</p><div class="row"><input id="nombre" type="text" maxlength="14" autocomplete="off" placeholder="Tu nombre"><button class="btn on" data-act="name">Entrar</button></div></div></div>`;
   } else if (problem) {
     html = `<div class="screen">${head(null, 'Sin entrar')}<div class="box espera">${esc(problem)}</div><button class="btn ancho" data-act="rename">Cambiar mi nombre</button></div>`;
-  } else if (!online || !shared || myId === null) {
+  } else if (!online || !shared || myId === null || (!gotMine && me())) {
     html = `<div class="screen">${head(null, 'Conectando')}<div class="box espera">Buscando la kermés…</div></div>`;
   } else {
     const s = shared;
@@ -218,7 +222,7 @@ function render(): void {
     else if (s.phase === 'score') { sub = 'Reparto'; body = scoreHtml(s); }
     else if (s.phase === 'prize') { sub = 'Premios'; body = prizeHtml(s); }
     else { sub = 'Podio'; body = podiumHtml(s, seat); }
-    html = `<div class="screen ${playing() && !menuOpen ? 'fija' : ''}" style="--c:${rgb(COLORS[seat ? seat.look.color : 0])}">${head(s, sub)}${body}</div>`;
+    html = `<div class="screen ${playing() && !menuOpen ? 'fija' : ''}" style="--c:${rgb(COLORS[seat ? seat.color : 0])}">${head(s, sub)}${body}</div>`;
   }
   // Mientras se juega, el reloj y el texto del puesto cambian sin redibujar los botones.
   const key = playing() && !menuOpen ? html.replace(/Quedan \d+ s/, '').replace(/<div class="hud" id="hud">[^<]*/, '').replace(/<b>\d+<\/b> fichas/, '') : html;
@@ -238,7 +242,7 @@ function render(): void {
 function wire(): void {
   const canvas = document.getElementById('yo') as HTMLCanvasElement | null;
   const seat = me();
-  if (canvas && seat) drawAvatar(canvas.getContext('2d') as CanvasRenderingContext2D, seat.look, 240, 'normal');
+  if (canvas && seat) drawAvatar(canvas.getContext('2d') as CanvasRenderingContext2D, mine.look, 240, 'normal');
   const pad = document.getElementById('pad');
   const knob = document.getElementById('perilla');
   if (pad && knob) {
@@ -324,7 +328,7 @@ app.addEventListener('click', (e) => {
   else if (act === 'bet') cmd({ a: 'bet', n: betPick });
   else if (act === 'use') cmd({ a: 'use', prize: b.dataset.prize as Mine['prizes'][number] });
   else if (act === 'take') cmd({ a: 'take', i: Number(b.dataset.i) || 0 });
-  else if (act === 'choose') cmd({ a: 'choose', game: b.dataset.game as NonNullable<Shared['game']> });
+  else if (act === 'choose') cmd({ a: 'choose', game: b.dataset.game as GameId });
   buzz(6);
   render();
 });

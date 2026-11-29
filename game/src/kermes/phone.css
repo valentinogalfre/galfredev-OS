@@ -101,5 +101,6 @@ input[type="text"]:focus { border-color: var(--hueso); outline: 0; }
   .screen > .mando { flex-direction: row; }
   .mando .pad.riel { flex: 1; height: auto; }
   .mando .btn.accion, .mando.col .btn.accion { width: 38%; height: auto; flex: none; }
+  .mando.col .btn.accion.enorme { flex: 1; width: auto; }
   .mando.col .btn.accion.dos { width: 24%; height: auto; }
 }
