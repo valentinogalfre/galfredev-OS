@@ -290,7 +290,8 @@ export class Doll {
     if (faceChanged) {
       if (this.faceTex) this.faceTex.dispose();
       this.faceTex = new THREE.CanvasTexture(faceStrip(look.cara));
-      this.faceTex.flipY = true;
+      // El modelo trae la V de la cara hacia abajo, como el canvas: sin voltear, los ojos quedan arriba.
+      this.faceTex.flipY = false;
       this.faceTex.generateMipmaps = false;
       this.faceTex.minFilter = THREE.LinearFilter;
       this.mat.uniforms.uFace.value = this.faceTex;
