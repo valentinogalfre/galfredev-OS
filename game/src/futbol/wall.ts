@@ -689,7 +689,8 @@ function ficha(): Partida {
   const goles = new Map<string, number>();
   for (const g of scorers) if (!g.own) goles.set(g.name, (goles.get(g.name) ?? 0) + 1);
   const equipo = (t: 0 | 1) => ({ nombre: KITS[room.kits[t]].name, color: hex(KITS[room.kits[t]].color), tantos: m.score[t] });
-  const filas = seated().filter((p) => p.team !== 2).map((p) => {
+  // Los lugares guardados de celulares que se fueron no jugaron este partido, salvo que hayan llegado a hacer un gol.
+  const filas = seated().filter((p) => p.team !== 2 && (m.players.has(p.id) || goles.has(p.name))).map((p) => {
     const n = goles.get(p.name) ?? 0;
     const t = p.team as 0 | 1;
     return { nombre: p.name, color: hex(KITS[room.kits[t]].color), puesto: m.winner === t ? 1 : 2, valor: n === 1 ? '1 gol' : `${n} goles`, equipo: t };

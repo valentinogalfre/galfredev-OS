@@ -50,9 +50,13 @@ function nombreArchivo(p: Partida): string {
 }
 
 /** Abre la tarjeta a pantalla completa en el celular, con el enlace para bajarla. */
+let abriendo = false;
+
 export function verImagen(p: Partida): void {
-  if (document.querySelector('.gd-imagen')) return;
+  if (abriendo || document.querySelector('.gd-imagen')) return;
+  abriendo = true;
   void tarjeta(p).then((lienzo) => {
+    abriendo = false;
     const url = lienzo.toDataURL('image/png');
     const capa = document.createElement('div');
     capa.className = 'gd-imagen';
@@ -61,17 +65,43 @@ export function verImagen(p: Partida): void {
     const baja = capa.querySelector('a') as HTMLAnchorElement;
     baja.href = url;
     baja.download = nombreArchivo(p);
-    (capa.querySelector('button') as HTMLButtonElement).onclick = () => { if (capa.parentNode) capa.parentNode.removeChild(capa); };
+    // El toque que abrió la capa no tiene que caer también sobre sus botones.
+    const desde = Date.now();
+    const temprano = () => Date.now() - desde < 400;
+    baja.addEventListener('click', (e) => { if (temprano()) e.preventDefault(); });
+    (capa.querySelector('button') as HTMLButtonElement).onclick = () => { if (!temprano() && capa.parentNode) capa.parentNode.removeChild(capa); };
     document.body.appendChild(capa);
-  });
+  }, () => { abriendo = false; });
 }
 
-/** El HTML del botón; después de pintarlo hay que llamar a [engancharImagen]. */
 export function botonImagen(p: Partida | null | undefined): string {
   return p ? '<button type="button" class="gd-boton-imagen" data-gd-imagen>Guardar imagen del podio</button>' : '';
 }
 
-export function engancharImagen(raiz: ParentNode, p: Partida | null | undefined): void {
-  const b = raiz.querySelector('[data-gd-imagen]') as HTMLButtonElement | null;
-  if (b && p) b.onclick = () => verImagen(p);
+let actual: Partida | null = null;
+let escucha = false;
+let bajo: { x: number; y: number } | null = null;
+
+function sobreBoton(e: Event): boolean {
+  const t = e.target as Element | null;
+  return !!t && typeof t.closest === 'function' && !!t.closest('[data-gd-imagen]');
+}
+
+/**
+ * Los celulares redibujan la pantalla con cada estado que llega, así que el botón puede cambiarse por otro igual
+ * entre que el dedo baja y sube. Por eso no se escucha el botón sino el documento, y el toque vale por dónde cae.
+ */
+export function engancharImagen(_raiz: ParentNode, p: Partida | null | undefined): void {
+  actual = p || null;
+  if (escucha) return;
+  escucha = true;
+  document.addEventListener('pointerdown', (e) => { bajo = actual && sobreBoton(e) ? { x: e.clientX, y: e.clientY } : null; }, true);
+  document.addEventListener('pointerup', (e) => {
+    const b = bajo;
+    bajo = null;
+    if (!b || !actual || Math.abs(e.clientX - b.x) + Math.abs(e.clientY - b.y) > 24) return;
+    const abajo = document.elementFromPoint(e.clientX, e.clientY);
+    if (abajo && abajo.closest('[data-gd-imagen]')) verImagen(actual);
+  }, true);
+  document.addEventListener('click', (e) => { if (actual && sobreBoton(e)) verImagen(actual); }, true);
 }

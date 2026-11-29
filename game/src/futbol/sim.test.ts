@@ -67,6 +67,7 @@ describe('el partido', () => {
 
   it('en el saque el que no saca no entra al círculo ni a la otra mitad', () => {
     const match = new Match(field);
+    match.add(1, 0);
     const rival = match.add(2, 1);
     rival.input.x = -1;
     run(match, 240);
@@ -142,5 +143,19 @@ describe('el partido', () => {
     assert.equal(cleanAvatar(' v a l e '), 'VA');
     assert.equal(cleanAvatar('10'), '10');
     assert.equal(cleanAvatar('⚽x'), '⚽X');
+  });
+});
+
+describe('jugando solo', () => {
+  it('después de hacer un gol saca el mismo equipo, porque enfrente no hay nadie', () => {
+    const match = new Match(field);
+    const p = match.add(1, 0);
+    shoot(match, true, 1);
+    run(match, 400);
+    assert.equal(match.state, 'kickoff');
+    assert.equal(match.kickoff, 1);
+    p.input.x = 1;
+    run(match, 240);
+    assert.notEqual(match.state, 'kickoff', 'el único jugador llega a la pelota y saca');
   });
 });
