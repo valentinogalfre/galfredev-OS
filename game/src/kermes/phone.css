@@ -160,4 +160,8 @@ input[type="text"]:focus { border-color: var(--cinta); outline: 0; }
   .mando .btn.accion, .mando.col .btn.accion { width: 38%; height: auto; flex: none; }
   .mando.col .btn.accion.enorme { flex: 1; width: auto; }
   .btn.tile { width: calc(12.5% - 8px); }
+  .heroe { padding: 8px 12px; }
+  .heroe canvas { width: 72px; height: 72px; }
+  .pie .box.espera { padding: 8px 12px; }
+  .pie .btn.grande { height: 48px; }
 }

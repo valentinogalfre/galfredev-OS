@@ -97,7 +97,7 @@ function head(s: Wire | null, sub: string): string {
   const steps = s && s.phase !== 'lobby' && s.phase !== 'podium'
     ? `<div class="tramo">${Array.from({ length: s.rounds }, (_, i) => `<i class="${i < s.round ? 'ya' : i === s.round ? 'va' : ''}"></i>`).join('')}</div>` : '';
   return `<header><div class="marca"><span class="tag">galfredev · ${esc(sub)}</span><b>Noche de Kerm<i>é</i>s</b></div>`
-    + `<div class="head-right">${seat && s && s.phase !== 'lobby' ? `<div class="fichas"><b>${seat.chips}</b><span>fichas</span></div>` : ''}<button class="btn chico" data-act="menu">${menuOpen ? 'Cerrar' : 'Menú'}</button></div></header>${steps}`;
+    + `<div class="head-right">${seat && s && s.phase !== 'lobby' ? `<div class="fichas"><b>${seat.chips}</b><span>${seat.chips === 1 ? "ficha" : "fichas"}</span></div>` : ''}<button class="btn chico" data-act="menu">${menuOpen ? 'Cerrar' : 'Menú'}</button></div></header>${steps}`;
 }
 
 function stepper(label: string, value: string, act: string, sub = ''): string {
@@ -204,7 +204,7 @@ function controlHtml(s: Wire): string {
 function scoreHtml(s: Wire): string {
   const row = mine.row;
   if (!row) return `<div class="box espera">Se reparten las fichas.</div>`;
-  return `<div class="box resultado"><div class="tag">${esc(gameOf(s.game || 'latas').name)}</div><div class="lugar">${row.place + 1}°</div><div class="gano">+${row.won} fichas</div>`
+  return `<div class="box resultado"><div class="tag">${esc(gameOf(s.game || 'latas').name)}</div><div class="lugar">${row.place + 1}°</div><div class="gano">+${row.won} ${row.won === 1 ? "ficha" : "fichas"}</div>`
     + (row.bet ? `<p class="nota ${row.betWon > 0 ? 'bien' : 'mal'}">Apuesta: ${row.betWon > 0 ? `ganaste ${row.betWon}` : `perdiste ${-row.betWon}`}</p>` : '')
     + (row.used ? `<p class="nota">Usaste ${esc(prizeOf(row.used).name)}.</p>` : '') + `</div>`
     + `<div class="box"><div class="label">Cómo paga ${s.final ? 'el último puesto' : 'un puesto'}</div><div class="paga">${[0, 1, 2, 3].map((p) => `<div class="${row.place === p ? 'yo' : ''}"><span>${p + 1}°</span><b>${payout(p) * (s.final ? 2 : 1)}</b></div>`).join('')}</div></div>`;
@@ -221,7 +221,7 @@ function podiumHtml(s: Wire, seat: PublicSeat): string {
   const place = mine.place + 1;
   const awards = mine.awards;
   const ch = s.newChapter >= 0 ? CHAPTERS[s.newChapter] : null;
-  return `<div class="heroe podio"><canvas id="yo" width="360" height="360" data-mood="${place === 1 ? 'festejo' : 'normal'}"></canvas><div class="quien-soy"><div class="tag">Terminó la noche</div><div class="lugar">${place}°</div><div class="gano">${seat.chips} fichas</div></div></div>`
+  return `<div class="heroe podio"><canvas id="yo" width="360" height="360" data-mood="${place === 1 ? 'festejo' : 'normal'}"></canvas><div class="quien-soy"><div class="tag">Terminó la noche</div><div class="lugar">${place}°</div><div class="gano">${seat.chips} ${seat.chips === 1 ? "ficha" : "fichas"}</div></div></div>`
     + (awards.length ? `<div class="box"><div class="label">Tus galardones</div>${awards.map((a) => `<div class="premio"><div><b>${esc(a.name)}</b><small>${esc(a.why)}</small></div></div>`).join('')}</div>` : '')
     + (mine.unlock.length ? `<div class="box cinta"><div class="label">Desbloqueaste</div><b class="cap">${mine.unlock.map(esc).join(' · ')}</b><p class="nota">Ya los podés usar en tu muñeco.</p></div>` : '')
     + (ch ? `<div class="box cinta"><div class="label">Capítulo nuevo</div><b class="cap">${esc(ch.title)}</b><p class="nota">${esc(ch.text)}</p><p class="nota">${esc(ch.adds)}.</p></div>` : '')
