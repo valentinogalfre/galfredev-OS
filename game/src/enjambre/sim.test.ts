@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { EnjambreSim, MAX_ENEMIES, VIEW_HH, VIEW_HW, type PlayerSeed } from './sim.ts';
+import { EnjambreSim, MAX_ENEMIES, MINIS, VIEW_HH, VIEW_HW, type PlayerSeed } from './sim.ts';
 import { FAMILIES, ITEMS, SKILLS, type HeroId } from './protocol.ts';
 import { CRACK, GATE, tileAt } from './map.ts';
 
@@ -177,6 +177,51 @@ describe('Enjambre', () => {
       assert.ok(FAMILIES[s.sponsor]);
     }
     assert.equal(ITEMS.length, SKILLS.length);
+  });
+
+  it('una zona marcada avisa, explota y solo lastima al que se queda adentro', () => {
+    const sim = new EnjambreSim('normal', seeds(2), 21);
+    const [a, b] = sim.players;
+    b.x = a.x + 6;
+    sim.zone(a.x, a.y, 3, 1, 10);
+    assert.ok(sim.events.some((e) => e.t === 'warn'));
+    const hpA = a.hp, hpB = b.hp;
+    run(sim, 0.5);
+    assert.equal(a.hp, hpA);
+    run(sim, 0.7);
+    assert.ok(a.hp < hpA);
+    assert.equal(b.hp, hpB);
+    assert.ok(sim.hazards.every((h) => !h.alive));
+  });
+
+  it('con más jugadores el jefe tiene más vida y los bichos pegan más', () => {
+    const solo = new EnjambreSim('normal', seeds(1), 22);
+    const four = new EnjambreSim('normal', seeds(4), 22);
+    assert.ok(four.spawn('null', 10, 10)!.maxHp > solo.spawn('null', 10, 10)!.maxHp * 3);
+    assert.ok(four.spawn('bug', 10, 10)!.maxHp > solo.spawn('bug', 10, 10)!.maxHp * 1.9);
+    assert.ok(four.spawn('bug', 10, 10)!.dmg > solo.spawn('bug', 10, 10)!.dmg);
+  });
+
+  it('el Null Pointer entra en segunda fase a media vida y marca el piso', () => {
+    const sim = new EnjambreSim('normal', seeds(2), 23);
+    const p = sim.players[0];
+    const boss = sim.spawn('null', p.x + 8, p.y)!;
+    sim.bossUp = true;
+    boss.hp = boss.maxHp * 0.4;
+    for (const q of sim.players) q.hp = q.maxHp = 1e6;
+    let phase = false, warn = false;
+    for (let i = 0; i < 30 * 12; i++) {
+      sim.step(1 / 30);
+      boss.hp = Math.max(boss.hp, boss.maxHp * 0.3);
+      for (const e of sim.events) { if (e.t === 'phase') phase = true; if (e.t === 'warn') warn = true; }
+      sim.events.length = 0;
+    }
+    assert.ok(phase && warn);
+  });
+
+  it('cada sector tiene su minijefe', () => {
+    assert.equal(MINIS.length, 4);
+    assert.equal(new Set(MINIS.map((m) => m.kind)).size, 4);
   });
 
   it('un caído se levanta con un compañero al lado, y si caen todos se termina', () => {
