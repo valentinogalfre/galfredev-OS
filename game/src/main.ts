@@ -1,4 +1,6 @@
 import { buildPads, padsOf } from './world/pads';
+import { anotar, soltar } from './historial/compartir';
+import { hex, tiempo, type Partida } from './historial/registro';
 import * as THREE from 'three';
 import './style.css';
 import { mountSound } from './audio';
@@ -250,6 +252,7 @@ async function start(): Promise<void> {
   // --- La sala: solo cuando la pared corre dentro del launcher ---
   let stage: Shared['phase'] = hosting ? 'lobby' : 'countdown';
   let results: Shared['results'] = [];
+  let card: Partida | null = null;
   let resultPaint: number[] = [];
   let firstFinish = 0, sinceTold = 0, sinceFrame = 0;
   const buzz: number[] = [];
@@ -274,7 +277,7 @@ async function start(): Promise<void> {
     if (!session) return;
     const leadName = session.seats.find((seat) => seat.id === session!.lead)?.name ?? null;
     session.share({
-      phase: stage, track: theme.name, laps: LAPS, bots, room: MAX_CARS - Math.min(MAX_CARS, session.seats.filter((seat) => seat.on).length), lead: session.lead, results, cup, record: { ...records, ...fresh }, secure: Number(hash.get('tls')) || 0,
+      phase: stage, track: theme.name, laps: LAPS, bots, room: MAX_CARS - Math.min(MAX_CARS, session.seats.filter((seat) => seat.on).length), lead: session.lead, results, card, cup, record: { ...records, ...fresh }, secure: Number(hash.get('tls')) || 0,
       players: session.seats.map((seat) => ({ id: seat.id, name: seat.name, paint: paintOf(seat.id), model: shapeOf(seat.id), on: seat.on, boss: seat.boss === true })),
       cars: grid.map((id, i) => ({ id, name: names[i], look: livery[i], model: cars[i].userData.model as number })),
       racing: stage === 'lobby' ? [] : grid.filter((id): id is number => id !== null),
@@ -312,6 +315,8 @@ async function start(): Promise<void> {
   function launch(): void {
     if (stage !== 'lobby') return;
     stage = 'countdown';
+    card = null;
+    soltar();
     results = [];
     firstFinish = 0;
     snap = true;
@@ -321,6 +326,8 @@ async function start(): Promise<void> {
 
   function toLobby(): void {
     stage = 'lobby';
+    card = null;
+    soltar();
     results = [];
     fresh = { byLap: null, byRace: null };
     // Después de la tabla final, el campeonato siguiente arranca de cero.
@@ -451,6 +458,16 @@ async function start(): Promise<void> {
           fresh = { byLap: beaten.lap, byRace: beaten.race };
           if (fresh.byLap !== null || fresh.byRace !== null) keep(recordsKey, (records = beaten.records));
           if (cup.rounds > 1) saveCup(scoreRace(cup, results));
+          const ganador = results[0].time;
+          card = anotar({
+            cuando: Date.now(), juego: 'carrera', detalle: `${theme.name} · ${LAPS === 1 ? '1 vuelta' : `${LAPS} vueltas`}`, coop: false,
+            filas: results.map((r, i) => ({
+              nombre: r.name, color: hex(resultPaint[i]), puesto: i + 1, bot: r.id === null,
+              valor: r.time === null ? 'No llegó' : i === 0 || ganador === null ? tiempo(r.time) : `+${(r.time - ganador).toFixed(1)} s`,
+            })),
+            datos: [['Pista', theme.name], ['Vueltas', String(LAPS)], ['Mejor vuelta', ((b: number[]) => (b.length ? tiempo(Math.min(...b)) : '—'))(results.map((r) => r.best).filter((b): b is number => b !== null))]],
+            marca: ganador !== null && results[0].id !== null ? { etiqueta: 'Mejor carrera', valor: ganador, texto: tiempo(ganador), menorEsMejor: true } : undefined,
+          });
         }
       }
     }

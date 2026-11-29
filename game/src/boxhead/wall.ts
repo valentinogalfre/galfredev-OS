@@ -24,6 +24,8 @@ import {
 } from './protocol';
 import { BoxheadSim, PLAN_W, PLAN_H, ARENA_SCALE, TICK, WORLD_H, WORLD_W, type Enemy, type Player, type PlayerSeed } from './sim';
 import { Sound } from './sound';
+import { anotar, soltar } from '../historial/compartir';
+import { tiempo, type Partida } from '../historial/registro';
 import { drawProjectile } from './armory';
 import { drawFighter } from './fighter';
 
@@ -77,6 +79,7 @@ let arenaId: ArenaId = 'plaza';
 let modeId: ModeId = 'coop';
 let friendlyFire = false;
 let leadId: number | null = null;
+let card: Partida | null = null;
 let bestWave = Number(localStorage.getItem('gd.boxhead.wave') || '0') || 0;
 let perkTime = 0;
 let shake = 0;
@@ -388,6 +391,7 @@ function makeShared(): Shared {
     perkTime: Math.ceil(perkTime),
     seats,
     bestWave,
+    card,
   };
 }
 
@@ -400,6 +404,8 @@ function broadcast(force = false): void {
 }
 
 function startMatch(): void {
+  card = null;
+  soltar();
   sound.prepare();
   const seeds: PlayerSeed[] = [];
   for (const s of slots.values()) {
@@ -418,7 +424,28 @@ function startMatch(): void {
   broadcast(true);
 }
 
+/** La horda terminada. En cooperativo no hay final: cuenta como ganada la que supera la mejor oleada del proyector. */
+function ficha(s: BoxheadSim, record: boolean): Partida {
+  const coop = modeId === 'coop';
+  const orden = s.players.slice().sort((a, b) => b.score - a.score);
+  const bajas = orden.reduce((n, p) => n + p.kills, 0);
+  let puesto = 0;
+  return {
+    cuando: Date.now(), juego: 'horda', coop, gano: coop ? record : undefined,
+    titulo: coop ? `Oleada ${s.wave}${record ? ' · récord' : ''}` : undefined,
+    detalle: `${ARENAS.find((a) => a.id === arenaId)?.name ?? arenaId} · ${coop ? 'cooperativo' : 'duelo'}`,
+    filas: orden.map((p, i) => {
+      if (i === 0 || p.score !== orden[i - 1].score) puesto = i + 1;
+      return { nombre: p.name, color: hex(p.color), puesto, valor: `${Math.round(p.score)} pts`, bot: p.id < 0 };
+    }),
+    datos: [['Oleada', String(s.wave)], ['Bajas', String(bajas)], ['Tiempo', tiempo(s.time)]],
+    marca: orden.some((p) => p.id >= 0) ? { etiqueta: 'Oleada', valor: s.wave, texto: `Oleada ${s.wave}` } : undefined,
+  };
+}
+
 function goLobby(): void {
+  card = null;
+  soltar();
   phase = 'lobby';
   sim = null;
   renderOverlay();
@@ -1038,6 +1065,7 @@ function loop(ts: number): void {
           renderOverlay();
           broadcast(true);
         } else if (ev.kind === 'gameOver') {
+          card = anotar(ficha(sim, sim.wave > 1 && sim.wave > bestWave));
           if (sim.wave > bestWave) {
             bestWave = sim.wave;
             try { localStorage.setItem('gd.boxhead.wave', String(bestWave)); } catch { /* */ }

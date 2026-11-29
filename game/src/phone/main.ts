@@ -1,4 +1,5 @@
 import './style.css';
+import { botonImagen, engancharImagen } from '../historial/compartir';
 import { cabecera, estadoDe } from '../ui/cabecera';
 import { decodeFrame } from '../net/frame';
 import { connect, type Link } from '../net/link';
@@ -257,6 +258,7 @@ function lobby(state: Shared): void {
       <div class="side scroll">
         ${ended ? table : ''}${done && cup ? `<p class="tag title">Llegada</p>` : cup ? `<p class="tag title">Campeonato · carrera ${cup.done + 1} de ${cup.rounds}</p>` : '<p class="tag title">En la sala</p>'}<ol>${rows.join('')}</ol>${ended ? '' : table}${mark ? `<p class="tag title">${mark}</p>` : ''}
         ${problem ? `<p>${esc(problem)}</p>` : ''}
+        ${done ? botonImagen(state.card) : ''}
         <p class="tag title">Cómo manejás</p>
         <div class="row"><button class="quiet ${useTilt ? '' : 'on'}" id="touch">Palanca</button><button class="quiet ${useTilt ? 'on' : ''}" id="tilt">Inclinación</button></div>
         <div class="row"><button class="quiet" id="feel">Giro: ${FEEL[feel].name}</button>${useTilt ? `<button class="quiet ${tilt.invert ? 'on' : ''}" id="invert">Invertir</button>` : ''}</div>
@@ -275,6 +277,7 @@ function lobby(state: Shared): void {
       </div>
     </div>
     <div class="foot">${lead ? `<button class="go cinta" id="start">${!done ? 'Largar' : ended ? 'Campeonato nuevo' : cup ? 'Siguiente carrera' : 'Otra carrera'}</button>` : `<p>${done ? 'Esperando otra carrera.' : 'Larga quien entró primero.'}</p>`}</div>`;
+  engancharImagen(app, done ? state.card : null);
   dock(app.querySelector('.hero'));
   const on = (id: string, act: () => void) => app.querySelector(`#${id}`)?.addEventListener('click', act);
   app.querySelectorAll<HTMLElement>('[data-kick]').forEach((el) => el.addEventListener('click', () => command({ a: 'kick', id: Number(el.dataset.kick) })));

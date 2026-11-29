@@ -1,3 +1,4 @@
+import type { Partida } from '../historial/registro';
 /** Lo que se dicen la pared del fútbol y los jugadores. La sala del launcher solo lo lleva de un lado a otro. */
 
 /** 0 juega a la izquierda, 1 a la derecha, 2 mira desde afuera. */
@@ -57,6 +58,8 @@ export interface Shared {
   last: { team: 0 | 1; name: string; own: boolean } | null;
   /** Al terminar: el equipo que ganó, o -1 si empataron. */
   winner: number | null;
+  /** La ficha del partido que acaba de terminar, para la imagen del resultado. */
+  card?: Partida | null;
 }
 
 /** Lo que pide el que lidera la sala. */

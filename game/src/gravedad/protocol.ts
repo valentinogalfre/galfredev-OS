@@ -1,3 +1,4 @@
+import type { Partida } from '../historial/registro';
 /** Mensajes compartidos entre la pared y los celulares de Gravedad. */
 
 export type MapId = 'lab' | 'reactor' | 'inversor' | 'caos';
@@ -82,6 +83,8 @@ export interface Shared {
   record: number;
   seats: Seat[];
   winner: string | null;
+  /** La ficha de la partida que acaba de terminar, para la imagen del podio. */
+  card?: Partida | null;
   lastPower: { who: string; kind: PowerKind; at: number } | null;
 }
 

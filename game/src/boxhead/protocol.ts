@@ -1,3 +1,4 @@
+import type { Partida } from '../historial/registro';
 /** Mensajes y catálogos compartidos entre la pared y los celulares de Boxhead: Horda. */
 
 export type ArenaId = 'plaza' | 'laberinto' | 'estacion' | 'cementerio';
@@ -114,6 +115,8 @@ export interface Shared {
   perkTime: number;
   seats: SeatState[];
   bestWave: number;
+  /** La ficha de la partida que acaba de terminar, para la imagen del resultado. */
+  card?: Partida | null;
 }
 
 export type Command =

@@ -45,6 +45,9 @@ open class CarreraActivity : Activity() {
     protected open val failedText = R.string.carrera_failed
     protected open val noWebViewText = R.string.carrera_no_webview
 
+    /** Si la página necesita la sala y los celulares. El historial no: solo lee lo que guardó el proyector. */
+    protected open val needsRoom = true
+
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var frame: FrameLayout
     private var web: WebView? = null
@@ -59,7 +62,7 @@ open class CarreraActivity : Activity() {
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         frame = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.carbon)) }
         setContentView(frame)
-        if (RemoteState.running) load() else say(getString(offText))
+        if (RemoteState.running || !needsRoom) load() else say(getString(offText))
     }
 
     /** La carrera necesita el servidor del celular. Si está apagado, se pregunta antes de prenderlo. */
@@ -148,11 +151,15 @@ open class CarreraActivity : Activity() {
             }
         }
         view.addJavascriptInterface(host, "CarreraHost")
-        val room = CarreraHub.carrera.open(phonePage)
-        val join = RemoteState.address(this)?.let { "http://$it:${RemoteState.port}/carrera/$phonePage#r=${room.code}" + (if (RemoteState.publicPort > 0) "&p=${RemoteState.publicPort}" else "") }
         frame.removeAllViews()
         frame.addView(view)
         web = view
+        if (!needsRoom) {
+            view.loadUrl("${ORIGIN}$wallPage")
+            return
+        }
+        val room = CarreraHub.carrera.open(phonePage)
+        val join = RemoteState.address(this)?.let { "http://$it:${RemoteState.port}/carrera/$phonePage#r=${room.code}" + (if (RemoteState.publicPort > 0) "&p=${RemoteState.publicPort}" else "") }
         view.loadUrl("${ORIGIN}$wallPage#s=${room.hostSecret}&tls=${RemoteState.securePort}&qr=${join?.let(::qr).orEmpty()}")
     }
 
@@ -194,6 +201,8 @@ open class CarreraActivity : Activity() {
         val key = when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> "left"
             KeyEvent.KEYCODE_DPAD_RIGHT -> "right"
+            KeyEvent.KEYCODE_DPAD_UP -> if (needsRoom) return super.dispatchKeyEvent(event) else "up"
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (needsRoom) return super.dispatchKeyEvent(event) else "down"
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> "ok"
             else -> return super.dispatchKeyEvent(event)
         }

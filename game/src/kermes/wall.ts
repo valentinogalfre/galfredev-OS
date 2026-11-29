@@ -14,6 +14,8 @@ import {
   type Command, type FromRoom, type GameId, type Look, type Mine, type NightLength, type Phase, type PrizeId, type RosterEntry, type Seat, type Shared, type Stats, type Unlock,
 } from './protocol.ts';
 import { Sound } from './sound.ts';
+import { anotar, soltar } from '../historial/compartir';
+import type { Partida } from '../historial/registro';
 import { makeStands, type Ctx, type SortijaStand, type Stand, type Tone } from './stands.ts';
 
 const query = new URLSearchParams(location.search);
@@ -132,7 +134,7 @@ function makeShared(): Shared {
     phase: phaseNow(), lead: leadId, length: settings.length, bots: settings.bots, round: night ? night.round : 0, rounds: night ? night.rounds : (LENGTHS.find((l) => l.id === settings.length) as NightLength).rounds,
     final: night ? night.final : false, game: night && night.phase !== 'spin' ? night.gameId : null, left: night ? Math.ceil(night.left) : 0, seats,
     rows: night ? night.rows : [], picker: night ? night.picker : null, offer: night ? night.offer : [], chooser: night && night.phase === 'spin' ? night.chooser : null, choices: night && night.phase === 'spin' ? night.choices : [],
-    awards: night ? night.awards : [], unlocks, chapter, newChapter, note: night ? night.note : '', volume: settings.volume,
+    awards: night ? night.awards : [], unlocks, chapter, newChapter, note: night ? night.note : '', volume: settings.volume, card,
   };
 }
 
@@ -268,6 +270,8 @@ function startNight(): void {
   night = new Night(table.map((s) => ({ id: s.id, name: s.name, bot: s.bot })), Number(query.get('rondas')) || rounds, (Math.random() * 1e9) | 0);
   const forced = query.get('juego') as GameId | null;
   if (forced && GAMES.some((g) => g.id === forced)) { night.force = forced; night.gameId = forced; night.events.push('gira'); }
+  card = null;
+  soltar();
   unlocks = [];
   newChapter = -1;
   sound.whoosh();
@@ -275,6 +279,8 @@ function startNight(): void {
 
 function toLobby(): void {
   leaveStand();
+  card = null;
+  soltar();
   night = null;
   table = [];
   unlocks = [];
@@ -658,11 +664,23 @@ function finishNight(): void {
     save(localStorage, saved);
     for (const s of table) if (!s.bot) s.stats = profileOf(saved, s.name).stats;
   }
+  if (!demo) {
+    const n = night;
+    const hexa = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+    const mano = n.awards.find((a) => a.name === 'Mano de oro');
+    const robos = n.seats.reduce((t, s) => t + s.tally.robos, 0);
+    card = anotar({
+      cuando: Date.now(), juego: 'kermes', coop: false, detalle: `Noche de ${n.rounds} puestos`,
+      filas: n.standing().map((i, place) => ({ nombre: table[i].name, color: hexa(COLORS[table[i].look.color]), puesto: place + 1, valor: `${n.seats[i].chips} ${n.seats[i].chips === 1 ? 'ficha' : 'fichas'}`, bot: table[i].bot })),
+      datos: [['Puestos', String(n.rounds)], ['Robos', String(robos)], ['Mano de oro', mano ? table[n.indexOf(mano.id)].name : '—']],
+    }, 20);
+  }
   sound.fanfare();
   sound.cheer();
   podiumT = 0;
 }
 let podiumT = 0;
+let card: Partida | null = null;
 /** Cuenta regresiva para mostrar el nombre sobre cada muñeco, una vez que el puesto los acomodó. */
 let nameTags = 0;
 

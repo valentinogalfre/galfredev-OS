@@ -3,6 +3,7 @@ import { cabecera, estadoDe } from '../ui/cabecera';
 import { drawFighter } from './fighter';
 import './phone.css';
 import { connect } from '../net/link';
+import { botonImagen, engancharImagen } from '../historial/compartir';
 import { goFull, holdStill } from '../futbol/touch';
 import {
   ARENAS,
@@ -230,6 +231,7 @@ function render(force: boolean): void {
           <div class="label">Fin de la horda</div>
           <div style="font-size:19px;font-weight:600;margin-bottom:6px">Oleada ${shared.wave} · Tu puntaje: ${seat ? seat.score : 0}</div>
           ${isLead ? `<button class="btn primary" id="again">Jugar otra vez</button><button class="btn" id="to-lobby" style="width:100%;margin-top:8px">Volver a la sala</button>` : '<div style="opacity:0.75">Esperando al líder…</div>'}
+          ${botonImagen(shared.card)}
         </div>` : ''}
 
       <div class="box">
@@ -320,6 +322,7 @@ function render(force: boolean): void {
   if (startBtn) startBtn.onclick = () => cmd({ a: 'start' });
   const againBtn = document.getElementById('again');
   if (againBtn) againBtn.onclick = () => cmd({ a: 'again' });
+  engancharImagen(document, shared.phase === 'over' ? shared.card : null);
   const lobbyBtn = document.getElementById('to-lobby');
   if (lobbyBtn) lobbyBtn.onclick = () => cmd({ a: 'lobby' });
   const exitBtn = document.getElementById('exit-game');

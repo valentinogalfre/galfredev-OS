@@ -5,6 +5,8 @@ import { SPONSORS, drawSponsorBoard, onGalleryReady } from '../sponsors';
 import { BALL, FIELDS, Match, PLAYER, TICK, type Disc, type Field } from './sim';
 import { GOALS, KITS, MINUTES, TEMPOS, cleanAvatar, type Command, type FromRoom, type Phase, type Seat, type Shared, type Team, type Wish } from './protocol';
 import { Whistle } from './sound';
+import { anotar, soltar } from '../historial/compartir';
+import { tiempo, type Partida } from '../historial/registro';
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const secret = hash.get('s') ?? '';
@@ -36,6 +38,7 @@ let phase: Phase = 'lobby';
 let paused = false;
 let match: Match | null = null;
 let last: Shared['last'] = null;
+let card: Partida | null = null;
 let scorers: { team: 0 | 1; name: string; own: boolean }[] = [];
 let saveCounts = new Map<string, number>();
 let kickCounts = new Map<string, number>();
@@ -91,6 +94,8 @@ function start(): void {
   match.reset();
   phase = 'play';
   paused = false;
+  card = null;
+  soltar();
   last = null;
   scorers = [];
   saveCounts = new Map();
@@ -104,6 +109,8 @@ function start(): void {
 function stop(): void {
   phase = 'lobby';
   paused = false;
+  card = null;
+  soltar();
   match = null;
   changed();
 }
@@ -190,6 +197,7 @@ function shared(): Shared {
     lead: lead()?.id ?? null,
     last,
     winner: phase === 'over' && match ? match.winner : null,
+    card: phase === 'over' ? card : null,
   };
 }
 
@@ -499,6 +507,7 @@ function tick(): void {
     else if (e.type === 'kickoff') changed();
     else if (e.type === 'end') {
       phase = 'over';
+      card = anotar(ficha());
       celebrateEnd();
       changed();
     }
@@ -672,6 +681,27 @@ function lobbyHtml(d: Shared): string {
       <div class="cinta">${cue}</div>
       <span class="tag gris">CONTROL · ◀ ▶ CANCHA · OK JUGAR · ATRÁS SALIR</span>
     </div>`;
+}
+
+/** El partido terminado, para el historial y la imagen. En un empate no gana nadie. */
+function ficha(): Partida {
+  const m = match!;
+  const goles = new Map<string, number>();
+  for (const g of scorers) if (!g.own) goles.set(g.name, (goles.get(g.name) ?? 0) + 1);
+  const equipo = (t: 0 | 1) => ({ nombre: KITS[room.kits[t]].name, color: hex(KITS[room.kits[t]].color), tantos: m.score[t] });
+  const filas = seated().filter((p) => p.team !== 2).map((p) => {
+    const n = goles.get(p.name) ?? 0;
+    const t = p.team as 0 | 1;
+    return { nombre: p.name, color: hex(KITS[room.kits[t]].color), puesto: m.winner === t ? 1 : 2, valor: n === 1 ? '1 gol' : `${n} goles`, equipo: t };
+  });
+  const mejor = Array.from(goles.entries()).sort((a, b) => b[1] - a[1])[0];
+  const atajadas = Array.from(saveCounts.values()).reduce((a, n) => a + n, 0);
+  const reglas = [GOALS[room.goals] ? `a ${GOALS[room.goals]} goles` : '', MINUTES[room.minutes] ? `${MINUTES[room.minutes]} min` : ''].filter(Boolean).join(' · ') || 'sin límite';
+  return {
+    cuando: Date.now(), juego: 'futbol', detalle: `${field().name} · ${reglas}${m.overtime ? ' · gol de oro' : ''}`, coop: false,
+    equipos: [equipo(0), equipo(1)], filas,
+    datos: [['Duración', tiempo(m.ticks * TICK)], ['Goleador', mejor ? `${mejor[0]} (${mejor[1]})` : '—'], ['Atajadas', String(atajadas)]],
+  };
 }
 
 function overHtml(d: Shared): string {

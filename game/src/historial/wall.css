@@ -1,0 +1,44 @@
+/* El historial en la pared. Se dibuja para 1280×720 y se agranda entero. Se maneja con el control remoto. */
+@import '../enjambre/tokens.css';
+
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--carbon); color: var(--hueso); font: 500 var(--f4)/1.35 var(--texto); }
+#ui { position: fixed; top: 0; left: 0; width: 1280px; height: 720px; transform-origin: 0 0; padding: 40px 48px; box-sizing: border-box; }
+.rot { font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); }
+
+.top { display: flex; align-items: flex-end; justify-content: space-between; padding-bottom: 16px; border-bottom: 1px solid var(--linea); }
+.top img { height: 24px; display: block; margin-bottom: 12px; }
+.top h1 { margin: 0; font: 800 var(--f8)/1 var(--titulo); letter-spacing: -.01em; }
+.tabs { display: flex; }
+.tab { margin-left: 8px; padding: 12px 20px; border: 1px solid var(--linea); font: 500 var(--f3)/1 var(--rotulo); letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); }
+.tab.on { background: var(--cinta); border-color: var(--cinta); color: var(--carbon); }
+
+.cuerpo { position: absolute; top: 148px; left: 48px; right: 48px; bottom: 64px; display: flex; }
+.col { flex: 1; min-width: 0; overflow: hidden; position: relative; }
+.lado { width: 400px; margin-left: 32px; flex: none; display: flex; flex-direction: column; align-items: center; }
+.lado canvas { height: 470px; width: 376px; display: block; border: 1px solid var(--linea); }
+.lado .rot { margin-top: 12px; }
+
+.fila { display: flex; align-items: center; height: 56px; padding: 0 16px; margin-bottom: 4px; background: var(--carbon2); border-left: 4px solid transparent; box-sizing: border-box; }
+.fila.on { border-left-color: var(--cinta); background: var(--carbon3); }
+.fila .cu { width: 150px; flex: none; }
+.fila .ju { width: 170px; flex: none; color: var(--cinta); }
+.fila b { font: 800 var(--f5)/1 var(--titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.fila .de { margin-left: 16px; max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tenue); font-size: var(--f3); }
+.fila i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 12px; flex: none; border: 2px solid var(--hueso); box-sizing: border-box; }
+.fila .n { width: 96px; flex: none; text-align: right; font: 800 var(--f5)/1 var(--titulo); }
+.fila .n.oro { color: var(--cinta); }
+.fila .pos { width: 40px; flex: none; }
+.cab { display: flex; align-items: center; height: 32px; padding: 0 16px 0 20px; }
+.cab span { flex: none; }
+.cab .n { width: 96px; text-align: right; }
+.cab .gr { flex: 1; }
+
+.vacio { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.vacio h2 { margin: 0 0 12px; font: 800 var(--f7)/1.1 var(--titulo); }
+.vacio p { margin: 0; color: var(--tenue); max-width: 560px; }
+
+.pie { position: absolute; left: 48px; right: 48px; bottom: 28px; display: flex; justify-content: space-between; }
+.pie b { color: var(--hueso); font-weight: 500; }
+.pie span { white-space: nowrap; }
+.pie .cuenta { overflow: hidden; text-overflow: ellipsis; min-width: 0; margin-right: 24px; }
+.pie .teclas { flex: none; }

@@ -2,6 +2,7 @@ import './phone.css';
 import { cabecera, estadoDe } from '../ui/cabecera';
 import { connect, type Link } from '../net/link';
 import { KITS, cleanAvatar, type Command, type FromRoom, type Shared, type Team, type Wish } from './protocol';
+import { botonImagen, engancharImagen } from '../historial/compartir';
 import { goFull, holdStill } from './touch';
 
 const hash = new URLSearchParams(location.hash.slice(1));
@@ -220,6 +221,7 @@ function lobby(state: Shared): void {
   app.innerHTML = `${head()}
     <div class="fill scroll stack">
       ${result}
+      ${over ? botonImagen(state.card) : ''}
       <div class="me" style="${kit ? `--kit:${hex(kit.color)};--ink:${hex(kit.ink)}` : ''}">
         <b class="ball">${esc(self?.avatar ?? '')}</b>
         <div><span class="tag">Tu jugador</span><strong>${esc(me!.name)}</strong></div>
@@ -235,6 +237,7 @@ function lobby(state: Shared): void {
       <ol>${rows}</ol>
     </div>
     <div class="foot stack">${foot}</div>`;
+  engancharImagen(app, over ? state.card : null);
   const box = app.querySelector('.controls-box') as HTMLDetailsElement | null;
   box?.addEventListener('toggle', () => { prefsOpen = box.open; });
   wirePrefs(app, () => render());

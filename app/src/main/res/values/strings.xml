@@ -80,6 +80,8 @@
     <string name="gravedad_no_webview">Este equipo no tiene el componente del sistema que muestra páginas (WebView), y Gravedad lo necesita.</string>
     <string name="boxhead_off">Boxhead usa la conexión con el celular, que está apagada.\n\nApretá OK para encenderla.</string>
     <string name="boxhead_no_webview">Este equipo no tiene el componente del sistema que muestra páginas (WebView), y Boxhead lo necesita.</string>
+    <string name="home_historial_open">Historial y récords</string>
+    <string name="historial_no_webview">Este equipo no tiene el componente del sistema que muestra páginas (WebView), y el historial lo necesita.</string>
     <string name="enjambre_off">Enjambre usa la conexión con el celular, que está apagada.\n\nApretá OK para encenderla.</string>
     <string name="kermes_off">Noche de Kermés usa la conexión con el celular, que está apagada.\n\nApretá OK para encenderla.</string>
     <string name="kermes_no_webview">Este equipo no tiene el componente del sistema que muestra páginas (WebView), y Noche de Kermés lo necesita.</string>
