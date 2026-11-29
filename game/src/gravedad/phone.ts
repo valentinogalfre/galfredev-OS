@@ -2,7 +2,7 @@ import './phone.css';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { goFull, holdStill } from '../futbol/touch';
-import { COLORS, MAPS, MODES, type Command, type FromRoom, type Seat, type Shared } from './protocol';
+import { ARRIVE_BONUS, COLORS, COURSE_METERS, MAPS, MODES, POWERS, TRACK_GUIDE, type Command, type FromRoom, type PowerKind, type Seat, type Shared } from './protocol';
 
 holdStill();
 goFull();
@@ -24,6 +24,7 @@ let shared: Shared | null = null;
 let online = false;
 let menuOpen = false;
 let kicked = false;
+let guideOpen = false;
 let pressPulse = false;
 
 const link = connect<FromRoom>(
@@ -107,13 +108,13 @@ function render(): void {
     app.innerHTML = `
       <div class="pad" style="background:${bg}">
         <div class="top-bar">
-          <div class="status-chip" style="border-color:${colorHex}">${esc(seat ? seat.name : myName)} · ${seat?.percent ?? 0}%${powerBadges.length ? ` · ${powerBadges.join(' · ')}` : ''}</div>
+          <div class="status-chip" style="border-color:${colorHex}">${esc(seat ? seat.name : myName)} · ${seat?.percent ?? 0}% · ${livesText(seat)}${powerBadges.length ? ` · ${powerBadges.join(' · ')}` : ''}</div>
           <button class="menu-btn" id="open-menu">Menú</button>
         </div>
         <button class="flip-zone ${pressPulse ? 'hit' : ''}" id="flip-zone" ${!alive && shared.phase === 'play' ? 'disabled' : ''}>
           <div class="arrow" style="color:${alive ? colorHex : '#777'}">${shared.phase === 'count' ? '●' : alive ? arrow : '✕'}</div>
           <div class="flip-text">${shared.phase === 'count' ? 'Preparate' : shared.phase === 'round' ? 'Fin de ronda' : seat?.arrived ? '¡Meta!' : alive ? 'Invertir' : 'Eliminado'}</div>
-          <div class="flip-sub">${alive ? 'Tocá en cualquier parte de la pantalla' : 'Esperando la siguiente ronda'}</div>
+          <div class="flip-sub">${alive ? 'Tocá en cualquier parte de la pantalla' : seat?.arrived ? `Llegaste con ${seat.sparks} chispas` : 'Esperando la siguiente ronda'}</div>
         </button>
       </div>
       ${menuOpen ? renderMenu(isLead) : ''}`;
@@ -144,7 +145,10 @@ function render(): void {
           <span class="badge" style="color:${colorHex}">${isLead ? 'Líder' : online ? 'Conectado' : 'Sin conexión'}</span>
         </div>
       </header>
-      <div><span class="tag">Gravedad · 1 botón</span><div class="title">Gravedad</div></div>
+      <div class="title-row">
+        <div><span class="tag">Gravedad · 1 botón</span><div class="title">Gravedad</div></div>
+        <button class="btn guide-btn" id="open-guide">Guía</button>
+      </div>
 
       ${shared.phase === 'over' ? `
         <div class="box">
@@ -167,6 +171,7 @@ function render(): void {
         <div class="box">
           <div class="label">Mapa</div>
           <div class="row">${mapBtns}</div>
+          <div class="map-note">${COURSE_METERS[shared.map]} m · ${MAP_NOTE[shared.map]}</div>
           <div class="label" style="margin-top:6px">Modo</div>
           <div class="row">${modeBtns}</div>
           <div class="label" style="margin-top:6px">Bots</div>
@@ -177,7 +182,13 @@ function render(): void {
       ` : shared.phase === 'lobby' ? `
         <div class="box" style="text-align:center;opacity:0.8">Esperando a que el líder largue la partida…</div>
       ` : ''}
-    </div>`;
+    </div>
+    ${guideOpen ? renderGuide() : ''}`;
+
+  const guideBtn = document.getElementById('open-guide');
+  if (guideBtn) guideBtn.onclick = () => { guideOpen = true; render(); };
+  const guideClose = document.getElementById('close-guide');
+  if (guideClose) guideClose.onclick = () => { guideOpen = false; render(); };
 
   const saveBtn = document.getElementById('save-name');
   const nameIn = document.getElementById('name-in') as HTMLInputElement | null;
@@ -210,6 +221,61 @@ function render(): void {
   if (lobbyBtn) lobbyBtn.onclick = () => cmd({ a: 'lobby' });
   const exitBtn = document.getElementById('exit-game');
   if (exitBtn) exitBtn.onclick = () => cmd({ a: 'exit' });
+}
+
+const MAP_NOTE: Record<Shared['map'], string> = {
+  lab: 'la más tranquila, para aprender',
+  reactor: 'pisos que suben y bajan',
+  inversor: 'zonas que te dan vuelta solas',
+  caos: 'de todo, y cada vez más rápido',
+};
+
+function livesText(seat: Seat | undefined): string {
+  if (!seat) return '';
+  return seat.lives === 1 ? 'última vida' : `${seat.lives} vidas`;
+}
+
+const GLYPH: Record<PowerKind, string> = {
+  escudo: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" fill="none"/>',
+  pulso: '<circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="6" fill="none"/><circle cx="12" cy="12" r="9.5" fill="none" opacity=".5"/>',
+  turbo: '<path d="M14 2L5 13h6l-2 9 9-12h-6z" fill="currentColor" stroke="none"/>',
+  doble: '<path d="M5 11l7-7 7 7M5 20l7-7 7 7" fill="none"/>',
+  quiebre: '<path d="M2 8h7l2 4-4 4H2M22 8h-6l2 4-4 4h8" fill="none"/>',
+};
+
+function token(kind: PowerKind): string {
+  return `<span class="token" style="color:${POWERS[kind].color}"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${GLYPH[kind]}</svg></span>`;
+}
+
+function renderGuide(): string {
+  const powers = (Object.keys(POWERS) as PowerKind[]).map((k) => `
+    <div class="g-row">
+      ${token(k)}
+      <div class="g-text"><b style="color:${POWERS[k].color}">${POWERS[k].label}</b><span>${POWERS[k].what}</span><i>${POWERS[k].tip}</i></div>
+    </div>`).join('');
+  const track = TRACK_GUIDE.map((t) => `
+    <div class="g-row">
+      <span class="chip" style="background:${t.color}"></span>
+      <div class="g-text"><b>${t.name}</b><span>${t.what}</span></div>
+    </div>`).join('');
+  return `
+    <div class="modal guide" id="guide">
+      <div class="guide-card">
+        <div class="guide-head"><div class="title">Guía</div><button class="btn" id="close-guide">Cerrar</button></div>
+        <div class="guide-body">
+          <div class="label">Cómo se juega</div>
+          <p>Tu corredor avanza solo. Tocá la pantalla para dar vuelta la gravedad y pasar del piso al techo.</p>
+          <p>Tenés 3 vidas por ronda: si te caés, volvés un poco más atrás. Sin vidas quedás afuera hasta la próxima.</p>
+          <div class="label">Puntos</div>
+          <p>1 punto por cada 1 % de pista, 1 por chispa, y un extra por llegar a la meta: ${ARRIVE_BONUS.join(', ')} según el orden.</p>
+          <div class="label">Fichas de poder</div>
+          <p>Giran en la pista. Se usan solas al tocarlas.</p>
+          ${powers}
+          <div class="label">En la pista</div>
+          ${track}
+        </div>
+      </div>
+    </div>`;
 }
 
 function renderMenu(isLead: boolean): string {

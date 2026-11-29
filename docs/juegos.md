@@ -13,6 +13,7 @@ Hoy hay dos juegos, y conviene copiar el que más se parezca al tuyo:
 | El picadito | `game/futbol.html` | `game/jugador.html` | `game/src/futbol/` |
 | Data Center 2.0: Enjambre | `game/enjambre.html` | `game/enjambre-celu.html` | `game/src/enjambre/` |
 | Noche de Kermés | `game/kermes.html` | `game/kermes-celu.html` | `game/src/kermes/` |
+| Gravedad | `game/gravedad.html` | `game/gravedad-celu.html` | `game/src/gravedad/` |
 
 Enjambre es el que hay que mirar para un juego en 3D con muchos enemigos: `enjambre/sim.ts` es la partida,
 `enjambre/wall.ts` la dibuja con Three.js y los modelos salen de `game/tools/enjambre/modelos.py`, un
@@ -21,6 +22,14 @@ script de Blender (`blender -b -P tools/enjambre/modelos.py -- src/assets/enjamb
 Noche de Kermés es el que hay que mirar para una colección de minijuegos con hasta ocho celulares: `kermes/night.ts`
 lleva la noche (ruleta, apuestas, fichas, premios y podio), `kermes/games.ts` tiene los seis puestos y
 `kermes/stands.ts` los dibuja. Está contado entero en [kermes.md](kermes.md).
+
+Gravedad es el que hay que mirar para un juego de un solo botón en 2D sobre canvas. La pista se arma con
+piezas (`gravedad/sim.ts`, `extendTrack`) separadas por un tramo de piso y techo enteros, y cada mapa tiene su
+rango de dificultad en `DIFFICULTY`. Cada corredor tiene tres vidas por ronda; se puntúa 1 por cada 1 % de pista,
+1 por chispa y un extra por orden de llegada (`ARRIVE_BONUS`). `node tools/gravedad/balance.ts 20` corre partidas
+de cuatro bots por mapa y muestra cuántos llegan, cuánto duran y cuántas veces se caen;
+`node tools/gravedad/balance.ts 20 1 1` usa un bot que nunca falla y con una sola vida, y sirve para comprobar
+que una pieza nueva se puede pasar. `gravedad.html?demo=caos` larga una partida de bots sin celulares.
 
 El picadito es el más corto de leer: `futbol/wall.ts` es la pared, `futbol/phone.ts` el celular,
 `futbol/sim.ts` la física y `futbol/protocol.ts` lo que se dicen entre ellos.
