@@ -4,6 +4,8 @@ Una kermés es la feria que arma un club de barrio una noche: puestos de juegos,
 un pregonero. Acá es una colección de minijuegos para 1 a 8 celulares. La pared muestra la plaza en 3D; cada
 celular arma su muñeco, apuesta en secreto y juega cada puesto.
 
+![La plaza de la kermés, con la ruleta y los muñecos](media/kermes-plaza.jpg)
+
 ## Cómo es una noche
 
 1. **La plaza.** Cada uno entra con su nombre y arma su muñeco: color, peinado, cara, gorro y accesorio.
@@ -28,6 +30,8 @@ celular arma su muñeco, apuesta en secreto y juega cada puesto.
 | Sillas musicales | Riel y botón | Sentarse cuando para la música | Hay paradas falsas: tocar con música es tropezar |
 | La sortija | Un botón | Agarrar la sortija al pasar; tres seguidas dan un extra | El sortijero amaga: tocar de más deja sin mano una vuelta |
 
+![El martillo, con una torre por jugador](media/kermes-martillo.jpg)
+
 ## Los premios
 
 | Premio | Qué hace |
@@ -41,6 +45,8 @@ celular arma su muñeco, apuesta en secreto y juega cada puesto.
 
 Se guardan hasta dos. Herradura, honda, trompo y farol se usan con un toque durante la apuesta; patito y osito
 trabajan solos.
+
+![El podio, con los galardones y lo que se desbloqueó](media/kermes-podio.jpg)
 
 ## Lo que queda guardado
 
