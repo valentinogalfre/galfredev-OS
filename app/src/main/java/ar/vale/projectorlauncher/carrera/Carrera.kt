@@ -155,7 +155,8 @@ class Carrera(private val random: SecureRandom = SecureRandom(), private val now
                             .put("s", unit(message, "s")).put("x", unit(message, "x")).put("y", unit(message, "y"))
                             .put("b", message.optBoolean("b") || message.optInt("b") != 0)
                             .put("n", message.optBoolean("n") || message.optInt("n") != 0)
-                            .put("k", message.optBoolean("k") || message.optInt("k") != 0).toString()
+                            .put("k", message.optBoolean("k") || message.optInt("k") != 0)
+                            .put("m", message.optBoolean("m") || message.optInt("m") != 0).toString()
                     )
                     "cmd" -> message.optJSONObject("d")?.let { tellHost(JSONObject().put("t", "cmd").put("id", player.id).put("d", it).toString()) }
                     "ping" -> channel.send(JSONObject().put("t", "pong").put("n", message.optLong("n")).toString())

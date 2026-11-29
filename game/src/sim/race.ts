@@ -26,6 +26,8 @@ export interface Input {
   brake: boolean;
   nitro: boolean;
   drift: boolean;
+  /** Freno manual: el auto no levanta solo antes de las curvas. */
+  manual?: boolean;
 }
 
 export interface Car {
@@ -41,6 +43,8 @@ export interface Car {
   nitro: number;
   boosting: boolean;
   braking: boolean;
+  /** El auto levantó solo antes de una curva. */
+  lifting: boolean;
   /** Va derrapando: dobla más de lo que da el agarre, a cambio de velocidad. */
   drifting: boolean;
   /** Cuánto cruzó la cola respecto de por dónde va, en radianes: es lo que se ve, no cambia el rumbo. */
@@ -118,6 +122,17 @@ export const TUNING = {
   flowFull: 9,
   carLength: 4.5,
   carWidth: 2.1,
+  /** Sin tocar el freno, el auto levanta solo antes de la curva: a esta parte del agarre y con esta fuerza. Frenar a mano es más tarde y más fuerte. */
+  liftNerve: 0.72,
+  lift: 26,
+  /** Con la ayuda, qué parte del volante que pide la curva pone el auto solo. */
+  steerHelp: 0.5,
+  /** Con la ayuda, cuánto volante pone el auto para no irse del asfalto cuando ya está en el borde. */
+  edgeHelp: 0.6,
+  /** Un automático que se escapa del mejor jugador afloja hasta este tanto; de [paceFrom] a [paceFull] metros. */
+  pace: 0.14,
+  paceFrom: 12,
+  paceFull: 90,
   countdown: 3,
 };
 
@@ -136,6 +151,8 @@ export class Race {
   private placed = 0;
   /** Por dónde va el primero, en metros. */
   private front = 0;
+  /** Hasta dónde llegó el jugador que va más adelante; sin jugadores, -Infinity. */
+  private best = -Infinity;
   /** Cuánto lleva cada auto fuera del alcance del elástico, en segundos. */
 
   constructor(course: Course, laps: number, bots: boolean[]) {
@@ -145,7 +162,7 @@ export class Race {
     bots.forEach((bot, i) => {
       this.cars.push({
         s: -6 - Math.floor(i / 2) * 9 - (i % 2) * 3, d: (i % 2 ? -1 : 1) * course.half * 0.42,
-        v: 0, yaw: 0, steer: 0, nitro: 0.35, boosting: false, braking: false, drifting: false, slip: 0, offTrack: false, spin: 0, lap: 0, finished: null, bot, draft: 0, flow: 0, clean: 0, surge: 0, air: 0, rise: 0, best: null, lapStart: 0,
+        v: 0, yaw: 0, steer: 0, nitro: 0.35, boosting: false, braking: false, lifting: false, drifting: false, slip: 0, offTrack: false, spin: 0, lap: 0, finished: null, bot, draft: 0, flow: 0, clean: 0, surge: 0, air: 0, rise: 0, best: null, lapStart: 0,
       });
       this.inputs.push({ steer: 0, brake: false, nitro: false, drift: false });
     });
@@ -180,6 +197,7 @@ export class Race {
       this.phase = 'race';
     }
     this.front = Math.max(...this.cars.map((car) => car.s));
+    this.best = Math.max(...this.cars.map((car) => (car.bot ? -Infinity : car.s)));
     this.reward();
     this.cars.forEach((car, i) => {
       if (car.bot) this.drive(car, this.inputs[i], i);
@@ -205,12 +223,18 @@ export class Race {
   private move(car: Car, input: Input, index: number, events: RaceEvent[]): void {
     const { course } = this, T = TUNING;
     const done = car.finished !== null;
-    const steerIn = done ? clamp(-car.d * 0.1 - car.yaw * 2, -1, 1) : clamp(input.steer, -1, 1);
+    // Con la ayuda puesta, el volante ya trae parte de lo que pide la curva: soltar la palanca no cruza el auto.
+    const lean = car.bot || input.manual ? 0 : ((course.curvature(car.s) * car.v * (1 - T.assist)) / T.turnRate) * T.steerHelp;
+    // Y cerca del borde, yéndose para afuera, el auto tira solo hacia el asfalto: salirse cuesta, pero hay que buscarlo.
+    const out = Math.sign(car.d), drifting = Math.max(0, Math.sin(car.yaw) * out);
+    const edge = car.bot || input.manual ? 0 : -out * clamp((Math.abs(car.d) - (course.half - 2.5)) / 2.5, 0, 1) * Math.min(1, drifting * 6 + 0.25) * T.edgeHelp;
+    const steerIn = done ? clamp(-car.d * 0.1 - car.yaw * 2, -1, 1) : clamp(input.steer + lean + edge, -1, 1);
     // El volante responde en menos de una décima: en una horquilla no hay tiempo para más.
     car.steer += (steerIn - car.steer) * Math.min(1, STEP * 13);
     car.offTrack = Math.abs(car.d) > course.half + 0.3;
     if (car.offTrack || car.spin > 0) car.clean = 0;
     car.braking = !done && input.brake;
+    car.lifting = false;
     car.boosting = !done && input.nitro && car.nitro > 0 && car.spin <= 0 && !car.offTrack && car.air <= 0;
     // El derrape arranca doblando y se sostiene mientras se mantenga el botón y quede velocidad.
     car.drifting = !done && input.drift && car.spin <= 0 && !car.offTrack && car.air <= 0 && car.v > T.driftFrom && (car.drifting || Math.abs(car.steer) > 0.3);
@@ -223,6 +247,8 @@ export class Race {
     if (car.surge > 0) top *= 1 + T.padGain;
     const flying = car.air > 0;
     top *= 1 + T.catchUp * clamp((this.front - car.s - T.catchUpFrom) / (T.catchUpFull - T.catchUpFrom), 0, 1);
+    // El automático que se escapa del mejor jugador afloja: la carrera se define entre la gente.
+    if (car.bot && this.best > -Infinity) top *= 1 - T.pace * clamp((car.s - this.best - T.paceFrom) / (T.paceFull - T.paceFrom), 0, 1);
     if (done) top *= 0.4;
     if (car.spin > 0) {
       // En trompo no hay control: el auto gira sobre sí mismo y pierde velocidad.
@@ -234,6 +260,10 @@ export class Race {
       // En el aire no hay freno ni acelerador: el auto sigue con lo que traía.
     } else if (car.braking) {
       car.v = Math.max(0, car.v - T.brake * STEP);
+    } else if (!car.bot && !done && !input.manual && !car.offTrack && this.tooFast(car, T.liftNerve * (car.drifting ? T.driftGrip : 1), T.lift / T.brake)) {
+      // Nadie se come el muro por no encontrar el freno: el auto levanta solo, más temprano y más flojo que frenando a mano.
+      car.v = Math.max(0, car.v - T.lift * STEP);
+      car.lifting = true;
     } else if (car.v < top) {
       car.v += T.accel * (car.boosting ? 1.7 : car.surge > 0 ? 2.4 : 1) * (1 - car.v / top) * STEP + 0.6 * STEP;
     } else {
@@ -261,7 +291,8 @@ export class Race {
       const into = Math.max(0, Math.sin(car.yaw) * side) * car.v;
       car.d = side * course.wall;
       car.yaw = -car.yaw * 0.35 - side * 0.04;
-      car.v *= 1 - Math.min(0.5, 0.1 + into * 0.035);
+      // El muro cuesta más que frenar a tiempo: apoyarse en él no es una manera de doblar.
+      car.v *= 1 - Math.min(0.6, 0.2 + into * 0.06);
       if (into > 1.5) {
         events.push({ type: 'wall', car: index, force: Math.min(1, into / 14) });
         // El muro no solo frena: corta el ritmo y se lleva parte del nitro.
@@ -359,6 +390,21 @@ export class Race {
     }
   }
 
+  /**
+   * Mira la pista de acá a lo que ve: ¿hay que frenar ya para llegar a cada curva a la velocidad que aguanta?
+   * Una horquilla pide frenar desde lejos, una curva abierta casi nada. [nerve] es la parte del agarre a la que se anima.
+   */
+  private tooFast(car: Car, nerve: number, bite: number): boolean {
+    const T = TUNING, look = 12 + car.v * 0.9;
+    for (let n = 0; n <= 6; n++) {
+      const dist = look * 0.4 * n, bend = Math.abs(this.course.curvature(car.s + dist));
+      if (bend < 1e-4) continue;
+      const safe = Math.sqrt((T.grip * nerve) / (bend * (1 - T.assist * 0.3)));
+      if (car.v > Math.sqrt(safe * safe + 2 * T.brake * bite * Math.max(0, dist - 6)) * 1.04) return true;
+    }
+    return false;
+  }
+
   /** Un piloto automático: busca la cuerda, esquiva al de adelante y frena si la curva no da. */
   private drive(car: Car, input: Input, index: number): void {
     const { course } = this, T = TUNING;
@@ -387,17 +433,11 @@ export class Race {
     input.steer = clamp(hold + (aim - car.yaw) * 2.6 + (kAhead - kNow) * 9, -1, 1);
     // Mira la pista de acá a lo que ve y frena lo justo para llegar a cada curva a la velocidad que aguanta:
     // una horquilla pide frenar desde lejos, una curva abierta casi nada.
-    let tight = Math.abs(kFar);
     // Cada automático se anima a una parte distinta del agarre: hay rivales bravos y rivales tranquilos, y ninguno perfecto.
     const nerve = 0.64 + ((index * 7) % 5) * 0.04;
-    input.brake = false;
-    for (let n = 0; n <= 6; n++) {
-      const dist = look * 0.4 * n, bend = Math.abs(course.curvature(car.s + dist));
-      tight = Math.max(tight, bend);
-      if (bend < 1e-4) continue;
-      const safe = Math.sqrt((T.grip * nerve) / (bend * (1 - T.assist * 0.3)));
-      if (car.v > Math.sqrt(safe * safe + 2 * T.brake * 0.7 * Math.max(0, dist - 6)) * 1.04) input.brake = true;
-    }
+    input.brake = this.tooFast(car, nerve, 0.7);
+    let tight = Math.abs(kFar);
+    for (let n = 0; n <= 6; n++) tight = Math.max(tight, Math.abs(course.curvature(car.s + look * 0.4 * n)));
     // En la curva cerrada el bot cruza el auto en vez de pasarla derecho.
     input.drift = Math.abs(kNow) > 0.011 && car.v > T.driftFrom + 4;
     input.nitro = !input.brake && tight < 0.004 && Math.abs(car.yaw) < 0.08 && car.nitro > (car.boosting ? 0.02 : 0.6);
