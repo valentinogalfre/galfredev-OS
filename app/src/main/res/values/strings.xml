@@ -72,7 +72,7 @@
     <string name="home_futbol_open">Jugar un picadito</string>
     <string name="home_gravedad_open">Jugar Gravedad</string>
     <string name="home_boxhead_open">Jugar Boxhead: Horda</string>
-    <string name="home_enjambre_open">Jugar Enjambre</string>
+    <string name="home_enjambre_open">Jugar Data Center 2.0</string>
     <string name="home_kermes_open">Jugar Noche de Kermés</string>
     <string name="futbol_off">El fútbol usa la conexión con el celular, que está apagada.\n\nApretá OK para encenderla.</string>
     <string name="futbol_no_webview">Este equipo no tiene el componente del sistema que muestra páginas (WebView), y el fútbol lo necesita.</string>

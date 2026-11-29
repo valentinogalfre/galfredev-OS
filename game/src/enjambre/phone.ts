@@ -3,6 +3,8 @@ import './phone.css';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { goFull, holdStill } from '../futbol/touch';
+import { openGuide } from './guide';
+import { makePreview, type Preview } from './preview';
 import { DEFAULT_SETTINGS, DIFFICULTIES, HEROES, ITEMS, RARITIES, SECTORS, SKILLS, cardText, type Card, type Command, type Difficulty, type FromRoom, type HeroId, type SeatState, type Shared } from './protocol';
 
 holdStill();
@@ -32,6 +34,7 @@ let joyY = 0;
 let dashing = false;
 let ulting = false;
 let wasDown = false;
+let preview: Preview | null = null;
 
 const link = connect<FromRoom>(
   () => ({ t: 'join', room, name: myName || 'Jugador', key: myKey }),
@@ -107,6 +110,14 @@ function sheetHtml(seat: SeatState): string {
     }).join('')}`;
 }
 
+function heroOf(id: HeroId) {
+  return HEROES.find((h) => h.id === id) || HEROES[0];
+}
+function startOf(id: HeroId) {
+  const start = heroOf(id).start;
+  return SKILLS.find((k) => k.id === start) || SKILLS[0];
+}
+
 function cardHtml(c: Card, i: number): string {
   const t = cardText(c);
   if (!t) return '';
@@ -120,7 +131,7 @@ function cardHtml(c: Card, i: number): string {
 function render(): void {
   if (!shared) {
     screen = 'wait';
-    app.innerHTML = `<div class="screen"><div class="box"><div class="title">Enjambre</div><div style="margin-top:8px;opacity:.75">${online ? 'Entrando a la sala…' : 'Buscando el proyector…'}</div></div></div>`;
+    app.innerHTML = `<div class="screen"><div class="box"><span class="tag">Data Center 2.0</span><div class="title">Enjambre</div><div style="margin-top:8px;opacity:.75">${online ? 'Entrando a la sala…' : 'Buscando el proyector…'}</div></div></div>`;
     return;
   }
   document.body.classList.toggle('playing', shared.phase === 'play');
@@ -192,7 +203,7 @@ function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
           <span class="badge" style="color:${seat ? hex(seat.color) : 'var(--hueso)'}">${isLead ? 'Líder' : online ? 'Conectado' : 'Sin conexión'}</span>
         </div>
       </header>
-      <div><span class="tag">Cooperativo · hasta 4</span><div class="title">Enjambre</div></div>
+      <div class="cabeza"><div><span class="tag">Data Center 2.0 · cooperativo hasta 4</span><div class="title">Enjambre</div></div><button class="btn" id="guia">Guía</button></div>
       ${full ? '<div class="box">La sala ya tiene cuatro jugadores. Mirá la partida desde el sillón.</div>' : ''}
       ${ended ? `
         <div class="box">
@@ -209,9 +220,19 @@ function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
         </div>
       </div>` : ''}
       ${seat && s.phase === 'lobby' ? `
-      <div class="box">
-        <div class="label">Tu personaje</div>
-        <div class="heroes">${HEROES.map((h) => `<button class="hero ${seat.hero === h.id ? 'on' : ''}" data-hero="${h.id}"><b>${h.name}</b><small>${h.role}</small>${h.passive}</button>`).join('')}</div>
+      <div class="box vitrina" style="--c:${hex(seat.color)}">
+        <div class="vitrina-arriba">
+          <div class="vitrina-marco" id="vitrina"></div>
+          <div class="vitrina-ficha">
+            <div class="label">Tu personaje</div>
+            <b>${heroOf(seat.hero).name}</b>
+            <small>${heroOf(seat.hero).role}</small>
+            <p>${heroOf(seat.hero).passive}</p>
+            <div class="vitrina-datos"><span>Vida <b>${heroOf(seat.hero).hp}</b></span><span>Paso <b>${heroOf(seat.hero).speed}</b></span></div>
+            <div class="vitrina-arma" style="--c:${startOf(seat.hero).color}">Arranca con <b>${startOf(seat.hero).name}</b></div>
+          </div>
+        </div>
+        <div class="heroes">${HEROES.map((h) => `<button class="hero ${seat.hero === h.id ? 'on' : ''}" data-hero="${h.id}"><b>${h.name}</b><small>${h.role}</small></button>`).join('')}</div>
       </div>` : ''}
       <div class="box">
         <div class="label">Cómo se juega</div>
@@ -221,6 +242,7 @@ function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
           <div><b>ESQUIVE</b> Impulso sin daño; rompe paredes rajadas</div>
           <div><b>DEFINITIVA</b> Se carga matando bichos</div>
         </div>
+        <button class="btn" id="guia2" style="width:100%;margin-bottom:8px">Ver la guía completa</button>
         <div class="row">
           <button class="btn ${!lefty ? 'on' : ''}" id="hand-r">Diestro</button>
           <button class="btn ${lefty ? 'on' : ''}" id="hand-l">Zurdo</button>
@@ -243,6 +265,14 @@ function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
     const node = document.getElementById(id);
     if (node) node.onclick = fn;
   };
+  on('guia', openGuide);
+  on('guia2', openGuide);
+  const slot = document.getElementById('vitrina');
+  if (slot && seat) {
+    if (!preview) preview = makePreview();
+    preview.show(seat.hero, seat.color);
+    slot.appendChild(preview.canvas);
+  }
   on('save-name', () => {
     const val = (document.getElementById('name-in') as HTMLInputElement).value.trim().slice(0, 14);
     if (!val) return;
@@ -304,6 +334,7 @@ function drawPad(seat: SeatState, isLead: boolean): void {
       ${sheetHtml(seat)}
       ${isLead && shared ? `<div class="label" style="margin-top:8px">Ajustes del proyector</div>${settingsHtml(shared)}` : ''}
       <button class="btn on" id="m-resume">Seguir</button>
+      <button class="btn" id="m-guia">Guía</button>
       ${isLead ? '<button class="btn" id="m-again">Reiniciar partida</button><button class="btn" id="m-lobby">Volver a la sala</button><button class="btn danger" id="m-exit">Cerrar en el proyector</button>' : ''}
     </div></div>` : ''}`;
 
@@ -392,6 +423,7 @@ function drawPad(seat: SeatState, isLead: boolean): void {
   on('m-resume', redraw(false));
   on('m-again', () => { menuOpen = false; cmd({ a: 'again' }); });
   on('m-lobby', () => { menuOpen = false; cmd({ a: 'lobby' }); });
+  on('m-guia', openGuide);
   on('m-exit', () => { menuOpen = false; cmd({ a: 'exit' }); });
 }
 

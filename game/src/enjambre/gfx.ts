@@ -159,22 +159,31 @@ export function glowMaterial(additive = true): THREE.ShaderMaterial {
  */
 export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMaterial {
   const body = kind === 'bolt' ? /* glsl */ `
+      // Una punta de flecha de bordes netos, con el centro al blanco, y una estela de tres hilos que se apaga.
       float x = abs(vUv.x - 0.5) * 2.0;
       float y = vUv.y;
-      float head = 0.2;
-      float w = y < head ? sqrt(max(0.0, 1.0 - pow((head - y) / head, 2.0))) : mix(1.0, 0.05, (y - head) / (1.0 - head));
-      float d = x / max(w, 0.001);
-      float halo = pow(1.0 - clamp(d, 0.0, 1.0), 2.5);
-      float core = smoothstep(0.3, 0.05, d);
-      float fade = y < head ? 1.0 : pow(1.0 - (y - head) / (1.0 - head), 1.6);
-      vec3 col = (vColor * halo * 1.5 + vec3(1.0) * core * (0.25 + 0.75 * fade)) * fade;`
+      float head = 0.3;
+      float tipW = y / head * 0.92;
+      float notch = (y - head * 0.72) / (head * 0.28) * 0.5;
+      float inHead = step(y, head) * smoothstep(tipW, tipW - 0.12, x) * smoothstep(notch - 0.1, notch + 0.02, x + step(y, head * 0.72));
+      float coreHead = step(y, head) * smoothstep(tipW * 0.5, tipW * 0.5 - 0.1, x);
+      float k = clamp((y - head * 0.7) / (1.0 - head * 0.7), 0.0, 1.0);
+      float fade = pow(1.0 - k, 1.8);
+      float mid = smoothstep(0.2 * (1.0 - k) + 0.03, 0.0, x);
+      float side = smoothstep(0.07, 0.0, abs(x - 0.5 * (1.0 - k * 0.6))) * 0.45;
+      float tail = step(head * 0.7, y) * (mid + side) * fade;
+      float halo = pow(1.0 - clamp(x, 0.0, 1.0), 3.0) * (1.0 - k) * 0.5;
+      vec3 col = vColor * (inHead * 1.5 + tail * 1.2 + halo) + vec3(1.0) * (coreHead * 0.85 + mid * fade * step(head * 0.7, y) * 0.5);`
     : kind === 'orb' ? /* glsl */ `
       float d = length(vUv - 0.5) * 2.0;
       float pulse = 0.85 + 0.15 * sin(uTime * 14.0 + vW);
       float halo = pow(1.0 - clamp(d, 0.0, 1.0), 2.0) * pulse;
       float core = smoothstep(0.45, 0.2, d);
-      float rim = smoothstep(0.08, 0.0, abs(d - 0.55)) * 0.6;
-      vec3 col = vColor * (halo * 1.4 + rim) + vec3(1.0) * core * 0.8;`
+      // El tiro enemigo tiene que leerse entre cien luces: aro neto, púas que giran y centro blanco.
+      float ang = atan(vUv.y - 0.5, vUv.x - 0.5) + uTime * 5.0 + vW;
+      float spikes = smoothstep(0.75 + 0.2 * abs(sin(ang * 2.0)), 0.3, d) * step(0.45, d) * 0.5;
+      float rim = smoothstep(0.07, 0.0, abs(d - 0.55)) * 1.1;
+      vec3 col = vColor * (halo * 1.3 + rim + spikes) + vec3(1.0) * core * 0.9;`
     : /* glsl */ `
       float d = length(vUv - 0.5) * 2.0;
       float rim = smoothstep(0.06, 0.0, abs(d - 0.95));

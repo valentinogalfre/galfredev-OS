@@ -441,6 +441,100 @@ def e404():
     return m.objeto('e404')
 
 
+def daemon():
+    # Un proceso que quedó corriendo de fondo: un nido que escupe ácaros.
+    m = Malla()
+    m.cilindro((0, 0, 0.14), 0.62, 0.28, '241c30', lados=8)
+    m.esfera((0, 0, 0.62), (1.05, 1.05, 0.95), '3b2f4a', sub=2, ruido=0.05)
+    m.esfera((0, 0, 0.7), (0.7, 0.7, 0.7), MAGENTA, sub=2, glow=True)
+    for a in range(6):
+        ang = a / 6 * 2 * math.pi
+        m.cilindro((math.cos(ang) * 0.42, math.sin(ang) * 0.42, 0.98), 0.13, 0.3, '241c30', lados=6, r2=0.07, rot=(math.degrees(math.sin(ang)) * -0.5, math.degrees(math.cos(ang)) * 0.5, 0))
+        m.cilindro((math.cos(ang) * 0.47, math.sin(ang) * 0.47, 1.14), 0.07, 0.03, CIAN, lados=6, glow=True)
+    m.aro((0, 0, 0.3), 0.6, 0.06, CINTA, lados=10)
+    return m.objeto('daemon')
+
+
+def overflow():
+    # Un ariete: cabeza de cuña y lomo de pila que se desborda.
+    m = Malla()
+    m.caja((0, 0.1, 0.42), (0.62, 1.0, 0.44), '3a2326', bisel=0.06)
+    m.cilindro((0, -0.62, 0.42), 0.4, 0.6, ACERO, rot=(90, 0, 0), lados=4, r2=0.04)
+    for i in range(4):
+        m.caja((0, -0.2 + i * 0.26, 0.7 + i * 0.07), (0.5 - i * 0.05, 0.2, 0.08), ROJO if i % 2 == 0 else CINTA, glow=(i % 2 == 0))
+    for s in (1, -1):
+        m.caja((s * 0.2, -0.42, 0.6), (0.1, 0.04, 0.08), HUESO, glow=True)
+        m.cilindro((s * 0.36, 0.34, 0.2), 0.2, 0.1, CARBON, rot=(0, 90, 0), lados=8)
+        m.cilindro((s * 0.36, -0.2, 0.2), 0.2, 0.1, CARBON, rot=(0, 90, 0), lados=8)
+    return m.objeto('overflow')
+
+
+def loop():
+    # Infinite Loop: dos aros cruzados que nunca terminan de girar alrededor de un ojo.
+    m = Malla()
+    m.esfera((0, 0, 2.0), (2.2, 2.2, 2.2), '1b2440', sub=2)
+    m.esfera((0, -0.75, 2.0), (1.3, 1.0, 1.3), CIAN, sub=2, glow=True)
+    m.esfera((0, -1.18, 2.0), (0.55, 0.3, 0.55), CARBON, sub=1)
+    m.aro((0, 0, 2.0), 2.3, 0.34, GRIS, rot=(28, 0, 0), lados=14)
+    m.aro((0, 0, 2.0), 2.3, 0.34, CARBON2, rot=(-28, 0, 60), lados=14)
+    m.aro((0, 0, 2.0), 2.9, 0.16, CIAN, rot=(0, 0, 0), lados=16, glow=True)
+    for i in range(8):
+        a = i / 8 * 2 * math.pi
+        m.cilindro((math.cos(a) * 2.9, math.sin(a) * 2.9, 2.0), 0.3, 0.9, HUESO, lados=4, r2=0.0, rot=(0, 90, math.degrees(a)))
+    m.cilindro((0, 0, 0.4), 0.9, 0.8, CARBON2, lados=8, r2=0.4)
+    return m.objeto('loop')
+
+
+def gc():
+    # Garbage Collector: una aspiradora industrial con boca de trituradora.
+    m = Malla()
+    m.caja((0, 0.4, 1.5), (3.6, 3.4, 2.4), '4a4d3a', bisel=0.3)
+    m.caja((0, 0.4, 2.8), (2.6, 2.4, 0.4), GRIS, bisel=0.1)
+    m.cilindro((0, -1.7, 1.3), 1.5, 1.2, CARBON, rot=(90, 0, 0), lados=10, r2=1.9)
+    m.cilindro((0, -2.2, 1.3), 1.5, 0.3, VERDE, rot=(90, 0, 0), lados=10, glow=True)
+    for a in range(8):
+        ang = a / 8 * 2 * math.pi
+        m.cilindro((math.cos(ang) * 1.2, -2.5, 1.3 + math.sin(ang) * 1.2), 0.2, 0.7, HUESO, rot=(90, 0, 0), lados=4, r2=0.0)
+    for s in (1, -1):
+        m.caja((s * 1.0, -1.2, 2.75), (0.6, 0.1, 0.3), CINTA, rot=(0, s * 14, 0), glow=True)
+        m.cilindro((s * 1.9, 0.4, 0.5), 0.5, 0.5, CARBON, rot=(0, 90, 0), lados=10)
+        m.cilindro((s * 1.9, 1.5, 0.5), 0.5, 0.5, CARBON, rot=(0, 90, 0), lados=10)
+        m.cilindro((s * 1.2, 1.7, 3.3), 0.3, 1.2, ACERO, lados=6)
+        m.cilindro((s * 1.2, 1.7, 3.95), 0.36, 0.14, VERDE, lados=6, glow=True)
+    for i in range(3):
+        m.caja((0, 0.2 + i * 0.6, 3.02), (1.8, 0.14, 0.06), CINTA, glow=True)
+    return m.objeto('gc')
+
+
+def ransom():
+    # Ransomware: un candado enorme con una calavera de píxeles en el frente.
+    m = Malla()
+    m.caja((0, 0, 1.5), (3.2, 1.8, 2.6), '3a1620', bisel=0.24)
+    m.aro((0, 0, 3.1), 1.0, 0.44, ACERO, rot=(90, 0, 0), lados=12)
+    m.caja((0, -0.95, 1.7), (1.6, 0.1, 1.2), HUESO, glow=True)
+    for s in (1, -1):
+        m.caja((s * 0.4, -1.02, 1.9), (0.4, 0.06, 0.4), CARBON)
+        m.caja((s * 1.3, -0.96, 0.6), (0.3, 0.1, 0.3), ROJO, glow=True)
+        m.caja((s * 1.3, -0.96, 2.5), (0.3, 0.1, 0.3), ROJO, glow=True)
+    m.caja((0, -1.02, 1.5), (0.16, 0.06, 0.24), CARBON)
+    for i in range(4):
+        m.caja((-0.45 + i * 0.3, -1.02, 1.2), (0.14, 0.06, 0.24), CARBON)
+    m.cilindro((0, 0, 0.2), 2.1, 0.4, CARBON2, lados=8)
+    for a in range(4):
+        ang = a / 4 * 2 * math.pi + 0.78
+        m.cilindro((math.cos(ang) * 1.9, math.sin(ang) * 1.9, 3.0), 0.2, 1.0, ROJO, lados=4, r2=0.0, glow=True)
+    return m.objeto('ransom')
+
+
+def gema():
+    # El cristal de experiencia: dos pirámides pegadas, con una faja.
+    m = Malla()
+    m.cilindro((0, 0, 0.27), 0.3, 0.46, HUESO, lados=6, r2=0.0)
+    m.cilindro((0, 0, -0.14), 0.3, 0.36, 'c9c4ba', lados=6, r2=0.0, rot=(180, 0, 0))
+    m.cilindro((0, 0, 0.04), 0.315, 0.05, HUESO, lados=6, glow=True)
+    return m.objeto('gema')
+
+
 def dron():
     m = Malla()
     m.caja((0, 0, 0), (0.4, 0.5, 0.16), HUESO, bisel=0.04)
@@ -457,7 +551,7 @@ heroe('dev', '2b3a55', '1f2a3d', dev)
 heroe('ops', '50535c', '2e3036', ops)
 heroe('data', 'f1ede6', '3a2a52', data)
 heroe('sec', '26332a', '161d18', sec)
-for hacer in (bug, acaro, glitch, gusano, troyano, dorado, null_pointer, leak, nodo, kernel, cofre, terminal, pato, cafe, e404, dron):
+for hacer in (bug, acaro, glitch, gusano, troyano, dorado, daemon, overflow, null_pointer, leak, nodo, kernel, loop, gc, ransom, gema, cofre, terminal, pato, cafe, e404, dron):
     hacer()
 
 tris = sum(len(o.data.polygons) for o in bpy.data.objects)

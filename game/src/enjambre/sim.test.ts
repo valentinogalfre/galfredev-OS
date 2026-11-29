@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { EnjambreSim, MAX_ENEMIES, MINIS, VIEW_HH, VIEW_HW, type PlayerSeed } from './sim.ts';
-import { FAMILIES, ITEMS, SKILLS, type HeroId } from './protocol.ts';
+import { FAMILIES, ITEMS, SKILLS, gemTier, type HeroId } from './protocol.ts';
 import { CRACK, GATE, tileAt } from './map.ts';
 
 const HEROES: HeroId[] = ['dev', 'ops', 'data', 'sec'];
@@ -219,9 +219,9 @@ describe('Enjambre', () => {
     assert.ok(phase && warn);
   });
 
-  it('cada sector tiene su minijefe', () => {
-    assert.equal(MINIS.length, 4);
-    assert.equal(new Set(MINIS.map((m) => m.kind)).size, 4);
+  it('hay ocho minijefes distintos', () => {
+    assert.equal(MINIS.length, 8);
+    assert.equal(new Set(MINIS.map((m) => m.name)).size, 8);
   });
 
   it('un caído se levanta con un compañero al lado, y si caen todos se termina', () => {
@@ -286,8 +286,66 @@ describe('Enjambre', () => {
     assert.equal(sim.players[0].cards[0].kind, 'evo');
   });
 
+  it('cada sector despierta a uno de dos jefes', () => {
+    const seen = new Set<string>();
+    for (let k = 0; k < 40; k++) new EnjambreSim('normal', seeds(1), k).bossKinds.forEach((b) => seen.add(b));
+    assert.deepEqual(Array.from(seen).sort(), ['gc', 'kernel', 'leak', 'loop', 'nodo', 'null', 'ransom']);
+  });
+
+  it('al Ransomware no se lo toca hasta romper las tres llaves', () => {
+    const sim = new EnjambreSim('normal', seeds(1), 9);
+    sim.bossKinds[2] = 'ransom';
+    sim.sector = 2;
+    sim.sectorKills = 999;
+    sim.step(1 / 30);
+    const boss = sim.enemies.find((e) => e.alive && e.kind === 'ransom')!;
+    const keys = () => sim.enemies.filter((e) => e.alive && e.kind === 'nodo');
+    assert.equal(keys().length, 3);
+    const hp = boss.hp;
+    sim.hit(boss, 500, 0);
+    assert.equal(boss.hp, hp, 'con llaves vivas no recibe daño');
+    for (const k of keys()) sim.hit(k, 1e9, 0);
+    sim.players[0].hp = 1e9;
+    sim.step(1 / 30);
+    assert.equal(boss.shielded, false);
+    sim.hit(boss, 500, 0);
+    assert.ok(boss.hp < hp);
+    assert.equal(sim.sector, 2, 'romper las llaves no termina el sector');
+    sim.hit(boss, 1e9, 0);
+    assert.equal(sim.sector, 3);
+  });
+
+  it('Infinite Loop y Garbage Collector atacan y caen como cualquier jefe', () => {
+    for (const [sector, kind] of [[0, 'loop'], [1, 'gc']] as const) {
+      const sim = new EnjambreSim('normal', seeds(1), 4);
+      sim.bossKinds[sector] = kind;
+      sim.sector = sector;
+      sim.sectorKills = 999;
+      sim.step(1 / 30);
+      const boss = sim.enemies.find((e) => e.alive && e.kind === kind)!;
+      assert.ok(boss && boss.boss);
+      let danger = 0;
+      for (let i = 0; i < 30 * 12; i++) {
+        sim.players[0].hp = 1e9;
+        sim.players[0].x = boss.x + 6; sim.players[0].y = boss.y;
+        sim.step(1 / 30);
+        danger = Math.max(danger, sim.foeShots.filter((f) => f.alive).length + sim.hazards.filter((h) => h.alive).length);
+        if (sim.pick) sim.choose(sim.players[0].id, 0);
+      }
+      assert.ok(danger > 3, `${kind} tiene que tirar algo`);
+      sim.hit(boss, 1e9, 0);
+      assert.equal(sim.sector, sector + 1);
+      assert.ok(sim.incident >= 0, 'el sector siguiente llega con un incidente');
+    }
+  });
+
+  it('el color del cristal sale de lo que vale', () => {
+    assert.deepEqual([1, 2, 3, 9, 10, 39, 40, 500].map(gemTier), [0, 0, 1, 1, 2, 2, 3, 3]);
+  });
+
   it('Memory Leak se parte dos veces antes de caer', () => {
     const sim = new EnjambreSim('normal', seeds(1), 9);
+    sim.bossKinds[1] = 'leak';
     sim.sector = 1;
     sim.sectorKills = 999;
     sim.step(1 / 30);
