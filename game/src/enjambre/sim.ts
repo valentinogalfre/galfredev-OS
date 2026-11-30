@@ -28,6 +28,8 @@ const SECTOR_LIMIT = 240;
 const PICK_TIME = 14;
 
 export type EnemyKind = 'bug' | 'acaro' | 'glitch' | 'gusano' | 'troyano' | 'dorado' | 'daemon' | 'overflow' | 'null' | 'leak' | 'nodo' | 'kernel' | 'loop' | 'gc' | 'ransom';
+/** Cuántos segundos tarda un caído en reiniciarse solo si nadie lo levanta. */
+export const REBOOT: { [k: string]: number } = { normal: 25, dificil: 60, pesadilla: 90 };
 export const KINDS: readonly EnemyKind[] = ['bug', 'acaro', 'glitch', 'gusano', 'troyano', 'dorado', 'daemon', 'overflow', 'null', 'leak', 'nodo', 'kernel', 'loop', 'gc', 'ransom'];
 const IS_BOSS: { [k: string]: boolean } = { null: true, leak: true, nodo: true, kernel: true, loop: true, gc: true, ransom: true };
 
@@ -83,6 +85,8 @@ export interface Player {
   id: number; name: string; color: number; hero: HeroId;
   x: number; y: number; dirX: number; dirY: number; moving: boolean;
   hp: number; maxHp: number; downed: boolean; reviveT: number;
+  /** Segundos que lleva caído: pasado REBOOT se levanta solo, para que nadie mire la partida entera desde el piso. */
+  downT: number;
   kills: number;
   dashT: number; dashCd: number; dashDx: number; dashDy: number;
   invuln: number; ult: number; ultT: number; hitFlash: number;
@@ -228,7 +232,7 @@ export class EnjambreSim {
       const p: Player = {
         id: s.id, name: s.name, color: s.color, hero: hero.id,
         x: this.map.spawn.x + Math.cos(a) * 1.4, y: this.map.spawn.y + Math.sin(a) * 1.4, dirX: 1, dirY: 0, moving: false,
-        hp: hero.hp, maxHp: hero.hp, downed: false, reviveT: 0, kills: 0,
+        hp: hero.hp, maxHp: hero.hp, downed: false, reviveT: 0, downT: 0, kills: 0,
         dashT: 0, dashCd: 0, dashDx: 1, dashDy: 0, invuln: 0, ult: 0, ultT: 0, hitFlash: 0,
         skills: [{ id: hero.start, lv: 1, evo: false, cd: 0.5, aux: 0, pow: 0, contract: false }], items: [],
         cards: [], picked: false, rerolls: 2,
@@ -455,11 +459,14 @@ export class EnjambreSim {
       const drones = q.skills.some((s) => s.id === 'agente' && s.evo);
       if (d < 1.8 || (drones && d < 10)) helped = true;
     }
-    p.reviveT = helped ? p.reviveT + dt : Math.max(0, p.reviveT - dt * 0.5);
-    if (p.reviveT >= 2.2) {
+    // Lo ya levantado no se pierde: en medio de una horda se revive de a pasadas.
+    if (helped) p.reviveT += dt;
+    p.downT += dt;
+    const alone = p.downT >= REBOOT[this.difficulty];
+    if (p.reviveT >= 2.2 || alone) {
       p.downed = false;
       p.reviveT = 0;
-      p.hp = p.maxHp * 0.5;
+      p.hp = p.maxHp * (alone ? 0.3 : 0.5);
       p.invuln = 2;
       this.emit({ t: 'up', id: p.id, x: p.x, y: p.y });
     }
@@ -480,6 +487,7 @@ export class EnjambreSim {
       p.hp = 0;
       p.downed = true;
       p.reviveT = 0;
+      p.downT = 0;
       this.emit({ t: 'down', id: p.id, x: p.x, y: p.y });
     }
   }

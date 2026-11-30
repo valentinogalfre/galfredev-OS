@@ -317,7 +317,7 @@ function drawPad(seat: SeatState, isLead: boolean): void {
         <div class="track" id="track">
           <div class="track-hint">Arrastrá para moverte</div>
           <div class="stick-base" id="stick-base"><div class="stick-knob" id="stick-knob"></div></div>
-          <div class="caido">Caíste<br>Esperá a un compañero</div>
+          <div class="caido"><div>Caíste<small id="caido-txt">Esperá a un compañero</small></div></div>
         </div>
         <div class="botones">
           <button class="act-btn" id="btn-ult">DEFINITIVA<small id="ult-txt">Cargando</small><i id="ult-fill"></i></button>
@@ -440,6 +440,8 @@ function updatePad(seat: SeatState): void {
   if (pad) pad.classList.toggle('down', seat.downed);
   if (seat.downed && !wasDown) buzz(200);
   wasDown = seat.downed;
+  const back = document.getElementById('caido-txt');
+  if (back && seat.downed) back.textContent = seat.back ? `Un compañero te levanta, o volvés solo en ${seat.back} s` : 'Esperá a un compañero';
   const dash = document.getElementById('btn-dash');
   if (dash) {
     dash.classList.toggle('ready', seat.dashReady);

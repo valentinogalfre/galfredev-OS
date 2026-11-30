@@ -240,6 +240,8 @@ export interface SeatState {
   hp: number;
   maxHp: number;
   downed: boolean;
+  /** Caído: segundos que faltan para levantarse solo. */
+  back?: number;
   kills: number;
   dashReady: boolean;
   /** De 0 a 1: cuánto falta para la definitiva. */

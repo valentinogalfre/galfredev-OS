@@ -142,6 +142,7 @@
 .mis span.evo { box-shadow: 0 0 0 2px var(--hueso); }
 .caido { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: none; align-items: center; justify-content: center; text-align: center; background: var(--peligro-tenue); font: 800 var(--f6)/1.2 var(--titulo); text-transform: uppercase; pointer-events: none; }
 .pad.down .caido { display: flex; }
+.caido small { display: block; margin-top: 8px; padding: 0 16px; font: 500 var(--f2)/1.3 var(--rotulo); letter-spacing: .02em; text-transform: none; }
 .cards { display: flex; flex-direction: column; gap: 12px; }
 .cardx { text-align: left; padding: 16px; border: 1px solid var(--linea); border-left: 4px solid var(--c); background: var(--carbon2); color: var(--hueso); font: 500 var(--f3)/1.3 var(--texto); }
 .cardx small { display: block; font: 500 var(--f1)/1 var(--rotulo); letter-spacing: .14em; text-transform: uppercase; color: var(--c); margin-bottom: 8px; }
