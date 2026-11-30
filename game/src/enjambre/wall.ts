@@ -264,7 +264,8 @@ scene.add(world);
 const fx = buildFx();
 scene.add(fx.group);
 const glowGeo = new THREE.OctahedronGeometry(0.5, 0);
-const shots = instanced(flatQuad(), flatMaterial('bolt'), MAX_SHOTS + 16);
+const MAX_SPARKS = 64;
+const shots = instanced(flatQuad(), flatMaterial('bolt'), MAX_SHOTS * 2 + MAX_SPARKS);
 const foeShots = instanced(flatQuad(), flatMaterial('orb'), MAX_FOE_SHOTS);
 const hazards = instanced(flatQuad(), flatMaterial('zone'), MAX_HAZARDS);
 const gems = instanced(glowGeo, glowMaterial(false), MAX_GEMS);
@@ -627,17 +628,23 @@ function onEvent(e: SimEvent): void {
     }
     case 'hit': popNumber(x, z, String(e.d), !!e.c); if (e.c) { fx.burst(x, 1, z, 8, 0xffe08a, 9, 0.45); sound.crit(); } break;
     case 'fire': {
-      // El fogonazo: una chispa en la boca y un trazo corto hacia donde sale.
+      // El fogonazo sale de la boca del arma, apuntando hacia donde va el tiro.
       const k = e.c || 0;
-      const sp = Math.hypot(e.x2 || 0, e.y2 || 1) || 1;
-      const len = k === 1 ? 0.9 : 1.6;
-      fx.bolt(x, z, x + ((e.x2 || 0) / sp) * len, z + ((e.y2 || 0) / sp) * len, SHOT_HEX[k], 0.5, 0.09, 0.9);
-      fx.burst(x, 0.9, z, 3, SHOT_HEX[k], 4, 0.35, 0.2);
+      const sp = Math.hypot(e.x2 || 0, e.y2 || 0) || 1;
+      const ux = (e.x2 || 0) / sp, uz = (e.y2 || 0) / sp;
+      spark(7, x + ux * 0.9, z + uz * 0.9, Math.atan2(ux, uz), SHOT_SIZE[k] * (k === 2 ? 1.5 : 2.3), k, 0.085);
+      fx.burst(x + ux * 0.9, 0.9, z + uz * 0.9, 2, SHOT_HEX[k], 5, 0.3, 0.2);
       sound.fire(k);
       if (sim) for (let i = 0; i < sim.players.length; i++) if (sim.players[i].id === e.id && rigs[i]) rigs[i].kick = 1;
       break;
     }
-    case 'imp': fx.burst(x, 0.9, z, 5, SHOT_HEX[e.c || 0], 7, 0.4, 0.4); sound.impact(); break;
+    case 'imp': {
+      const k = e.c || 0;
+      spark(8, x, z, Math.random() * 6.28, SHOT_SIZE[k] * (k === 1 || k === 5 ? 4.2 : 2.6), k, k === 1 || k === 5 ? 0.3 : 0.2);
+      fx.burst(x, 0.9, z, k === 1 || k === 5 ? 9 : 4, SHOT_HEX[k], 8, 0.4, 0.4);
+      sound.impact();
+      break;
+    }
     case 'gem': {
       if (e.c) { fx.burst(x, 0.6, z, 10, 0xff5068, 5, 0.5); sound.heal(); break; }
       const tier = e.d || 0;
@@ -700,11 +707,25 @@ const angles = new Float32Array(MAX_ENEMIES);
 const prevX = new Float32Array(MAX_ENEMIES);
 const prevY = new Float32Array(MAX_ENEMIES);
 const counts = {} as Record<EnemyKind, number>;
-const SHOT_COLOR: readonly (readonly [number, number, number])[] = [[1, 0.62, 0.22], [0.4, 0.75, 1], [0.2, 0.9, 1], [0.64, 0.44, 0.97], [0.64, 0.44, 0.97], [1, 0.8, 0.3]];
-const SHOT_SIZE = [1, 0.9, 0.6, 1.1, 0.6, 1.5];
+/** Deploy ámbar, misil naranja, dron cian, Fork violeta, fragmento lila y definitiva dorada. Van en lineal: por eso tan saturados. */
+const SHOT_COLOR: readonly (readonly [number, number, number])[] = [[1, 0.3, 0.03], [1, 0.14, 0.04], [0.03, 0.72, 1], [0.34, 0.1, 1], [0.6, 0.28, 1], [1, 0.55, 0.06]];
+const SHOT_SIZE = [1, 1, 0.6, 1.1, 0.6, 1.5];
 const SHOT_HEX = SHOT_COLOR.map((c) => new THREE.Color(c[0], c[1], c[2]).getHex());
-/** Cuánto se estira cada tiro: los rápidos son trazos y el misil, un cuerpo corto. */
-const SHOT_LEN = [2.6, 1.3, 2.2, 1.6, 1.4, 2.4];
+/** Ancho y largo de cada tiro: los rápidos son trazos; Fork y su fragmento son cuadrados porque giran. */
+const SHOT_W = [0.8, 1.05, 0.7, 1.6, 1.4, 1.1];
+const SHOT_LEN = [3.8, 2.9, 4.2, 1.6, 1.4, 4.4];
+/** Cuánto gira por segundo cada tiro; cero para los que van de punta. */
+const SHOT_SPIN = [0, 0, 0, 9, 14, 0];
+
+/** Fogonazos (7) e impactos (8): viven un instante y se dibujan con los tiros. */
+const sparks: { kind: number; x: number; z: number; angle: number; size: number; shot: number; t: number; life: number }[] = [];
+for (let i = 0; i < MAX_SPARKS; i++) sparks.push({ kind: 7, x: 0, z: 0, angle: 0, size: 1, shot: 0, t: 1, life: 1 });
+let sparkHead = 0;
+function spark(kind: number, x: number, z: number, angle: number, size: number, shot: number, life: number): void {
+  const s = sparks[sparkHead];
+  sparkHead = (sparkHead + 1) % MAX_SPARKS;
+  s.kind = kind; s.x = x; s.z = z; s.angle = angle; s.size = size; s.shot = shot; s.t = 0; s.life = life;
+}
 
 function put(mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, angle: number, sx: number, sy: number, sz: number, a: number, b: number, c: number, d: number): void {
   q.setFromAxisAngle(up, angle);
@@ -854,9 +875,25 @@ function drawWorld(dt: number, t: number): void {
     if (!s.alive) continue;
     const c = SHOT_COLOR[s.kind];
     const k = SHOT_SIZE[s.kind];
-    put(shots, n++, s.x, 0.9, s.y, Math.atan2(s.vx, s.vy), k * 0.95, 1, k * SHOT_LEN[s.kind] * 1.7, c[0], c[1], c[2], 0);
-    // La estela: una chispa quieta cada dos cuadros, alternando entre tiros para repartir el gasto.
-    if (((tick + i) & 1) === 0) fx.burst(s.x, 0.9, s.y, 1, SHOT_HEX[s.kind], s.kind === 1 ? 1.2 : 0.4, s.kind === 1 ? 0.5 : 0.3, 0);
+    const spin = SHOT_SPIN[s.kind];
+    const len = k * SHOT_LEN[s.kind];
+    const sp = Math.hypot(s.vx, s.vy) || 1;
+    // Los que van de punta se corren hacia atrás para que la cabeza quede donde el tiro pega.
+    const back = spin ? 0 : len * 0.38;
+    const x = s.x - (s.vx / sp) * back, z = s.y - (s.vy / sp) * back;
+    put(shots, n++, s.x, 0.06, s.y, 0, k * 3, 1, k * 3, c[0] * 0.16, c[1] * 0.16, c[2] * 0.16, 6);
+    put(shots, n++, x, 0.9, z, spin ? t * spin + i : Math.atan2(s.vx, s.vy), k * SHOT_W[s.kind], 1, len, c[0], c[1], c[2], s.kind + (i % 9) * 0.1);
+    // Solo dejan chispas los que lo piden: humo del misil, polvo del Fork y brasas de la definitiva.
+    if (s.kind === 1 && ((tick + i) & 1) === 0) fx.burst(x - (s.vx / sp) * 1.2, 0.9, z - (s.vy / sp) * 1.2, 1, 0x8a8f9c, 0.8, 0.55, 0.3);
+    else if ((s.kind === 3 || s.kind === 5) && ((tick + i) & 3) === 0) fx.burst(s.x, 0.9, s.y, 1, SHOT_HEX[s.kind], 1.5, 0.35, 0);
+  }
+  for (let i = 0; i < MAX_SPARKS; i++) {
+    const s = sparks[i];
+    if (s.t >= s.life) continue;
+    const k = s.t / s.life, c = SHOT_COLOR[s.shot], f = s.kind === 7 ? 1 - k * k : 1;
+    const size = s.kind === 7 ? s.size * (0.7 + 0.5 * k) : s.size;
+    put(shots, n++, s.x, 0.95, s.z, s.angle, size, 1, size, c[0] * f, c[1] * f, c[2] * f, s.kind + (s.kind === 8 ? k * 0.9 : 0));
+    s.t += dt;
   }
   flush(shots, n);
   n = 0;
