@@ -30,7 +30,7 @@ const TABS: readonly { id: string; name: string; html: () => string }[] = [
       ${row('var(--hueso)', 'Esquive', 'Un impulso corto sin recibir daño. Rompe paredes rajadas: atrás hay secretos.')}
       ${row('var(--cinta)', 'Definitiva', 'Se carga matando. Cada personaje tiene la suya.')}
       ${row('var(--peligro)', 'Piso rojo', 'Todo lo que va a doler se marca antes en el piso. Salí del dibujo.')}
-      ${row('var(--ok)', 'Caídos', 'Parate al lado de un compañero caído para levantarlo. Jugando solo tenés un respaldo por sector.')}
+      ${row('var(--ok)', 'Caídos', 'Parate al lado de un compañero caído para levantarlo; lo que avanzaste no se pierde si te corrés. Si nadie llega, se reinicia solo con poca vida (25 s en normal, 60 en difícil, 90 en pesadilla). Jugando solo tenés un respaldo por sector.')}
       <h3>Personajes</h3>
       ${HEROES.map((h) => row('var(--cinta)', `${h.name} · ${h.role}`, `${h.passive}. Vida ${h.hp}.`)).join('')}`,
   },

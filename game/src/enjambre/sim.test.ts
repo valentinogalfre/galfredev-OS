@@ -224,6 +224,25 @@ describe('Enjambre', () => {
     assert.equal(new Set(MINIS.map((m) => m.name)).size, 8);
   });
 
+  it('un caído al que nadie levanta se reinicia solo con poca vida', () => {
+    const sim = new EnjambreSim('normal', seeds(2), 6);
+    const [a, b] = sim.players;
+    b.x = a.x + 30;
+    sim.hurt(a, 9999);
+    for (let i = 0; i < 30 * 24; i++) {
+      b.hp = b.maxHp;
+      b.invuln = 1;
+      sim.step(1 / 30);
+    }
+    assert.ok(a.downed);
+    for (let i = 0; i < 30 * 2 && a.downed; i++) {
+      b.invuln = 1;
+      sim.step(1 / 30);
+    }
+    assert.ok(!a.downed);
+    assert.ok(a.hp <= a.maxHp * 0.3 + 1);
+  });
+
   it('un caído se levanta con un compañero al lado, y si caen todos se termina', () => {
     const sim = new EnjambreSim('normal', seeds(2), 6);
     const [a, b] = sim.players;

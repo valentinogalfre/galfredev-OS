@@ -3,7 +3,7 @@ import './wall.css';
 import * as THREE from 'three';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
-import { EnjambreSim, KINDS, MAX_ENEMIES, MAX_FOE_SHOTS, MAX_GEMS, MAX_HAZARDS, MAX_MINES, MAX_SHOTS, VIEW_HH, VIEW_HW, type EnemyKind, type Player, type PlayerSeed, type SimEvent } from './sim';
+import { EnjambreSim, KINDS, REBOOT, MAX_ENEMIES, MAX_FOE_SHOTS, MAX_GEMS, MAX_HAZARDS, MAX_MINES, MAX_SHOTS, VIEW_HH, VIEW_HW, type EnemyKind, type Player, type PlayerSeed, type SimEvent } from './sim';
 import {
   BOSSES, DEFAULT_SETTINGS, DIFFICULTIES, GEM_TIERS, HEROES, INCIDENTS, MAX_PLAYERS, PLAYER_COLORS, RARITIES, SECTORS, SKILLS, cardText, gemTier,
   type Card, type Command, type Difficulty, type FromRoom, type HeroId, type Phase, type RosterEntry, type SeatState, type Settings, type Shared,
@@ -138,7 +138,7 @@ const skillOf = (id: string) => SKILLS.find((s) => s.id === id);
 
 function seatOf(p: Player): SeatState {
   return {
-    id: p.id, name: p.name, color: p.color, hero: p.hero, hp: Math.ceil(p.hp), maxHp: p.maxHp, downed: p.downed, kills: p.kills,
+    id: p.id, name: p.name, color: p.color, hero: p.hero, hp: Math.ceil(p.hp), maxHp: p.maxHp, downed: p.downed, back: p.downed && sim ? Math.ceil(REBOOT[sim.difficulty] - p.downT) : 0, kills: p.kills,
     dashReady: p.dashCd <= 0, ult: Math.round(p.ult * 100) / 100,
     skills: p.skills.map((s) => ({ id: s.id, lv: s.lv, evo: s.evo, pow: s.pow, contract: s.contract })), items: p.items.map((i) => ({ id: i.id, lv: i.lv, pts: i.pts })),
     cards: p.cards, picked: p.picked, rerolls: p.rerolls,
