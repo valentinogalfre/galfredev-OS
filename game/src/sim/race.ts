@@ -123,6 +123,9 @@ export const TUNING = {
   carLength: 4.5,
   carWidth: 2.1,
   /** Sin tocar el freno, el auto levanta solo antes de la curva: a esta parte del agarre y con esta fuerza. Frenar a mano es más tarde y más fuerte. */
+  /** Segundos que el auto queda tocado después de pegarle al muro, y cuánto de su velocidad máxima conserva. */
+  shaken: 3,
+  shakenSpeed: 0.72,
   liftNerve: 0.72,
   lift: 26,
   /** Con la ayuda, qué parte del volante que pide la curva pone el auto solo. */
@@ -232,7 +235,7 @@ export class Race {
     // El volante responde en menos de una décima: en una horquilla no hay tiempo para más.
     car.steer += (steerIn - car.steer) * Math.min(1, STEP * 13);
     car.offTrack = Math.abs(car.d) > course.half + 0.3;
-    if (car.offTrack || car.spin > 0) car.clean = 0;
+    if (car.offTrack || car.spin > 0) car.clean = Math.min(car.clean, 0);
     car.braking = !done && input.brake;
     car.lifting = false;
     car.boosting = !done && input.nitro && car.nitro > 0 && car.spin <= 0 && !car.offTrack && car.air <= 0;
@@ -249,6 +252,7 @@ export class Race {
     top *= 1 + T.catchUp * clamp((this.front - car.s - T.catchUpFrom) / (T.catchUpFull - T.catchUpFrom), 0, 1);
     // El automático que se escapa del mejor jugador afloja: la carrera se define entre la gente.
     if (car.bot && this.best > -Infinity) top *= 1 - T.pace * clamp((car.s - this.best - T.paceFrom) / (T.paceFull - T.paceFrom), 0, 1);
+    if (car.clean < 0) top *= T.shakenSpeed;
     if (done) top *= 0.4;
     if (car.spin > 0) {
       // En trompo no hay control: el auto gira sobre sí mismo y pierde velocidad.
@@ -296,7 +300,8 @@ export class Race {
       if (into > 1.5) {
         events.push({ type: 'wall', car: index, force: Math.min(1, into / 14) });
         // El muro no solo frena: corta el ritmo y se lleva parte del nitro.
-        car.clean = 0;
+        // Y deja el auto tocado un rato: con `clean` bajo cero no llega a su velocidad máxima.
+        car.clean = -T.shaken;
         car.nitro *= 0.6;
       }
       if (into > 13) car.spin = 0.9;
@@ -373,7 +378,7 @@ export class Race {
         A.v *= 0.985;
         B.v *= 0.985;
         events.push({ type: 'hit', car: a, other: b, force: Math.min(1, 0.2 + overD) });
-        if (overD > 0.25) A.clean = B.clean = 0;
+        if (overD > 0.25) { A.clean = Math.min(A.clean, 0); B.clean = Math.min(B.clean, 0); }
       } else {
         // De atrás: el de adelante recibe el envión y el de atrás lo paga.
         const [front, back] = ds > 0 ? [B, A] : [A, B];
@@ -384,7 +389,7 @@ export class Race {
         back.v = shared - closing * 0.35;
         if (closing > 1) events.push({ type: 'hit', car: a, other: b, force: Math.min(1, closing / 18) });
         // El que choca de atrás pierde el ritmo; al que le pegaron, no.
-        if (closing > 4) back.clean = 0;
+        if (closing > 4) back.clean = Math.min(back.clean, 0);
         if (closing > 20) back.spin = 0.8;
       }
     }

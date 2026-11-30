@@ -110,6 +110,37 @@ describe('la carrera', () => {
     assert.ok(race.cars[0].s - race.cars[1].s > 300, `quedó a ${race.cars[0].s - race.cars[1].s} m`);
     assert.equal(race.cars[1].nitro, 1);
   });
+  it('después de pegarle al muro el auto queda tocado un rato y no llega a su máxima', () => {
+    const straight = { length: 100000, half: 7, wall: 8.6, curvature: () => 0 };
+    const after = (hit: boolean) => {
+      const race = new Race(straight, 1, [false]);
+      race.start();
+      race.inputs[0].manual = true;
+      run(race, TUNING.countdown + 14);
+      let walls = 0;
+      if (hit) {
+        race.inputs[0].steer = 1;
+        for (let t = 0; t < 240 && !walls; t++) walls += race.advance(1 / 60).filter((e) => e.type === 'wall').length;
+        race.inputs[0].steer = 0;
+        // De vuelta al medio del asfalto, para medir solo lo que dejó el golpe.
+        race.cars[0].d = 0;
+        race.cars[0].yaw = 0;
+      } else run(race, 1);
+      assert.equal(walls, hit ? 1 : 0);
+      const start = race.cars[0].s;
+      run(race, TUNING.shaken - 0.2);
+      const shaken = race.cars[0].clean < 0, v = race.cars[0].v;
+      run(race, 12);
+      return { shaken, v, gone: race.cars[0].s - start, clean: race.cars[0].clean, end: race.cars[0].v };
+    };
+    const hit = after(true), free = after(false);
+    assert.ok(hit.shaken && !free.shaken);
+    assert.ok(hit.v <= TUNING.topSpeed * TUNING.shakenSpeed * 1.02, `${hit.v}`);
+    assert.ok(hit.gone < free.gone - 20, `${hit.gone} contra ${free.gone}`);
+    // Y se le pasa: vuelve a correr limpio y a su velocidad.
+    assert.ok(hit.clean > 0 && hit.end > TUNING.topSpeed * 0.97, `${hit.end}`);
+  });
+
   it('pegado detrás de otro auto se va más rápido que solo, y un toque al muro corta el ritmo', () => {
     const top = (lane: number) => {
       const race = new Race({ length: 100000, half: 7, wall: 8.6, curvature: () => 0 }, 1, [false, false]);
