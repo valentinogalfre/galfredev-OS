@@ -9,7 +9,7 @@ const CHUNK_W = 11;
 const CHUNK_H = 7;
 /** El tinte de cada sector: racks neutros, frío, red y kernel. */
 const TINT: readonly (readonly [number, number, number])[] = [[1, 1, 1.05], [0.8, 1.05, 1.2], [1.1, 0.9, 1.25], [1.3, 0.85, 0.8]];
-const FLOOR_TINT: readonly (readonly [number, number, number])[] = [[1, 1, 1], [0.7, 0.95, 1.15], [1, 0.8, 1.15], [1.25, 0.75, 0.7]];
+const FLOOR_TINT: readonly (readonly [number, number, number])[] = [[1, 1, 1], [0.62, 0.95, 1.25], [1.02, 0.74, 1.28], [1.35, 0.7, 0.62]];
 
 const sectorOf = (tx: number, ty: number) => (ty >= SH ? (tx >= SW ? 2 : 3) : tx >= SW ? 1 : 0);
 

@@ -41,13 +41,13 @@ const SPEC: Record<EnemyKind, KindSpec> = {
   dorado: { hp: 120, speed: 6.2, dmg: 0, r: 0.6, xp: 60 },
   daemon: { hp: 70, speed: 0.9, dmg: 4, r: 0.7, xp: 6 },
   overflow: { hp: 30, speed: 3.0, dmg: 6, r: 0.55, xp: 3 },
-  loop: { hp: 3400, speed: 5, dmg: 13, r: 2.0, xp: 40 },
-  gc: { hp: 4600, speed: 3.1, dmg: 14, r: 2.4, xp: 50 },
+  loop: { hp: 2900, speed: 5, dmg: 13, r: 2.0, xp: 40 },
+  gc: { hp: 5600, speed: 3.1, dmg: 14, r: 2.4, xp: 50 },
   ransom: { hp: 3000, speed: 0, dmg: 14, r: 2.0, xp: 50 },
   null: { hp: 3600, speed: 3.4, dmg: 14, r: 2.0, xp: 40 },
-  leak: { hp: 1500, speed: 2.6, dmg: 12, r: 2.4, xp: 14 },
+  leak: { hp: 1900, speed: 2.6, dmg: 12, r: 2.4, xp: 14 },
   nodo: { hp: 190, speed: 0, dmg: 14, r: 1.2, xp: 10 },
-  kernel: { hp: 9500, speed: 2.8, dmg: 16, r: 2.8, xp: 80 },
+  kernel: { hp: 12000, speed: 2.8, dmg: 16, r: 2.8, xp: 80 },
 };
 
 export interface Enemy {
