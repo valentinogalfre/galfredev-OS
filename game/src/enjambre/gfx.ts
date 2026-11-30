@@ -154,26 +154,97 @@ export function glowMaterial(additive = true): THREE.ShaderMaterial {
 
 /**
  * Luz dibujada sobre un plano acostado, con color por instancia:
- * `bolt` es una bala con cabeza caliente y cola que se apaga, `orb` una esfera que late
+ * `bolt` dibuja los tiros de los jugadores, uno distinto por arma, más su luz en el piso, el fogonazo y el impacto; `orb` una esfera que late
  * y `zone` el aviso en el piso, que se llena a medida que `aInst.w` va de 0 a 1.
  */
 export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMaterial {
   const body = kind === 'bolt' ? /* glsl */ `
-      // Una punta de flecha de bordes netos, con el centro al blanco, y una estela de tres hilos que se apaga.
-      float x = abs(vUv.x - 0.5) * 2.0;
+      // Cada arma tiene su dibujo: la parte entera de vW dice cuál y la fracción lleva una fase o un avance.
+      float kd = floor(vW + 0.001);
+      float ph = vW - kd;
+      float ax = abs(vUv.x - 0.5) * 2.0;
       float y = vUv.y;
-      float head = 0.3;
-      float tipW = y / head * 0.92;
-      float notch = (y - head * 0.72) / (head * 0.28) * 0.5;
-      float inHead = step(y, head) * smoothstep(tipW, tipW - 0.12, x) * smoothstep(notch - 0.1, notch + 0.02, x + step(y, head * 0.72));
-      float coreHead = step(y, head) * smoothstep(tipW * 0.5, tipW * 0.5 - 0.1, x);
-      float k = clamp((y - head * 0.7) / (1.0 - head * 0.7), 0.0, 1.0);
-      float fade = pow(1.0 - k, 1.8);
-      float mid = smoothstep(0.2 * (1.0 - k) + 0.03, 0.0, x);
-      float side = smoothstep(0.07, 0.0, abs(x - 0.5 * (1.0 - k * 0.6))) * 0.45;
-      float tail = step(head * 0.7, y) * (mid + side) * fade;
-      float halo = pow(1.0 - clamp(x, 0.0, 1.0), 3.0) * (1.0 - k) * 0.5;
-      vec3 col = vColor * (inHead * 1.5 + tail * 1.2 + halo) + vec3(1.0) * (coreHead * 0.85 + mid * fade * step(head * 0.7, y) * 0.5);`
+      vec2 c2 = (vUv - 0.5) * 2.0;
+      float d = length(c2);
+      vec3 col = vec3(0.0);
+      if (kd < 0.5) {
+        // Deploy: un dardo de energía, cabeza redonda al blanco y cola que late hacia atrás.
+        float h = 0.2;
+        float k = clamp((y - h) / (1.0 - h), 0.0, 1.0);
+        float w = y < h ? 0.8 * sqrt(y / h) : 0.8 * pow(1.0 - k, 0.7);
+        float fade = pow(1.0 - k, 1.6);
+        float shape = smoothstep(w + 0.02, w * 0.55, ax);
+        float core = smoothstep(w * 0.45 + 0.02, w * 0.15, ax);
+        float beat = 0.75 + 0.25 * sin(y * 34.0 - uTime * 40.0);
+        float side = smoothstep(0.08, 0.0, abs(ax - 0.9 * (1.0 - k * 0.5))) * step(h, y) * fade * 0.35;
+        col = vColor * (shape * fade * (y < h ? 1.0 : 0.7 * beat) + side) + vec3(1.0) * core * fade * (y < h ? 0.4 : 0.06);
+      } else if (kd < 1.5) {
+        // Misil: ojiva, cuerpo claro con una franja, aletas y una llama que tiembla.
+        float wb = min(0.42, 0.42 * y / 0.18);
+        float hull = step(y, 0.5) * smoothstep(wb + 0.05, wb - 0.05, ax);
+        float wf = 0.42 + (y - 0.38) / 0.16 * 0.5;
+        float fins = step(0.38, y) * step(y, 0.54) * smoothstep(wf + 0.05, wf - 0.05, ax);
+        float band = hull * step(0.25, y) * step(y, 0.33);
+        float fy = clamp((y - 0.5) / 0.5, 0.0, 1.0);
+        float fw = 0.42 * (1.0 - fy) * (0.75 + 0.25 * sin(uTime * 60.0 + y * 30.0 + ph * 50.0));
+        float flame = step(0.5, y) * smoothstep(fw + 0.06, fw * 0.3, ax) * (1.0 - fy);
+        float hot = step(0.5, y) * smoothstep(fw * 0.45 + 0.02, 0.0, ax) * (1.0 - fy);
+        col = vec3(0.6, 0.7, 1.0) * hull * (1.0 - band) * step(0.18, y) * 0.3 + vColor * (fins + band + step(y, 0.18) * hull) + vec3(1.0, 0.22, 0.02) * flame * 1.1 + vec3(1.0, 0.7, 0.25) * hot * 0.35;
+      } else if (kd < 2.5) {
+        // Dron: una aguja de láser a rayas, con una perla adelante.
+        float k = 1.0 - y;
+        float dash = 0.55 + 0.45 * step(0.5, fract(y * 5.0 - uTime * 9.0 + ph));
+        float line = smoothstep(0.4, 0.0, ax) * pow(k, 0.8) * dash;
+        float core = smoothstep(0.14, 0.0, ax) * k;
+        float bead = smoothstep(0.16, 0.02, y) * smoothstep(1.0, 0.2, ax);
+        col = vColor * (line * 1.0 + bead * 1.2) + vec3(1.0) * (core * 0.35 + bead * 0.4);
+      } else if (kd < 3.5) {
+        // Fork: el símbolo de la bifurcación, tres nodos unidos al centro, que gira en el aire.
+        float lines = 0.0;
+        float nodes = 0.0;
+        float hearts = 0.0;
+        for (int i = 0; i < 3; i++) {
+          float a = float(i) * 2.0944;
+          vec2 dir = vec2(sin(a), cos(a)) * 0.62;
+          float t = clamp(dot(c2, dir) / 0.3844, 0.0, 1.0);
+          lines += smoothstep(0.13, 0.02, length(c2 - dir * t));
+          float nd = length(c2 - dir);
+          nodes += smoothstep(0.27, 0.17, nd);
+          hearts += smoothstep(0.14, 0.05, nd);
+        }
+        col = vColor * (min(lines, 1.0) * 0.8 + nodes * 1.0 + pow(max(0.0, 1.0 - d), 2.0) * 0.2) + vec3(1.0) * (hearts + smoothstep(0.2, 0.08, d)) * 0.3;
+      } else if (kd < 4.5) {
+        // Fragmento: una esquirla en rombo, de borde neto.
+        float m = abs(c2.x) * 1.6 + abs(c2.y);
+        col = vColor * (smoothstep(0.78, 0.66, m) * 0.8 + smoothstep(0.1, 0.0, abs(m - 0.7)) * 1.2) + vec3(1.0) * smoothstep(0.34, 0.1, m) * 0.35;
+      } else if (kd < 5.5) {
+        // Definitiva: un cometa con aro, cola ancha que ondea y dos hilos a los costados.
+        float e = length(vec2(ax / 0.85, (y - 0.15) / 0.15));
+        float k = clamp((y - 0.15) / 0.85, 0.0, 1.0);
+        float w = 0.8 * (1.0 - k);
+        float wav = sin(y * 26.0 - uTime * 30.0) * 0.14 * k;
+        float px = abs((vUv.x - 0.5) * 2.0 + wav);
+        float tail = step(0.15, y) * smoothstep(w + 0.03, w * 0.4, px) * pow(1.0 - k, 1.3);
+        float hilos = step(0.15, y) * smoothstep(0.08, 0.0, abs(ax - 0.6 * (1.0 - k))) * (1.0 - k);
+        col = vColor * (smoothstep(1.0, 0.7, e) + smoothstep(0.14, 0.0, abs(e - 0.86)) * 0.7 + tail * 0.8 + hilos * 0.5) + vec3(1.0) * (smoothstep(0.6, 0.2, e) * 0.5 + tail * smoothstep(w * 0.4 + 0.02, 0.0, px) * 0.15);
+      } else if (kd < 6.5) {
+        // La luz que cada tiro deja en el piso.
+        col = vColor * pow(max(0.0, 1.0 - d), 2.2);
+      } else if (kd < 7.5) {
+        // Fogonazo: una estrella de cuatro puntas y un cono que se abre hacia adelante.
+        float star = 0.12 / (abs(c2.x * c2.y) * 10.0 + 0.12) * pow(max(0.0, 1.0 - d), 1.5);
+        float f = max(0.0, -c2.y);
+        float cw = 0.1 + 0.45 * f;
+        float cone = step(c2.y, 0.0) * smoothstep(cw, cw * 0.3, abs(c2.x)) * (1.0 - f);
+        col = vColor * (star + cone * 0.9 + pow(max(0.0, 1.0 - d), 3.0) * 0.6) + vec3(1.0) * (smoothstep(0.3, 0.05, d) * 0.5 + cone * smoothstep(0.14, 0.0, abs(c2.x)) * 0.3);
+      } else {
+        // Impacto: un aro que se abre con rayos, y un destello que se apaga. La fracción de vW es el avance.
+        float prog = ph / 0.9;
+        float ang = atan(c2.y, c2.x);
+        float ring = smoothstep(0.14, 0.0, abs(d - (0.25 + 0.65 * prog)));
+        float rays = pow(abs(sin(ang * 4.0 + floor(vColor.r * 7.0 + vColor.b * 13.0))), 8.0) * smoothstep(0.3 + 0.65 * prog, 0.1, d);
+        col = (vColor * (ring + rays * 0.9) + vec3(1.0) * smoothstep(0.4, 0.0, d) * (1.0 - prog) * 0.5) * (1.0 - prog);
+      }`
     : kind === 'orb' ? /* glsl */ `
       float d = length(vUv - 0.5) * 2.0;
       float pulse = 0.85 + 0.15 * sin(uTime * 14.0 + vW);
