@@ -34,4 +34,14 @@ rehacerlos después de tocar `tools/sonido/enjambre.mjs`, desde `game`:
 
     node tools/sonido/enjambre.mjs
 
-El resultado es siempre el mismo, y `src/enjambre/sound.test.ts` avisa si el archivo quedó viejo.
+El resultado es siempre el mismo, y `src/sonidos.test.ts` avisa si el archivo quedó viejo.
+
+## Noche de Kermés, Gravedad y Picadito
+
+Igual que Enjambre: `tools/sonido/juegos.mjs` arma `kermes.wav`, `gravedad.wav` y `futbol.wav` en `src/assets`, cada
+uno con su tabla. Las piezas comunes (voces, ruido filtrado, sala, armado del archivo) están en
+`tools/sonido/sinte.mjs`. Para rehacerlos, desde `game`:
+
+    node tools/sonido/juegos.mjs
+
+`src/sonidos.test.ts` avisa si algún archivo quedó viejo, satura, queda mudo o corta en seco.
