@@ -441,11 +441,15 @@ function updatePad(seat: SeatState): void {
   if (seat.downed && !wasDown) buzz(200);
   wasDown = seat.downed;
   const dash = document.getElementById('btn-dash');
-  if (dash) dash.classList.toggle('ready', seat.dashReady);
+  if (dash) {
+    dash.classList.toggle('ready', seat.dashReady);
+    const txt = dash.querySelector('small');
+    if (txt) txt.textContent = seat.dashReady ? 'Rompe paredes rajadas' : 'Recargando';
+  }
   const ult = document.getElementById('btn-ult');
   if (ult) ult.classList.toggle('ready', seat.ult >= 1);
   const ultFill = document.getElementById('ult-fill');
-  if (ultFill) ultFill.style.width = seat.ult >= 1 ? '0' : `${Math.round(seat.ult * 100)}%`;
+  if (ultFill) ultFill.style.height = `${Math.round(seat.ult * 100)}%`;
   const ultTxt = document.getElementById('ult-txt');
   if (ultTxt) ultTxt.textContent = seat.ult >= 1 ? '¡Lista!' : `${Math.round(seat.ult * 100)}%`;
   const key = seat.skills.map((s) => `${s.id}${s.lv}${s.evo}`).join();

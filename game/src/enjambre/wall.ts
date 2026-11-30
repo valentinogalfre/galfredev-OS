@@ -9,6 +9,7 @@ import {
   type Card, type Command, type Difficulty, type FromRoom, type HeroId, type Phase, type RosterEntry, type SeatState, type Settings, type Shared,
 } from './protocol';
 import { GH, GW, TILE, WALL, buildMap } from './map';
+import { drive } from './bot';
 import { UNIFORMS, flatMaterial, flatQuad, glowMaterial, glowTexture, hex, instanced, loadModels, modelMaterial } from './gfx';
 import { buildStage, type Stage } from './stage';
 import { buildFx } from './fx';
@@ -100,6 +101,7 @@ const bsod = el('bsod hidden', '<b>:(</b>Tu proyector tuvo un problema y necesit
 const fpsBox = el('fps');
 const overlay = el('overlay');
 const labels: HTMLDivElement[] = [];
+const labelX = [0, 0, 0, 0, 0, 0, 0, 0], labelY = [0, 0, 0, 0, 0, 0, 0, 0];
 for (let i = 0; i < MAX_PLAYERS; i++) labels.push(el('etiqueta'));
 const numbers: { d: HTMLDivElement; t: number; x: number; y: number; z: number }[] = [];
 for (let i = 0; i < 14; i++) numbers.push({ d: el('numero'), t: 0, x: 0, y: 0, z: 0 });
@@ -597,6 +599,7 @@ function popNumber(x: number, z: number, text: string, crit: boolean): void {
 }
 
 /** El nombre de la mejora que acaba de agarrar alguien, subiendo desde su cabeza. */
+let labelAt = 0, labelRow = 0;
 function popLabel(x: number, z: number, text: string, color: string): void {
   const n = numbers[numberHead];
   numberHead = (numberHead + 1) % numbers.length;
@@ -604,7 +607,10 @@ function popLabel(x: number, z: number, text: string, color: string): void {
   n.d.className = 'numero mejora';
   n.d.style.color = color;
   n.t = 1.6;
-  n.x = x; n.y = 2.8; n.z = z;
+  // Varias mejoras a la vez (todos eligen juntos) salen escalonadas, no una encima de otra.
+  if (clock - labelAt > 0.6) labelRow = 0;
+  labelAt = clock;
+  n.x = x; n.y = 2.8 + labelRow++ * 1.5; n.z = z;
 }
 
 /** Un destello blanco de pantalla completa, para los cambios de fase. */
@@ -772,7 +778,7 @@ function drawWorld(dt: number, t: number): void {
     else if (e.kind === 'loop') { ang = t * 1.6; y = 0.2 + Math.sin(t * 2) * 0.15; } else if (e.kind === 'ransom') { ang = 0; if (e.mode === 1) s *= Math.max(0.2, 1 - e.t); } else if (e.kind === 'daemon') ang = 0;
     else if (e.kind === 'kernel') { ang = t * 0.3; y = 0.3 + Math.sin(t * 1.4) * 0.2; } else if (e.kind === 'nodo') ang = e.gen;
     const squash = e.boss && e.mode === 1 ? 0.8 : 1;
-    put(mesh, counts[e.kind]++, e.x, y, e.y, ang, s / squash, s * squash, s / squash, Math.min(1, e.flash * 7) * 0.8 + (e.mark > 0 ? 0.18 : 0), (i * 0.37) % 1, 0, 0);
+    put(mesh, counts[e.kind]++, e.x, y, e.y, ang, s / squash, s * squash, s / squash, Math.min(1, e.flash * 7) * (e.boss ? 0.28 : e.elite ? 0.5 : 0.8) + (e.mark > 0 ? 0.18 : 0), (i * 0.37) % 1, 0, 0);
     if (nShadow < shadows.count || nShadow < MAX_ENEMIES) {
       m4.makeScale(e.r * 1.1 * (e.elite ? 1.1 : 1), 1, e.r * 1.1).setPosition(e.x, 0.03, e.y);
       shadows.setMatrixAt(nShadow++, m4);
@@ -857,7 +863,13 @@ function drawWorld(dt: number, t: number): void {
     }
     // La etiqueta con el nombre, arriba de la cabeza.
     v3.set(p.x, 2.5, p.y).project(camera);
-    labels[i].style.transform = `translate(${Math.round((v3.x * 0.5 + 0.5) * innerWidth)}px,${Math.round((-v3.y * 0.5 + 0.5) * innerHeight)}px) translate(-50%,-100%)`;
+    // Si dos van pegados, los nombres se apilan en vez de pisarse.
+    const lx = Math.round((v3.x * 0.5 + 0.5) * innerWidth);
+    let ly = Math.round((-v3.y * 0.5 + 0.5) * innerHeight);
+    const lh = Math.max(14, innerHeight * 0.024);
+    for (let j = 0; j < i; j++) if (Math.abs(labelX[j] - lx) < innerWidth * 0.07 && Math.abs(labelY[j] - ly) < lh) ly = labelY[j] - lh;
+    labelX[i] = lx; labelY[i] = ly;
+    labels[i].style.transform = `translate(${lx}px,${ly}px) translate(-50%,-100%)`;
     labels[i].style.color = hex(p.color);
     labels[i].textContent = p.downed ? `${p.name} · caído` : p.name;
     labels[i].style.display = '';
@@ -900,7 +912,9 @@ function drawWorld(dt: number, t: number): void {
   for (let i = 0; i < MAX_FOE_SHOTS; i++) {
     const s = sim.foeShots[i];
     if (!s.alive) continue;
-    put(foeShots, n++, s.x, 0.9, s.y, 0, 1.9, 1, 1.9, 1, 0.2, 0.35, i);
+    const sp = Math.hypot(s.vx, s.vy) || 1;
+    // La cabeza queda donde el tiro pega; la cola va hacia atrás.
+    put(foeShots, n++, s.x - (s.vx / sp) * 0.69, 0.9, s.y - (s.vy / sp) * 0.69, Math.atan2(s.vx, s.vy), 1.6, 1, 3, 1, 0.07, 0.2, i);
   }
   flush(foeShots, n);
   n = 0;
@@ -978,6 +992,9 @@ let slow = 0;
 let clock = 0;
 let tick = 0;
 const showFps = query.has('fps');
+/** En la compu, ?demo&bot juega sola la partida entera: sirve para mirarla de punta a punta. */
+const autopilot = query.has('demo') && query.has('bot');
+let botTick = 0;
 
 function loop(now: number): void {
   requestAnimationFrame(loop);
@@ -993,6 +1010,14 @@ function loop(now: number): void {
       const x = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
       const y = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
       sim.setInput(-1, x, y, !!keys[' '], !!keys.e);
+    }
+    if (autopilot) {
+      // ?bot=6 adelanta la partida seis veces; los pasos de más no se dibujan.
+      for (let r = (Number(query.get('bot')) || 1) - 1; r >= 0; r--) {
+        drive(sim, botTick++);
+        if (sim.pick && (r > 0 || sim.pickTime < 9)) for (const p of sim.players) if (!p.picked) sim.choose(p.id, botTick % 3);
+        if (r > 0) { sim.step(1 / 30); sim.events.length = 0; }
+      }
     }
     sim.step(dt);
     for (let i = 0; i < sim.events.length; i++) onEvent(sim.events[i]);

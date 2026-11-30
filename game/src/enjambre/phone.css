@@ -131,7 +131,10 @@
 .botones .act-btn { flex: 1; width: 100%; border-radius: 12px; font-size: var(--f4); position: relative; overflow: hidden; }
 .botones .act-btn.ready { border-color: var(--hueso); }
 .botones .act-btn.on { transform: scale(.96); }
-#btn-ult i { position: absolute; left: 0; bottom: 0; height: 6px; width: 0; background: var(--cinta); }
+/* La carga de la definitiva llena el botón entero de abajo hacia arriba: se lee sin mirar el número. */
+#btn-ult i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--cinta); opacity: .3; border-top: 2px solid var(--cinta); transition: height .25s linear; pointer-events: none; }
+#btn-ult.ready i { display: none; }
+#btn-dash:not(.ready) { opacity: .45; border-style: dashed; }
 #btn-ult.ready { background: var(--cinta); color: var(--carbon); border-color: var(--cinta); }
 #btn-ult.ready small { color: var(--tinta-tenue); }
 .mis { display: flex; gap: 4px; }

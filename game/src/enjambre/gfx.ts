@@ -167,6 +167,8 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
       vec2 c2 = (vUv - 0.5) * 2.0;
       float d = length(c2);
       vec3 col = vec3(0.0);
+      // El alfa es lo que el tiro tapa del piso: con cuerpo opaco el color no se lava sobre baldosas claras.
+      float al = 0.0;
       if (kd < 0.5) {
         // Deploy: un dardo de energía, cabeza redonda al blanco y cola que late hacia atrás.
         float h = 0.2;
@@ -177,7 +179,9 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
         float core = smoothstep(w * 0.45 + 0.02, w * 0.15, ax);
         float beat = 0.75 + 0.25 * sin(y * 34.0 - uTime * 40.0);
         float side = smoothstep(0.08, 0.0, abs(ax - 0.9 * (1.0 - k * 0.5))) * step(h, y) * fade * 0.35;
-        col = vColor * (shape * fade * (y < h ? 1.0 : 0.7 * beat) + side) + vec3(1.0) * core * fade * (y < h ? 0.4 : 0.06);
+        col = vColor * (shape * fade * (y < h ? 1.0 : 0.7 * beat) + side) + vec3(1.0, 0.8, 0.5) * core * fade * (y < h ? 0.3 : 0.04);
+        // Un filo oscuro alrededor: recorta el dardo contra el piso.
+        al = smoothstep(w + 0.16, w + 0.02, ax) * pow(fade, 0.7) * (y < h ? 0.95 : 0.72);
       } else if (kd < 1.5) {
         // Misil: ojiva, cuerpo claro con una franja, aletas y una llama que tiembla.
         float wb = min(0.42, 0.42 * y / 0.18);
@@ -189,7 +193,8 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
         float fw = 0.42 * (1.0 - fy) * (0.75 + 0.25 * sin(uTime * 60.0 + y * 30.0 + ph * 50.0));
         float flame = step(0.5, y) * smoothstep(fw + 0.06, fw * 0.3, ax) * (1.0 - fy);
         float hot = step(0.5, y) * smoothstep(fw * 0.45 + 0.02, 0.0, ax) * (1.0 - fy);
-        col = vec3(0.6, 0.7, 1.0) * hull * (1.0 - band) * step(0.18, y) * 0.3 + vColor * (fins + band + step(y, 0.18) * hull) + vec3(1.0, 0.22, 0.02) * flame * 1.1 + vec3(1.0, 0.7, 0.25) * hot * 0.35;
+        al = max(hull, fins) * 0.92;
+        col = vec3(0.7, 0.76, 0.9) * hull * (1.0 - band) * step(0.18, y) * (0.75 - 0.45 * ax) + vColor * (fins + band + step(y, 0.18) * hull) + vec3(1.0, 0.22, 0.02) * flame * 1.1 + vec3(1.0, 0.7, 0.25) * hot * 0.35;
       } else if (kd < 2.5) {
         // Dron: una aguja de láser a rayas, con una perla adelante.
         float k = 1.0 - y;
@@ -198,6 +203,7 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
         float core = smoothstep(0.14, 0.0, ax) * k;
         float bead = smoothstep(0.16, 0.02, y) * smoothstep(1.0, 0.2, ax);
         col = vColor * (line * 1.0 + bead * 1.2) + vec3(1.0) * (core * 0.35 + bead * 0.4);
+        al = min(1.0, line * 0.55 + bead * 0.8);
       } else if (kd < 3.5) {
         // Fork: el símbolo de la bifurcación, tres nodos unidos al centro, que gira en el aire.
         float lines = 0.0;
@@ -213,10 +219,12 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
           hearts += smoothstep(0.14, 0.05, nd);
         }
         col = vColor * (min(lines, 1.0) * 0.8 + nodes * 1.0 + pow(max(0.0, 1.0 - d), 2.0) * 0.2) + vec3(1.0) * (hearts + smoothstep(0.2, 0.08, d)) * 0.3;
+        al = min(1.0, lines + nodes) * 0.8;
       } else if (kd < 4.5) {
         // Fragmento: una esquirla en rombo, de borde neto.
         float m = abs(c2.x) * 1.6 + abs(c2.y);
         col = vColor * (smoothstep(0.78, 0.66, m) * 0.8 + smoothstep(0.1, 0.0, abs(m - 0.7)) * 1.2) + vec3(1.0) * smoothstep(0.34, 0.1, m) * 0.35;
+        al = smoothstep(0.78, 0.66, m) * 0.8;
       } else if (kd < 5.5) {
         // Definitiva: un cometa con aro, cola ancha que ondea y dos hilos a los costados.
         float e = length(vec2(ax / 0.85, (y - 0.15) / 0.15));
@@ -227,6 +235,7 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
         float tail = step(0.15, y) * smoothstep(w + 0.03, w * 0.4, px) * pow(1.0 - k, 1.3);
         float hilos = step(0.15, y) * smoothstep(0.08, 0.0, abs(ax - 0.6 * (1.0 - k))) * (1.0 - k);
         col = vColor * (smoothstep(1.0, 0.7, e) + smoothstep(0.14, 0.0, abs(e - 0.86)) * 0.7 + tail * 0.8 + hilos * 0.5) + vec3(1.0) * (smoothstep(0.6, 0.2, e) * 0.5 + tail * smoothstep(w * 0.4 + 0.02, 0.0, px) * 0.15);
+        al = min(1.0, smoothstep(1.0, 0.7, e) * 0.85 + tail * 0.45);
       } else if (kd < 6.5) {
         // La luz que cada tiro deja en el piso.
         col = vColor * pow(max(0.0, 1.0 - d), 2.2);
@@ -246,15 +255,21 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
         col = (vColor * (ring + rays * 0.9) + vec3(1.0) * smoothstep(0.4, 0.0, d) * (1.0 - prog) * 0.5) * (1.0 - prog);
       }`
     : kind === 'orb' ? /* glsl */ `
-      float d = length(vUv - 0.5) * 2.0;
-      float pulse = 0.85 + 0.15 * sin(uTime * 14.0 + vW);
-      float halo = pow(1.0 - clamp(d, 0.0, 1.0), 2.0) * pulse;
-      float core = smoothstep(0.45, 0.2, d);
-      // El tiro enemigo tiene que leerse entre cien luces: aro neto, púas que giran y centro blanco.
-      float ang = atan(vUv.y - 0.5, vUv.x - 0.5) + uTime * 5.0 + vW;
-      float spikes = smoothstep(0.75 + 0.2 * abs(sin(ang * 2.0)), 0.3, d) * step(0.45, d) * 0.5;
-      float rim = smoothstep(0.07, 0.0, abs(d - 0.55)) * 1.1;
-      vec3 col = vColor * (halo * 1.3 + rim + spikes) + vec3(1.0) * core * 0.9;`
+      // El tiro enemigo tiene que leerse entre cien luces y sobre piso claro: un disco oscuro detrás, aro neto,
+      // cuatro púas que giran, centro rosado (nunca blanco) y una cola corta que dice para dónde va.
+      vec2 q = vec2((vUv.x - 0.5) * 2.0, (vUv.y - 0.27) / 0.27);
+      float d = length(q);
+      float pulse = 0.8 + 0.2 * sin(uTime * 16.0 + vW);
+      float ang = atan(q.y, q.x) + uTime * 6.0 + vW;
+      float star = 0.74 + 0.24 * pow(abs(cos(ang * 2.0)), 6.0);
+      float body = smoothstep(star + 0.04, star - 0.04, d);
+      float rim = smoothstep(0.1, 0.0, abs(d - 0.6));
+      float core = smoothstep(0.42, 0.22, d) * pulse;
+      float ty = clamp((vUv.y - 0.27) / 0.73, 0.0, 1.0);
+      float tw = 0.62 * (1.0 - ty);
+      float tail = step(0.27, vUv.y) * smoothstep(tw + 0.05, tw * 0.4, abs(q.x)) * pow(1.0 - ty, 1.5) * (1.0 - body);
+      float al = body * 0.82;
+      vec3 col = vColor * (body * 0.35 + rim * 0.9 + tail * 0.75) + vec3(1.0, 0.5, 0.58) * core * 0.9;`
     : /* glsl */ `
       float d = length(vUv - 0.5) * 2.0;
       float rim = smoothstep(0.06, 0.0, abs(d - 0.95));
@@ -280,12 +295,13 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
       varying float vW;
       varying vec2 vUv;
       void main() {${body}
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col, ${kind === 'zone' ? '0.0' : 'al'});
         #include <colorspace_fragment>
       }`,
     uniforms: { uTime: UNIFORMS.uTime },
     transparent: true,
-    blending: THREE.AdditiveBlending,
+    // Mezcla premultiplicada: con alfa 0 suma luz como siempre, y con alfa tapa lo de atrás.
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true,
     depthWrite: false,
   });
 }

@@ -1,4 +1,4 @@
-import{G as R}from"./GLTFLoader-9HWn46pz.js";import{InstancedBufferAttribute as k,InstancedMesh as M,DynamicDrawUsage as T,ShaderMaterial as b,AdditiveBlending as C,PlaneGeometry as U,NormalBlending as F,Color as W,Vector2 as G,CanvasTexture as x,SRGBColorSpace as S,LinearFilter as I,RepeatWrapping as _}from"./three-module-Dljb2UHm.js";const D=""+new URL("enjambre-CoicsXYQ.glb",import.meta.url).href,h={uTime:{value:0},uFocus:{value:new G},uReach:{value:26}},j=`
+import{G as C}from"./GLTFLoader-9HWn46pz.js";import{InstancedBufferAttribute as R,InstancedMesh as k,DynamicDrawUsage as T,ShaderMaterial as b,OneMinusSrcAlphaFactor as M,OneFactor as U,CustomBlending as F,PlaneGeometry as W,AdditiveBlending as G,NormalBlending as I,Color as q,Vector2 as A,CanvasTexture as x,SRGBColorSpace as S,LinearFilter as D,RepeatWrapping as _}from"./three-module-Dljb2UHm.js";const E=""+new URL("enjambre-CoicsXYQ.glb",import.meta.url).href,h={uTime:{value:0},uFocus:{value:new A},uReach:{value:26}},j=`
 attribute vec4 aColor;
 #ifdef USE_INSTANCING
 attribute vec4 aInst;
@@ -32,7 +32,7 @@ void main() {
   vFlash = flash;
   vGround = wp.xz;
   gl_Position = projectionMatrix * viewMatrix * wp;
-}`,A=`
+}`,z=`
 uniform vec2 uFocus;
 uniform float uReach;
 uniform float uDim;
@@ -53,7 +53,7 @@ void main() {
   col = mix(col, vec3(1.0), vFlash) * uDim;
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
-}`;function z(t=0,e=16711935){return new b({vertexShader:j,fragmentShader:A,uniforms:{uTime:h.uTime,uFocus:h.uFocus,uReach:h.uReach,uWobble:{value:t},uTeam:{value:new W(e)},uDim:{value:1}}})}async function L(){const t=await new R().loadAsync(D),e={},s={};return t.scene.traverse(i=>{const o=i;if(!o.isMesh)return;const c=o.geometry,m=c.getAttribute("_col");m&&(c.setAttribute("aColor",m),c.deleteAttribute("_col")),e[o.name]=c,s[o.name]=o.position.clone()}),{geo:e,pivot:s}}function N(t,e,s){const i=t.clone();i.setAttribute("aInst",new k(new Float32Array(s*4),4));const o=new M(i,e,s);return o.count=0,o.frustumCulled=!1,o.instanceMatrix.setUsage(T),i.getAttribute("aInst").setUsage(T),o}function P(t=!0){return new b({vertexShader:`
+}`;function P(o=0,e=16711935){return new b({vertexShader:j,fragmentShader:z,uniforms:{uTime:h.uTime,uFocus:h.uFocus,uReach:h.uReach,uWobble:{value:o},uTeam:{value:new q(e)},uDim:{value:1}}})}async function $(){const o=await new C().loadAsync(E),e={},s={};return o.scene.traverse(i=>{const t=i;if(!t.isMesh)return;const c=t.geometry,m=c.getAttribute("_col");m&&(c.setAttribute("aColor",m),c.deleteAttribute("_col")),e[t.name]=c,s[t.name]=t.position.clone()}),{geo:e,pivot:s}}function B(o,e,s){const i=o.clone();i.setAttribute("aInst",new R(new Float32Array(s*4),4));const t=new k(i,e,s);return t.count=0,t.frustumCulled=!1,t.instanceMatrix.setUsage(T),i.getAttribute("aInst").setUsage(T),t}function O(o=!0){return new b({vertexShader:`
       attribute vec4 aInst;
       uniform float uTime;
       varying vec3 vColor;
@@ -71,7 +71,7 @@ void main() {
       void main() {
         gl_FragColor = vec4(vColor * (0.7 + 0.6 * vEdge), 1.0);
         #include <colorspace_fragment>
-      }`,uniforms:{uTime:h.uTime},transparent:t,blending:t?C:F,depthWrite:!t})}function $(t){const e=t==="bolt"?`
+      }`,uniforms:{uTime:h.uTime},transparent:o,blending:o?G:I,depthWrite:!o})}function Q(o){const e=o==="bolt"?`
       // Cada arma tiene su dibujo: la parte entera de vW dice cuál y la fracción lleva una fase o un avance.
       float kd = floor(vW + 0.001);
       float ph = vW - kd;
@@ -80,6 +80,8 @@ void main() {
       vec2 c2 = (vUv - 0.5) * 2.0;
       float d = length(c2);
       vec3 col = vec3(0.0);
+      // El alfa es lo que el tiro tapa del piso: con cuerpo opaco el color no se lava sobre baldosas claras.
+      float al = 0.0;
       if (kd < 0.5) {
         // Deploy: un dardo de energía, cabeza redonda al blanco y cola que late hacia atrás.
         float h = 0.2;
@@ -90,7 +92,9 @@ void main() {
         float core = smoothstep(w * 0.45 + 0.02, w * 0.15, ax);
         float beat = 0.75 + 0.25 * sin(y * 34.0 - uTime * 40.0);
         float side = smoothstep(0.08, 0.0, abs(ax - 0.9 * (1.0 - k * 0.5))) * step(h, y) * fade * 0.35;
-        col = vColor * (shape * fade * (y < h ? 1.0 : 0.7 * beat) + side) + vec3(1.0) * core * fade * (y < h ? 0.4 : 0.06);
+        col = vColor * (shape * fade * (y < h ? 1.0 : 0.7 * beat) + side) + vec3(1.0, 0.8, 0.5) * core * fade * (y < h ? 0.3 : 0.04);
+        // Un filo oscuro alrededor: recorta el dardo contra el piso.
+        al = smoothstep(w + 0.16, w + 0.02, ax) * pow(fade, 0.7) * (y < h ? 0.95 : 0.72);
       } else if (kd < 1.5) {
         // Misil: ojiva, cuerpo claro con una franja, aletas y una llama que tiembla.
         float wb = min(0.42, 0.42 * y / 0.18);
@@ -102,7 +106,8 @@ void main() {
         float fw = 0.42 * (1.0 - fy) * (0.75 + 0.25 * sin(uTime * 60.0 + y * 30.0 + ph * 50.0));
         float flame = step(0.5, y) * smoothstep(fw + 0.06, fw * 0.3, ax) * (1.0 - fy);
         float hot = step(0.5, y) * smoothstep(fw * 0.45 + 0.02, 0.0, ax) * (1.0 - fy);
-        col = vec3(0.6, 0.7, 1.0) * hull * (1.0 - band) * step(0.18, y) * 0.3 + vColor * (fins + band + step(y, 0.18) * hull) + vec3(1.0, 0.22, 0.02) * flame * 1.1 + vec3(1.0, 0.7, 0.25) * hot * 0.35;
+        al = max(hull, fins) * 0.92;
+        col = vec3(0.7, 0.76, 0.9) * hull * (1.0 - band) * step(0.18, y) * (0.75 - 0.45 * ax) + vColor * (fins + band + step(y, 0.18) * hull) + vec3(1.0, 0.22, 0.02) * flame * 1.1 + vec3(1.0, 0.7, 0.25) * hot * 0.35;
       } else if (kd < 2.5) {
         // Dron: una aguja de láser a rayas, con una perla adelante.
         float k = 1.0 - y;
@@ -111,6 +116,7 @@ void main() {
         float core = smoothstep(0.14, 0.0, ax) * k;
         float bead = smoothstep(0.16, 0.02, y) * smoothstep(1.0, 0.2, ax);
         col = vColor * (line * 1.0 + bead * 1.2) + vec3(1.0) * (core * 0.35 + bead * 0.4);
+        al = min(1.0, line * 0.55 + bead * 0.8);
       } else if (kd < 3.5) {
         // Fork: el símbolo de la bifurcación, tres nodos unidos al centro, que gira en el aire.
         float lines = 0.0;
@@ -126,10 +132,12 @@ void main() {
           hearts += smoothstep(0.14, 0.05, nd);
         }
         col = vColor * (min(lines, 1.0) * 0.8 + nodes * 1.0 + pow(max(0.0, 1.0 - d), 2.0) * 0.2) + vec3(1.0) * (hearts + smoothstep(0.2, 0.08, d)) * 0.3;
+        al = min(1.0, lines + nodes) * 0.8;
       } else if (kd < 4.5) {
         // Fragmento: una esquirla en rombo, de borde neto.
         float m = abs(c2.x) * 1.6 + abs(c2.y);
         col = vColor * (smoothstep(0.78, 0.66, m) * 0.8 + smoothstep(0.1, 0.0, abs(m - 0.7)) * 1.2) + vec3(1.0) * smoothstep(0.34, 0.1, m) * 0.35;
+        al = smoothstep(0.78, 0.66, m) * 0.8;
       } else if (kd < 5.5) {
         // Definitiva: un cometa con aro, cola ancha que ondea y dos hilos a los costados.
         float e = length(vec2(ax / 0.85, (y - 0.15) / 0.15));
@@ -140,6 +148,7 @@ void main() {
         float tail = step(0.15, y) * smoothstep(w + 0.03, w * 0.4, px) * pow(1.0 - k, 1.3);
         float hilos = step(0.15, y) * smoothstep(0.08, 0.0, abs(ax - 0.6 * (1.0 - k))) * (1.0 - k);
         col = vColor * (smoothstep(1.0, 0.7, e) + smoothstep(0.14, 0.0, abs(e - 0.86)) * 0.7 + tail * 0.8 + hilos * 0.5) + vec3(1.0) * (smoothstep(0.6, 0.2, e) * 0.5 + tail * smoothstep(w * 0.4 + 0.02, 0.0, px) * 0.15);
+        al = min(1.0, smoothstep(1.0, 0.7, e) * 0.85 + tail * 0.45);
       } else if (kd < 6.5) {
         // La luz que cada tiro deja en el piso.
         col = vColor * pow(max(0.0, 1.0 - d), 2.2);
@@ -157,16 +166,22 @@ void main() {
         float ring = smoothstep(0.14, 0.0, abs(d - (0.25 + 0.65 * prog)));
         float rays = pow(abs(sin(ang * 4.0 + floor(vColor.r * 7.0 + vColor.b * 13.0))), 8.0) * smoothstep(0.3 + 0.65 * prog, 0.1, d);
         col = (vColor * (ring + rays * 0.9) + vec3(1.0) * smoothstep(0.4, 0.0, d) * (1.0 - prog) * 0.5) * (1.0 - prog);
-      }`:t==="orb"?`
-      float d = length(vUv - 0.5) * 2.0;
-      float pulse = 0.85 + 0.15 * sin(uTime * 14.0 + vW);
-      float halo = pow(1.0 - clamp(d, 0.0, 1.0), 2.0) * pulse;
-      float core = smoothstep(0.45, 0.2, d);
-      // El tiro enemigo tiene que leerse entre cien luces: aro neto, púas que giran y centro blanco.
-      float ang = atan(vUv.y - 0.5, vUv.x - 0.5) + uTime * 5.0 + vW;
-      float spikes = smoothstep(0.75 + 0.2 * abs(sin(ang * 2.0)), 0.3, d) * step(0.45, d) * 0.5;
-      float rim = smoothstep(0.07, 0.0, abs(d - 0.55)) * 1.1;
-      vec3 col = vColor * (halo * 1.3 + rim + spikes) + vec3(1.0) * core * 0.9;`:`
+      }`:o==="orb"?`
+      // El tiro enemigo tiene que leerse entre cien luces y sobre piso claro: un disco oscuro detrás, aro neto,
+      // cuatro púas que giran, centro rosado (nunca blanco) y una cola corta que dice para dónde va.
+      vec2 q = vec2((vUv.x - 0.5) * 2.0, (vUv.y - 0.27) / 0.27);
+      float d = length(q);
+      float pulse = 0.8 + 0.2 * sin(uTime * 16.0 + vW);
+      float ang = atan(q.y, q.x) + uTime * 6.0 + vW;
+      float star = 0.74 + 0.24 * pow(abs(cos(ang * 2.0)), 6.0);
+      float body = smoothstep(star + 0.04, star - 0.04, d);
+      float rim = smoothstep(0.1, 0.0, abs(d - 0.6));
+      float core = smoothstep(0.42, 0.22, d) * pulse;
+      float ty = clamp((vUv.y - 0.27) / 0.73, 0.0, 1.0);
+      float tw = 0.62 * (1.0 - ty);
+      float tail = step(0.27, vUv.y) * smoothstep(tw + 0.05, tw * 0.4, abs(q.x)) * pow(1.0 - ty, 1.5) * (1.0 - body);
+      float al = body * 0.82;
+      vec3 col = vColor * (body * 0.35 + rim * 0.9 + tail * 0.75) + vec3(1.0, 0.5, 0.58) * core * 0.9;`:`
       float d = length(vUv - 0.5) * 2.0;
       float rim = smoothstep(0.06, 0.0, abs(d - 0.95));
       float fill = step(d, vW) * (0.22 + 0.1 * sin(uTime * 22.0));
@@ -188,9 +203,9 @@ void main() {
       varying float vW;
       varying vec2 vUv;
       void main() {${e}
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col, ${o==="zone"?"0.0":"al"});
         #include <colorspace_fragment>
-      }`,uniforms:{uTime:h.uTime},transparent:!0,blending:C,depthWrite:!1})}function B(){return new U(1,1).rotateX(-Math.PI/2).rotateY(Math.PI)}let y=null;function Q(){if(y)return y;const t=document.createElement("canvas");t.width=t.height=64;const e=t.getContext("2d"),s=e.createRadialGradient(32,32,0,32,32,32);return s.addColorStop(0,"rgba(255,255,255,1)"),s.addColorStop(.25,"rgba(255,255,255,.7)"),s.addColorStop(.6,"rgba(255,255,255,.16)"),s.addColorStop(1,"rgba(255,255,255,0)"),e.fillStyle=s,e.fillRect(0,0,64,64),y=new x(t),y}const V=t=>`#${t.toString(16).padStart(6,"0")}`;function X(){const t=document.createElement("canvas");t.width=t.height=512;const e=t.getContext("2d");e.fillStyle="#2b2c33",e.fillRect(0,0,512,512);let s=11;const i=()=>(s=s*16807%2147483647)/2147483647;for(let c=0;c<4;c++)for(let m=0;m<4;m++){const v=m*128,f=c*128,d=40+Math.floor(i()*12);e.fillStyle=`rgb(${d},${d+1},${d+8})`,e.fillRect(v+2,f+2,124,124),e.fillStyle="rgba(255,255,255,.05)",e.fillRect(v+2,f+2,124,2),e.fillRect(v+2,f+2,2,124),e.fillStyle="rgba(0,0,0,.35)",e.fillRect(v+2,f+124,124,2),e.fillRect(v+124,f+2,2,124),e.fillStyle="rgba(0,0,0,.5)";for(const[a,n]of[[12,12],[116,12],[12,116],[116,116]])e.beginPath(),e.arc(v+a,f+n,3,0,7),e.fill();const u=i();if(u<.22){e.fillStyle="rgba(0,0,0,.55)";for(let a=0;a<7;a++)e.fillRect(v+28,f+30+a*10,72,5)}else u<.34?(e.strokeStyle="rgba(228,163,43,.5)",e.lineWidth=6,e.setLineDash([12,10]),e.strokeRect(v+22,f+22,84,84),e.setLineDash([])):u<.5&&(e.strokeStyle="rgba(56,232,255,.22)",e.lineWidth=2,e.beginPath(),e.moveTo(v+2,f+64),e.lineTo(v+50,f+64),e.lineTo(v+78,f+36),e.lineTo(v+126,f+36),e.stroke());for(let a=0;a<26;a++)e.fillStyle=`rgba(0,0,0,${.04+i()*.08})`,e.fillRect(v+i()*120,f+i()*120,2+i()*10,1+i()*3)}const o=new x(t);return o.wrapS=o.wrapT=_,o.colorSpace=S,o.anisotropy=4,o}function Y(){const t=document.createElement("canvas");t.width=256,t.height=1024;const e=t.getContext("2d");let s=5;const i=()=>(s=s*16807%2147483647)/2147483647,o=[],c=(d,u,a,n,l)=>o.push([d,u,a,n,l]);for(let d=0;d<4;d++){const u=d*256;if(e.fillStyle=["#1c1d22","#1a2530","#221a2c","#2a1618"][d],e.fillRect(0,u,256,256),d===0)for(let a=0;a<2;a++){const n=a*128;e.fillStyle="#0f1013",e.fillRect(n+6,u+8,116,240);for(let l=0;l<9;l++){const r=u+14+l*26;e.fillStyle=l%3===2?"#2a2c34":"#22242b",e.fillRect(n+10,r,108,22),e.fillStyle="#0a0a0c";for(let p=0;p<6;p++)e.fillRect(n+40+p*12,r+5,8,12);c(n+15,r+5,5,4,i()<.2?"#e4a32b":"#3ecf8e"),c(n+24,r+5,5,4,i()<.12?"#ff4438":"#38e8ff"),i()<.5&&c(n+15,r+13,14,3,"#38e8ff")}}else if(d===1)for(let a=0;a<4;a++){const n=u+10+a*62,l=e.createLinearGradient(0,n,0,n+46);l.addColorStop(0,"#5d7d92"),l.addColorStop(.4,"#2f4758"),l.addColorStop(1,"#152330"),e.fillStyle=l,e.fillRect(0,n,256,46),e.fillStyle="#0d1820";for(const r of[40,168])e.fillRect(r,n-4,18,54);c(100,n+18,40,6,"#38e8ff")}else if(d===2)for(let a=0;a<4;a++)for(let n=0;n<4;n++){const l=n*64+6,r=u+a*64+6;e.fillStyle="#15101c",e.fillRect(l,r,52,52),e.strokeStyle="#3a2b4d",e.lineWidth=2,e.strokeRect(l+1,r+1,50,50);for(let p=0;p<4;p++)e.fillStyle="#07050a",e.fillRect(l+6+p*11,r+30,8,10),c(l+7+p*11,r+22,6,4,i()<.5?"#ff3df0":"#38e8ff");c(l+6,r+8,40,3,"#ff3df0")}else for(let a=0;a<2;a++)for(let n=0;n<2;n++){const l=n*128+6,r=u+a*128+6;e.fillStyle="#1b0e10",e.fillRect(l,r,116,116),e.strokeStyle="#4a2326",e.lineWidth=4,e.strokeRect(l+2,r+2,112,112),e.beginPath(),e.moveTo(l+8,r+8),e.lineTo(l+108,r+108),e.moveTo(l+108,r+8),e.lineTo(l+8,r+108),e.stroke(),c(l+46,r+52,24,12,"#ff4438")}e.fillStyle="rgba(0,0,0,.45)",e.fillRect(0,u+246,256,10)}const m=e.getImageData(0,0,256,1024),v=document.createElement("canvas").getContext("2d");for(const[d,u,a,n,l]of o){v.fillStyle=l,v.fillRect(0,0,1,1);const r=v.getImageData(0,0,1,1).data;for(let p=u;p<u+n;p++)for(let w=d;w<d+a;w++){const g=(p*256+w)*4;m.data[g]=r[0],m.data[g+1]=r[1],m.data[g+2]=r[2],m.data[g+3]=40}}e.putImageData(m,0,0);const f=new x(t);return f.colorSpace=S,f.premultiplyAlpha=!1,f.generateMipmaps=!1,f.minFilter=I,f}function O(t,e){return new b({vertexShader:`
+      }`,uniforms:{uTime:h.uTime},transparent:!0,blending:F,blendSrc:U,blendDst:M,premultipliedAlpha:!0,depthWrite:!1})}function V(){return new W(1,1).rotateX(-Math.PI/2).rotateY(Math.PI)}let g=null;function X(){if(g)return g;const o=document.createElement("canvas");o.width=o.height=64;const e=o.getContext("2d"),s=e.createRadialGradient(32,32,0,32,32,32);return s.addColorStop(0,"rgba(255,255,255,1)"),s.addColorStop(.25,"rgba(255,255,255,.7)"),s.addColorStop(.6,"rgba(255,255,255,.16)"),s.addColorStop(1,"rgba(255,255,255,0)"),e.fillStyle=s,e.fillRect(0,0,64,64),g=new x(o),g}const Y=o=>`#${o.toString(16).padStart(6,"0")}`;function H(){const o=document.createElement("canvas");o.width=o.height=512;const e=o.getContext("2d");e.fillStyle="#2b2c33",e.fillRect(0,0,512,512);let s=11;const i=()=>(s=s*16807%2147483647)/2147483647;for(let c=0;c<4;c++)for(let m=0;m<4;m++){const v=m*128,f=c*128,d=40+Math.floor(i()*12);e.fillStyle=`rgb(${d},${d+1},${d+8})`,e.fillRect(v+2,f+2,124,124),e.fillStyle="rgba(255,255,255,.05)",e.fillRect(v+2,f+2,124,2),e.fillRect(v+2,f+2,2,124),e.fillStyle="rgba(0,0,0,.35)",e.fillRect(v+2,f+124,124,2),e.fillRect(v+124,f+2,2,124),e.fillStyle="rgba(0,0,0,.5)";for(const[a,r]of[[12,12],[116,12],[12,116],[116,116]])e.beginPath(),e.arc(v+a,f+r,3,0,7),e.fill();const u=i();if(u<.22){e.fillStyle="rgba(0,0,0,.55)";for(let a=0;a<7;a++)e.fillRect(v+28,f+30+a*10,72,5)}else u<.34?(e.strokeStyle="rgba(228,163,43,.5)",e.lineWidth=6,e.setLineDash([12,10]),e.strokeRect(v+22,f+22,84,84),e.setLineDash([])):u<.5&&(e.strokeStyle="rgba(56,232,255,.22)",e.lineWidth=2,e.beginPath(),e.moveTo(v+2,f+64),e.lineTo(v+50,f+64),e.lineTo(v+78,f+36),e.lineTo(v+126,f+36),e.stroke());for(let a=0;a<26;a++)e.fillStyle=`rgba(0,0,0,${.04+i()*.08})`,e.fillRect(v+i()*120,f+i()*120,2+i()*10,1+i()*3)}const t=new x(o);return t.wrapS=t.wrapT=_,t.colorSpace=S,t.anisotropy=4,t}function J(){const o=document.createElement("canvas");o.width=256,o.height=1024;const e=o.getContext("2d");let s=5;const i=()=>(s=s*16807%2147483647)/2147483647,t=[],c=(d,u,a,r,l)=>t.push([d,u,a,r,l]);for(let d=0;d<4;d++){const u=d*256;if(e.fillStyle=["#1c1d22","#1a2530","#221a2c","#2a1618"][d],e.fillRect(0,u,256,256),d===0)for(let a=0;a<2;a++){const r=a*128;e.fillStyle="#0f1013",e.fillRect(r+6,u+8,116,240);for(let l=0;l<9;l++){const n=u+14+l*26;e.fillStyle=l%3===2?"#2a2c34":"#22242b",e.fillRect(r+10,n,108,22),e.fillStyle="#0a0a0c";for(let p=0;p<6;p++)e.fillRect(r+40+p*12,n+5,8,12);c(r+15,n+5,5,4,i()<.2?"#e4a32b":"#3ecf8e"),c(r+24,n+5,5,4,i()<.12?"#ff4438":"#38e8ff"),i()<.5&&c(r+15,n+13,14,3,"#38e8ff")}}else if(d===1)for(let a=0;a<4;a++){const r=u+10+a*62,l=e.createLinearGradient(0,r,0,r+46);l.addColorStop(0,"#5d7d92"),l.addColorStop(.4,"#2f4758"),l.addColorStop(1,"#152330"),e.fillStyle=l,e.fillRect(0,r,256,46),e.fillStyle="#0d1820";for(const n of[40,168])e.fillRect(n,r-4,18,54);c(100,r+18,40,6,"#38e8ff")}else if(d===2)for(let a=0;a<4;a++)for(let r=0;r<4;r++){const l=r*64+6,n=u+a*64+6;e.fillStyle="#15101c",e.fillRect(l,n,52,52),e.strokeStyle="#3a2b4d",e.lineWidth=2,e.strokeRect(l+1,n+1,50,50);for(let p=0;p<4;p++)e.fillStyle="#07050a",e.fillRect(l+6+p*11,n+30,8,10),c(l+7+p*11,n+22,6,4,i()<.5?"#ff3df0":"#38e8ff");c(l+6,n+8,40,3,"#ff3df0")}else for(let a=0;a<2;a++)for(let r=0;r<2;r++){const l=r*128+6,n=u+a*128+6;e.fillStyle="#1b0e10",e.fillRect(l,n,116,116),e.strokeStyle="#4a2326",e.lineWidth=4,e.strokeRect(l+2,n+2,112,112),e.beginPath(),e.moveTo(l+8,n+8),e.lineTo(l+108,n+108),e.moveTo(l+108,n+8),e.lineTo(l+8,n+108),e.stroke(),c(l+46,n+52,24,12,"#ff4438")}e.fillStyle="rgba(0,0,0,.45)",e.fillRect(0,u+246,256,10)}const m=e.getImageData(0,0,256,1024),v=document.createElement("canvas").getContext("2d");for(const[d,u,a,r,l]of t){v.fillStyle=l,v.fillRect(0,0,1,1);const n=v.getImageData(0,0,1,1).data;for(let p=u;p<u+r;p++)for(let w=d;w<d+a;w++){const y=(p*256+w)*4;m.data[y]=n[0],m.data[y+1]=n[1],m.data[y+2]=n[2],m.data[y+3]=40}}e.putImageData(m,0,0);const f=new x(o);return f.colorSpace=S,f.premultiplyAlpha=!1,f.generateMipmaps=!1,f.minFilter=D,f}function K(o,e){return new b({vertexShader:`
       attribute vec3 aTint;
       varying vec2 vUv;
       varying vec3 vTint;
@@ -230,4 +245,4 @@ void main() {
         col = mix(col, tex.rgb * (1.2 + blink) * (0.35 + 0.65 * near), isLed);`:""}
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
-      }`,uniforms:{uMap:{value:t},uFocus:h.uFocus,uReach:h.uReach,uTime:h.uTime}})}function H(t,e,s){const i=document.createElement("canvas");i.width=512,i.height=128;const o=i.getContext("2d");o.fillStyle="#111111",o.fillRect(0,0,512,128),o.strokeStyle="rgba(241,237,230,.3)",o.lineWidth=3,o.strokeRect(2,2,508,124),o.fillStyle=s,o.fillRect(0,0,14,128),o.fillStyle="#f1ede6",o.font="800 64px Archivo, sans-serif",o.textBaseline="middle",o.fillText(t,36,54),o.fillStyle=s,o.font='500 22px "Geist Mono", monospace',o.fillText(e,38,104);const c=new x(i);return c.colorSpace=S,c}export{h as UNIFORMS,H as boardTexture,$ as flatMaterial,B as flatQuad,X as floorTexture,P as glowMaterial,Q as glowTexture,V as hex,N as instanced,L as loadModels,z as modelMaterial,O as stageMaterial,Y as wallTexture};
+      }`,uniforms:{uMap:{value:o},uFocus:h.uFocus,uReach:h.uReach,uTime:h.uTime}})}function Z(o,e,s){const i=document.createElement("canvas");i.width=512,i.height=128;const t=i.getContext("2d");t.fillStyle="#111111",t.fillRect(0,0,512,128),t.strokeStyle="rgba(241,237,230,.3)",t.lineWidth=3,t.strokeRect(2,2,508,124),t.fillStyle=s,t.fillRect(0,0,14,128),t.fillStyle="#f1ede6",t.font="800 64px Archivo, sans-serif",t.textBaseline="middle",t.fillText(o,36,54),t.fillStyle=s,t.font='500 22px "Geist Mono", monospace',t.fillText(e,38,104);const c=new x(i);return c.colorSpace=S,c}export{h as UNIFORMS,Z as boardTexture,Q as flatMaterial,V as flatQuad,H as floorTexture,O as glowMaterial,X as glowTexture,Y as hex,B as instanced,$ as loadModels,P as modelMaterial,K as stageMaterial,J as wallTexture};
