@@ -25,3 +25,23 @@ python3 tools/sonido/armar.py <carpeta> src/assets/sonido.wav src/assets/sonido.
 
 La cuenta regresiva y los avisos de vuelta, llegada y elástico no son grabaciones: son tonos, como los de un semáforo
 de largada, y los hace `src/audio.ts`.
+
+## Enjambre
+
+Los sonidos de Data Center 2.0: Enjambre no usan grabaciones: salen de cuentas (campanas de FM, ruido filtrado, una
+sala chica) y quedan armados en `src/assets/enjambre.wav`, con la tabla en `src/assets/enjambre-clips.ts`. Para
+rehacerlos después de tocar `tools/sonido/enjambre.mjs`, desde `game`:
+
+    node tools/sonido/enjambre.mjs
+
+El resultado es siempre el mismo, y `src/sonidos.test.ts` avisa si el archivo quedó viejo.
+
+## Noche de Kermés, Gravedad y Picadito
+
+Igual que Enjambre: `tools/sonido/juegos.mjs` arma `kermes.wav`, `gravedad.wav` y `futbol.wav` en `src/assets`, cada
+uno con su tabla. Las piezas comunes (voces, ruido filtrado, sala, armado del archivo) están en
+`tools/sonido/sinte.mjs`. Para rehacerlos, desde `game`:
+
+    node tools/sonido/juegos.mjs
+
+`src/sonidos.test.ts` avisa si algún archivo quedó viejo, satura, queda mudo o corta en seco.

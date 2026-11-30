@@ -299,7 +299,7 @@ export function animate(car: THREE.Group, pose: Pose): void {
  * original, reducida a tan pocos triángulos, quedaba hecha un manojo de puntas que además se bamboleaba al girar.
  * El eje es X y la cara de afuera mira a +X; [around] es cuántos lados tiene el círculo.
  */
-function wheelGeometry(radius: number, width: number, around: number): THREE.BufferGeometry {
+function wheelGeometry(radius: number, width: number, around: number): { still: THREE.BufferGeometry; spun: THREE.BufferGeometry } {
   const w = width / 2, rim = radius * 0.7, face = w * 0.55;
   const paint = (g: THREE.BufferGeometry, tint: THREE.Color) => {
     const flat = g.index ? g.toNonIndexed() : g;
@@ -311,18 +311,22 @@ function wheelGeometry(radius: number, width: number, around: number): THREE.Buf
   };
   // La goma es un perfil que da la vuelta: flanco, hombro, banda de rodadura, hombro, flanco.
   const profile = [[rim, -w], [radius * 0.9, -w], [radius, -w * 0.7], [radius, w * 0.7], [radius * 0.9, w], [rim, w], [rim * 0.94, face]].map(([r, x]) => new THREE.Vector2(r, x));
-  const parts = [
+  // Lo redondo no gira: un círculo de pocos lados dando vueltas se ve latir, como si la rueda estuviera descentrada.
+  const still = [
     paint(new THREE.LatheGeometry(profile, around).rotateZ(-Math.PI / 2), TINT.tyre),
     // El fondo oscuro de la llanta y el aro que la bordea.
     paint(new THREE.CircleGeometry(rim, around).rotateY(Math.PI / 2).translate(face - w * 0.35, 0, 0), TINT.dark),
     paint(new THREE.RingGeometry(rim * 0.84, rim * 0.96, around).rotateY(Math.PI / 2).translate(face, 0, 0), TINT.rim),
+  ];
+  // Lo único que da vueltas es lo que muestra el giro: la maza y los rayos.
+  const parts = [
     paint(new THREE.CylinderGeometry(radius * 0.13, radius * 0.17, w * 0.3, Math.max(6, around / 2)).rotateZ(-Math.PI / 2).translate(face, 0, 0), TINT.rim),
   ];
   for (let k = 0; k < 5; k++) {
     const spoke = new THREE.BoxGeometry(w * 0.22, rim * 0.78, radius * 0.17).translate(face - w * 0.06, rim * 0.5, 0).rotateX((k / 5) * Math.PI * 2);
     parts.push(paint(spoke, TINT.rim));
   }
-  return mergeGeometries(parts)!;
+  return { still: mergeGeometries(still)!, spun: mergeGeometries(parts)! };
 }
 
 /** Lee la oclusión de una textura en un punto, para dejarla escrita en los vértices. */
@@ -400,7 +404,7 @@ export class Fleet {
    * Por cada modelo, un juego de piezas por nivel de detalle: el primero para los autos cercanos, el último para
    * los lejanos. El modelo que nadie eligió no cuesta nada: una pieza sin autos no se dibuja.
    */
-  private readonly sets: { paint: THREE.InstancedMesh; rest: THREE.InstancedMesh; tail: THREE.InstancedMesh; wheels: THREE.InstancedMesh; n: number }[][];
+  private readonly sets: { paint: THREE.InstancedMesh; rest: THREE.InstancedMesh; tail: THREE.InstancedMesh; wheels: THREE.InstancedMesh; tyres: THREE.InstancedMesh; n: number }[][];
   private readonly tiers: Fleet['sets'][number];
   private readonly flats: THREE.InstancedMesh[] = [];
   private readonly under: THREE.InstancedMesh | null = null;
@@ -420,10 +424,12 @@ export class Fleet {
       const paint = new THREE.InstancedMesh(of((r) => r === 'paint'), shiny(), capacity);
       const rest = new THREE.InstancedMesh(of((r) => r !== 'paint' && r !== 'tail'), shiny(), capacity);
       const tail = new THREE.InstancedMesh(of((r) => r === 'tail'), new THREE.MeshBasicMaterial({ fog: false }), capacity);
-      const wheels = new THREE.InstancedMesh(wheelGeometry(kits[0].radius, kits[0].width, kits.length === 1 ? 16 : tier === 0 ? 24 : 12), shiny(), capacity * 4);
+      const round = wheelGeometry(kits[0].radius, kits[0].width, kits.length === 1 ? 16 : tier === 0 ? 24 : 12);
+      const wheels = new THREE.InstancedMesh(round.spun, shiny(), capacity * 4);
+      const tyres = new THREE.InstancedMesh(round.still, shiny(), capacity * 4);
       // Las piezas de un mismo auto se mueven igual: comparten la tabla de posiciones.
       rest.instanceMatrix = tail.instanceMatrix = paint.instanceMatrix;
-      return { paint, rest, tail, wheels, n: 0 };
+      return { paint, rest, tail, wheels, tyres, n: 0 };
     }));
     // Sin flatMap: el navegador del proyector es de 2018 y no lo tiene.
     this.tiers = this.sets.reduce((all, set) => all.concat(set), []);
@@ -445,7 +451,7 @@ export class Fleet {
     this.streak = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.7, 13).rotateX(-Math.PI / 2).translate(0, 0.4, -8.6), new THREE.MeshBasicMaterial({
       map: glow(), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
     }), capacity);
-    const pieces = this.tiers.reduce<THREE.InstancedMesh[]>((all, t) => all.concat(t.paint, t.rest, t.tail, t.wheels), []);
+    const pieces = this.tiers.reduce<THREE.InstancedMesh[]>((all, t) => all.concat(t.paint, t.rest, t.tail, t.wheels, t.tyres), []);
     for (const mesh of pieces.concat(this.flats, this.streak)) {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       // Los autos están repartidos por toda la pista: no hay una caja que sirva para descartarlos juntos.
@@ -484,17 +490,20 @@ export class Fleet {
       }
       const set = this.sets[model], tier = set[i === first || i === second ? 0 : set.length - 1], k = tier.n++;
       tier.paint.setMatrixAt(k, body.matrixWorld);
-      for (let w = 0; w < 4; w++) tier.wheels.setMatrixAt(k * 4 + w, wheels[w].matrixWorld);
+      for (let w = 0; w < 4; w++) {
+        tier.wheels.setMatrixAt(k * 4 + w, wheels[w].matrixWorld);
+        tier.tyres.setMatrixAt(k * 4 + w, wheels[w].parent!.matrixWorld);
+      }
       tier.paint.setColorAt(k, this.tint.set(style.paint));
       tier.tail.setColorAt(k, braking ? BRAKING : IDLE);
     }
     for (const tier of this.tiers) {
       tier.paint.count = tier.rest.count = tier.tail.count = tier.n;
-      tier.wheels.count = tier.n * 4;
+      tier.wheels.count = tier.tyres.count = tier.n * 4;
       // La pieza que este cuadro no lleva ningún auto se saca de la lista: vacía no se dibuja, pero prepararla cuesta.
-      tier.paint.visible = tier.rest.visible = tier.tail.visible = tier.wheels.visible = tier.n > 0;
+      tier.paint.visible = tier.rest.visible = tier.tail.visible = tier.wheels.visible = tier.tyres.visible = tier.n > 0;
       if (tier.n === 0) continue;
-      tier.paint.instanceMatrix.needsUpdate = tier.wheels.instanceMatrix.needsUpdate = true;
+      tier.paint.instanceMatrix.needsUpdate = tier.wheels.instanceMatrix.needsUpdate = tier.tyres.instanceMatrix.needsUpdate = true;
       for (const mesh of [tier.paint, tier.tail]) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
     this.streak.count = boosting;

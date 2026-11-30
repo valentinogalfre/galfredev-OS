@@ -44,8 +44,12 @@ function qrSvg(code: string): string {
 
 // --- La escena ---
 const canvas = document.getElementById('escena') as HTMLCanvasElement;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.get('aa') !== '0', powerPreference: 'high-performance' });
-let scale = Number(query.get('px')) || Math.min(1, window.devicePixelRatio || 1);
+// Lo que este proyector aguantó la vez pasada: así no arranca cada partida a los tirones hasta volver a bajar.
+const SHARP = 'gd.kermes.nitidez';
+let proven = ((): number => { try { return Number(localStorage.getItem(SHARP)) || 1; } catch { return 1; } })();
+// El suavizado de bordes solo se puede elegir al arrancar, y es lo primero que sobra si la pared no llegaba.
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.has('aa') ? query.get('aa') !== '0' : proven >= 1, powerPreference: 'high-performance' });
+let scale = Number(query.get('px')) || Math.min(1, window.devicePixelRatio || 1, proven);
 renderer.setPixelRatio(scale);
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.setClearColor(UNIFORMS.uFog.value);
@@ -876,6 +880,8 @@ function frame(now: number): void {
     fpsText = `${frames} cps · ${(work / Math.max(1, frames)).toFixed(1)} ms · ${renderer.info.render.calls} llamadas · ${renderer.info.render.triangles} tri · x${scale.toFixed(2)}`;
     if (showFps) fpsEl.textContent = fpsText;
     if (!query.has('px') && slow > frames * 0.5 && scale > 0.5) { scale = Math.max(0.5, scale - 0.1); renderer.setPixelRatio(scale); renderer.setSize(innerWidth, innerHeight, false); }
+    // Se anota recién con la partida andando: lo que se bajó durante la carga solo queda si hizo falta sostenerlo.
+    if (scale < proven && performance.now() > 15000) { proven = scale; try { localStorage.setItem(SHARP, String(scale)); } catch { /* sin almacenamiento */ } }
     frames = 0; slow = 0; work = 0; fpsAt = now;
   }
 }

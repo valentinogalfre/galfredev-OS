@@ -77,6 +77,7 @@ export class Session {
       input.brake = message.b;
       input.nitro = message.n;
       input.drift = message.k;
+      input.manual = message.m === true;
     } else if (message.t === 'roster') {
       this.seats = message.players;
       // Quien se fue suelta el volante: su auto no sigue doblando para siempre.

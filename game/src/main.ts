@@ -477,7 +477,7 @@ async function start(): Promise<void> {
     sinceFrame += dt;
     if (sinceFrame >= (stage === 'lobby' ? 0.5 : 0.033)) {
       sinceFrame = 0;
-      session!.stream(encodeFrame({ clock: race.clock, cars: race.cars.map((car) => ({ s: car.s, d: car.d, heading: car.yaw + car.slip, steer: car.steer - car.slip * 1.5, v: car.v, boosting: car.boosting, braking: car.braking, drifting: car.drifting, offTrack: car.offTrack, air: car.air, surge: car.surge > 0 })) }));
+      session!.stream(encodeFrame({ clock: race.clock, cars: race.cars.map((car) => ({ s: car.s, d: car.d, heading: car.yaw + car.slip, steer: car.steer - car.slip * 1.5, v: car.v, boosting: car.boosting, braking: car.braking || car.lifting, drifting: car.drifting, offTrack: car.offTrack, air: car.air, surge: car.surge > 0 })) }));
     }
     sinceTold += dt;
     if (sinceTold < 0.1 || stage === 'lobby') return;
@@ -597,7 +597,7 @@ async function start(): Promise<void> {
       }
       // Derrapando, la cola se cruza y las ruedas de adelante apuntan para el otro lado.
       mesh.rotateY(car.yaw + car.slip);
-      animate(mesh, { metres: car.s, steer: car.steer - car.slip * 1.5, speed: car.v, boosting: car.boosting, braking: car.braking, time: clock, rough: car.offTrack });
+      animate(mesh, { metres: car.s, steer: car.steer - car.slip * 1.5, speed: car.v, boosting: car.boosting, braking: car.braking || car.lifting, time: clock, rough: car.offTrack });
       // Las ruedas traseras levantan polvo o agua: más cuanto más rápido, y mucho más fuera del asfalto.
       if (dust && car.v > 12 && Math.random() < (car.offTrack ? 1 : car.v / 140)) {
         place(track, car.s - 1.9, car.d + (Math.random() < 0.5 ? -0.85 : 0.85), probe);

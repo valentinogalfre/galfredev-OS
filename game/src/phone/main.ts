@@ -68,6 +68,8 @@ function setFeel(index: number): void {
   store('giro', String(feel));
 }
 setFeel(store('giro') === '' ? 1 : Number(store('giro')));
+/** Freno manual: sin esto el auto levanta solo antes de cada curva, y nadie se come el muro por no frenar. */
+let manual = store('freno') === 'manual';
 const held = { brake: false, nitro: false, drift: false };
 /** La palanca: de -1 a 1, positivo a la izquierda como en la carrera. */
 let stick = 0;
@@ -261,7 +263,7 @@ function lobby(state: Shared): void {
         ${done ? botonImagen(state.card) : ''}
         <p class="tag title">Cómo manejás</p>
         <div class="row"><button class="quiet ${useTilt ? '' : 'on'}" id="touch">Palanca</button><button class="quiet ${useTilt ? 'on' : ''}" id="tilt">Inclinación</button></div>
-        <div class="row"><button class="quiet" id="feel">Giro: ${FEEL[feel].name}</button>${useTilt ? `<button class="quiet ${tilt.invert ? 'on' : ''}" id="invert">Invertir</button>` : ''}</div>
+        <div class="row"><button class="quiet" id="feel">Giro: ${FEEL[feel].name}</button><button class="quiet ${manual ? 'on' : ''}" id="manual">Freno: ${manual ? 'manual' : 'asistido'}</button>${useTilt ? `<button class="quiet ${tilt.invert ? 'on' : ''}" id="invert">Invertir</button>` : ''}</div>
         ${secure ? `<p>La inclinación solo anda en la página segura. <a href="${secure}" style="color:inherit">Abrirla</a>: el navegador va a avisar que el certificado es del proyector.</p>` : ''}
         ${lead && !done ? `<p class="tag title">La carrera</p><div class="stack">
           ${pick('prev', 'next', 'Pista', esc(state.track))}
@@ -292,6 +294,7 @@ function lobby(state: Shared): void {
   on('leave', leave);
   on('close', () => command({ a: 'close' }));
   on('feel', () => { setFeel((feel + 1) % FEEL.length); render(); });
+  on('manual', () => { manual = !manual; store('freno', manual ? 'manual' : 'auto'); render(); });
   on('shorter', () => command({ a: 'laps', d: -1 }));
   on('further', () => command({ a: 'laps', d: 1 }));
   on('touch', () => { store('control', 'stick'); void setTilt(false); });
@@ -444,7 +447,7 @@ setInterval(() => {
   const racing = shared && me && (shared.phase === 'countdown' || shared.phase === 'race');
   if (racing) {
     const steer = useTilt ? tilt.steer : stick;
-    if (driving()) link?.send({ t: 'in', s: Math.round(steer * 100) / 100, b: held.brake ? 1 : 0, n: held.nitro ? 1 : 0, k: held.drift ? 1 : 0 });
+    if (driving()) link?.send({ t: 'in', s: Math.round(steer * 100) / 100, b: held.brake ? 1 : 0, n: held.nitro ? 1 : 0, k: held.drift ? 1 : 0, m: manual ? 1 : 0 });
     // La velocidad y la cuenta salen de lo que se está dibujando: van parejas con la imagen.
     const car = view?.self(), clock = view?.clock() ?? 0;
     const speed = String(Math.round((car?.v ?? (mine?.speed ?? 0) / 3.6) * 3.6));

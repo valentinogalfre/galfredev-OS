@@ -76,5 +76,5 @@ export type FromRoom =
   | { t: 'host'; on: boolean }
   | { t: 'pong'; n: number }
   | { t: 'roster'; players: RosterEntry[] }
-  | { t: 'in'; id: number; s: number; b: boolean; n: boolean; k: boolean }
+  | { t: 'in'; id: number; s: number; b: boolean; n: boolean; k: boolean; m?: boolean }
   | { t: 'cmd'; id: number; d: Command | Wish };
