@@ -2,6 +2,7 @@ import { buildPads, padsOf } from './world/pads';
 import { anotar, soltar } from './historial/compartir';
 import { hex, tiempo, type Partida } from './historial/registro';
 import * as THREE from 'three';
+import { isLegacyDevice } from './wall-resolution';
 import './style.css';
 import { mountSound } from './audio';
 import { bakeLight } from './world/bake';
@@ -85,8 +86,9 @@ function keep(name: string, value: unknown): void {
 async function start(): Promise<void> {
   // El proyector arranca en su resolución real; si no llega a los cuadros, el medidor de abajo la va bajando.
   // Si este equipo ya tuvo que bajar la nitidez en esta pista, arranca ahí: no vuelve a tropezar buscándola en cada carrera.
+  const legacy = isLegacyDevice();
   const remembered = Number(recall(`nitidez.${key}`)) || Infinity;
-  const startScale = query.has('px') ? Number(query.get('px')) : Math.min(devicePixelRatio, 1.5, remembered);
+  const startScale = query.has('px') ? Number(query.get('px')) : Math.min(devicePixelRatio, legacy ? 1 : 1.5, remembered);
   // Los rótulos se pintan en texturas: la tipografía tiene que estar cargada antes.
   const [kits] = await Promise.all([loadCarKits(fine), document.fonts.load('800 64px Archivo'), document.fonts.load('500 16px "Geist Mono"')]);
 
@@ -96,7 +98,7 @@ async function start(): Promise<void> {
     THREE.ShaderChunk.colorspace_pars_fragment = THREE.ShaderChunk.colorspace_pars_fragment.replace(
       /vec4 sRGBTransferOETF[^}]*\}/, 'vec4 sRGBTransferOETF( in vec4 value ) { return vec4( sqrt( value.rgb * 1.12 ), value.a ); }');
   }
-  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view') as HTMLCanvasElement, antialias: query.get('aa') === '1', precision: query.get('prec') === 'media' ? 'mediump' : 'highp', powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view') as HTMLCanvasElement, antialias: query.get('aa') === '1', precision: query.get('prec') === 'media' || (!query.has('prec') && legacy) ? 'mediump' : 'highp', powerPreference: 'high-performance' });
   renderer.setPixelRatio(startScale);
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.toneMappingExposure = theme.exposure;

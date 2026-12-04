@@ -51,7 +51,7 @@ export function mountHud(look: HudLook): { update(state: HudState): void; show(o
       <span class="tag lap">VUELTA <b></b></span>
       <strong class="time"></strong>
     </header>
-    <ol>${look.players.map(() => '<li><span class="n"></span><i></i><b></b><span class="gap"></span><u><s></s></u></li>').join('')}</ol>
+    <ol class="${look.players.length >= 5 ? 'compacto' : ''}">${look.players.map(() => '<li><span class="n"></span><i></i><b></b><span class="gap"></span><u><s></s></u></li>').join('')}</ol>
     <p class="count"></p>`;
   document.body.appendChild(hud);
   const time = hud.querySelector('.time')!, lap = hud.querySelector('.lap b')!, count = hud.querySelector<HTMLElement>('.count')!;

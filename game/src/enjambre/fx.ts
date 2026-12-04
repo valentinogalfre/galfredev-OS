@@ -19,18 +19,22 @@ export interface Fx {
   update(dt: number): void;
 }
 
-export function buildFx(): Fx {
+export function buildFx(legacy = false): Fx {
+  const maxSparks = legacy ? 260 : MAX_SPARKS;
+  const maxRings = legacy ? 16 : MAX_RINGS;
+  const maxBolts = legacy ? 24 : MAX_BOLTS;
   const group = new THREE.Group();
 
   // --- Chispas: un solo dibujo de puntos ---
-  const sp = new Float32Array(MAX_SPARKS * 3);
-  const sv = new Float32Array(MAX_SPARKS * 3);
-  const sc = new Float32Array(MAX_SPARKS * 3);
-  const ss = new Float32Array(MAX_SPARKS);
-  const life = new Float32Array(MAX_SPARKS);
-  const span = new Float32Array(MAX_SPARKS);
-  const size = new Float32Array(MAX_SPARKS);
+  const sp = new Float32Array(maxSparks * 3);
+  const sv = new Float32Array(maxSparks * 3);
+  const sc = new Float32Array(maxSparks * 3);
+  const ss = new Float32Array(maxSparks);
+  const life = new Float32Array(maxSparks);
+  const span = new Float32Array(maxSparks);
+  const size = new Float32Array(maxSparks);
   let head = 0;
+  let dirtySparks = false;
   const sparkGeo = new THREE.BufferGeometry();
   sparkGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3).setUsage(THREE.DynamicDrawUsage));
   sparkGeo.setAttribute('aColor', new THREE.BufferAttribute(sc, 3).setUsage(THREE.DynamicDrawUsage));
@@ -67,7 +71,7 @@ export function buildFx(): Fx {
   const ringGeo = new THREE.RingGeometry(0.86, 1, 40);
   ringGeo.rotateX(-Math.PI / 2);
   const rings: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; t: number; life: number; r: number }[] = [];
-  for (let i = 0; i < MAX_RINGS; i++) {
+  for (let i = 0; i < maxRings; i++) {
     const mat = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(ringGeo, mat);
     mesh.visible = false;
@@ -80,7 +84,7 @@ export function buildFx(): Fx {
   const boltGeo = new THREE.PlaneGeometry(1, 1);
   boltGeo.rotateX(-Math.PI / 2);
   const bolts: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; t: number; life: number }[] = [];
-  for (let i = 0; i < MAX_BOLTS; i++) {
+  for (let i = 0; i < maxBolts; i++) {
     const mat = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(boltGeo, mat);
     mesh.visible = false;
@@ -93,9 +97,11 @@ export function buildFx(): Fx {
     group,
     burst(x, y, z, count, color, speed, sz = 0.5, up = 1) {
       tmp.set(color);
-      for (let i = 0; i < count; i++) {
+      const n = legacy ? Math.max(1, Math.ceil(count * 0.55)) : count;
+      dirtySparks = true;
+      for (let i = 0; i < n; i++) {
         const k = head;
-        head = (head + 1) % MAX_SPARKS;
+        head = (head + 1) % maxSparks;
         const a = Math.random() * Math.PI * 2;
         const v = speed * (0.35 + Math.random() * 0.65);
         sp[k * 3] = x;
@@ -113,7 +119,7 @@ export function buildFx(): Fx {
     },
     ring(x, z, r, color, lifeTime = 0.45) {
       const ring = rings[ringHead];
-      ringHead = (ringHead + 1) % MAX_RINGS;
+      ringHead = (ringHead + 1) % maxRings;
       ring.mesh.visible = true;
       ring.mesh.position.set(x, 0.12, z);
       ring.mat.color.set(color);
@@ -123,7 +129,7 @@ export function buildFx(): Fx {
     },
     bolt(x1, z1, x2, z2, color, width = 0.3, lifeTime = 0.16, y = 0.9) {
       const b = bolts[boltHead];
-      boltHead = (boltHead + 1) % MAX_BOLTS;
+      boltHead = (boltHead + 1) % maxBolts;
       const dx = x2 - x1;
       const dz = z2 - z1;
       b.mesh.visible = true;
@@ -144,9 +150,10 @@ export function buildFx(): Fx {
       }
     },
     update(dt) {
-      for (let k = 0; k < MAX_SPARKS; k++) {
+      let alive = 0;
+      for (let k = 0; k < maxSparks; k++) {
         if (life[k] <= 0) {
-          ss[k] = 0;
+          if (ss[k] !== 0) { ss[k] = 0; dirtySparks = true; }
           continue;
         }
         life[k] -= dt;
@@ -155,11 +162,15 @@ export function buildFx(): Fx {
         sp[k * 3 + 1] = Math.max(0.05, sp[k * 3 + 1] + sv[k * 3 + 1] * dt);
         sp[k * 3 + 2] += sv[k * 3 + 2] * dt;
         ss[k] = life[k] > 0 ? size[k] * (life[k] / span[k]) : 0;
+        alive++;
       }
-      sparkGeo.getAttribute('position').needsUpdate = true;
-      sparkGeo.getAttribute('aColor').needsUpdate = true;
-      sparkGeo.getAttribute('aSize').needsUpdate = true;
-      for (let i = 0; i < MAX_RINGS; i++) {
+      if (alive > 0 || dirtySparks) {
+        sparkGeo.getAttribute('position').needsUpdate = true;
+        sparkGeo.getAttribute('aColor').needsUpdate = true;
+        sparkGeo.getAttribute('aSize').needsUpdate = true;
+        dirtySparks = alive > 0;
+      }
+      for (let i = 0; i < maxRings; i++) {
         const r = rings[i];
         if (!r.mesh.visible) continue;
         r.t += dt;
@@ -172,7 +183,7 @@ export function buildFx(): Fx {
         r.mesh.scale.set(s, 1, s);
         r.mat.opacity = 1 - k;
       }
-      for (let i = 0; i < MAX_BOLTS; i++) {
+      for (let i = 0; i < maxBolts; i++) {
         const b = bolts[i];
         if (!b.mesh.visible) continue;
         b.t += dt;

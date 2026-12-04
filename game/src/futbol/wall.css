@@ -98,3 +98,10 @@ canvas { position: absolute; top: 0; left: 0; display: block; }
 #pausa span { color: var(--tenue); }
 #fuera { position: absolute; bottom: 2vh; left: 50%; transform: translateX(-50%); padding: 1vh 1.4vw; background: var(--cinta); color: var(--carbon); font: 800 1.3vw/1 'Archivo', sans-serif; display: none; }
 body.offline #fuera { display: block; }
+
+@media (max-width: 960px), (max-height: 560px) {
+  #marcador { height: 9.5vh; }
+  #marcador .goles { font-size: 4vh; padding: 0.4vh 1.2vw; }
+  #sala { top: 11vh; bottom: 3vh; padding: 2.5vh 2.5vw; }
+  .columna li { height: 4.5vh; }
+}

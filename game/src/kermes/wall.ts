@@ -5,6 +5,7 @@
 import './wall.css';
 import * as THREE from 'three';
 import { connect } from '../net/link';
+import { isLegacyDevice } from '../wall-resolution';
 import { avatarUrl } from './avatar.ts';
 import { Doll, Sparks, UNIFORMS, hexRgb, loadAssets, worldMaterial, type Models } from './gfx.ts';
 import { Night, TIMES } from './night.ts';
@@ -45,11 +46,12 @@ function qrSvg(code: string): string {
 // --- La escena ---
 const canvas = document.getElementById('escena') as HTMLCanvasElement;
 // Lo que este proyector aguantó la vez pasada: así no arranca cada partida a los tirones hasta volver a bajar.
+const legacy = isLegacyDevice();
 const SHARP = 'gd.kermes.nitidez';
-let proven = ((): number => { try { return Number(localStorage.getItem(SHARP)) || 1; } catch { return 1; } })();
-// El suavizado de bordes solo se puede elegir al arrancar, y es lo primero que sobra si la pared no llegaba.
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.has('aa') ? query.get('aa') !== '0' : proven >= 1, powerPreference: 'high-performance' });
-let scale = Number(query.get('px')) || Math.min(1, window.devicePixelRatio || 1, proven);
+let proven = ((): number => { try { return Number(localStorage.getItem(SHARP)) || (legacy ? 0.85 : 1); } catch { return legacy ? 0.85 : 1; } })();
+// El suavizado de bordes solo se puede elegir al arrancar, y en GPUs chicas cuadruplica el consumo del framebuffer.
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.has('aa') ? query.get('aa') !== '0' : (!legacy && proven >= 1), precision: legacy ? 'mediump' : 'highp', powerPreference: 'high-performance' });
+let scale = Number(query.get('px')) || Math.min(legacy ? 0.85 : 1, window.devicePixelRatio || 1, proven);
 renderer.setPixelRatio(scale);
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.setClearColor(UNIFORMS.uFog.value);
@@ -148,7 +150,8 @@ const lastMine = new Map<number, string>();
 function broadcast(force = false): void {
   const now = performance.now();
   if (leadGoneAt && now - leadGoneAt > LEAD_WAIT) passLead();
-  if (!force && now - lastAllAt < 120) return;
+  const minGap = slots.size >= 5 ? 160 : 120;
+  if (!force && now - lastAllAt < minGap) return;
   const sh = makeShared();
   const wire = toWire(sh);
   const text = JSON.stringify(wire);
@@ -443,9 +446,11 @@ const bits: Bit[] = [];
 const tmp = new THREE.Vector3();
 let shake = 0;
 
+const MAX_BITS = legacy ? 180 : 420;
 function burst(x: number, y: number, z: number, n: number, hex: number, speed: number, life: number, paper = false): void {
   const [r, g, b] = hexRgb(hex);
-  for (let i = 0; i < n && bits.length < 420; i++) {
+  const count = legacy ? Math.ceil(n * 0.6) : n;
+  for (let i = 0; i < count && bits.length < MAX_BITS; i++) {
     const a = Math.random() * TAU;
     const up = Math.random();
     const v = speed * (0.4 + Math.random() * 0.6);
@@ -551,7 +556,8 @@ function face(look: Look, mood: 'normal' | 'festejo' | 'bronca' = 'normal'): str
 
 function seatRow(sh: Shared): string {
   const playing = sh.phase === 'play' || sh.phase === 'ensayo';
-  return `<div class="mesa">${sh.seats.map((s) => {
+  const compact = sh.seats.length >= 5 ? ' compacta' : '';
+  return `<div class="mesa${compact}">${sh.seats.map((s) => {
     const cls = ['silla', s.ready && (sh.phase === 'bet') ? 'listo' : '', playing && !s.alive ? 'fuera' : '', s.on ? '' : 'off', sh.picker === s.id || sh.chooser === s.id ? 'elige' : ''].join(' ');
     return `<div class="${cls}" style="--c:${rgbCss(COLORS[s.look.color])}"><img src="${face(s.look, playing && !s.alive ? 'bronca' : 'normal')}" alt=""><div class="nom">${esc(s.name)}</div>`
       + `<div class="fic"><b>${s.chips}</b>fichas${s.held ? ` · ${s.held} ★` : ''}</div>${playing && sh.game !== 'chocadores' && sh.game !== 'sillas' ? `<div class="pts">${s.score}</div>` : ''}</div>`;
@@ -886,7 +892,7 @@ function frame(now: number): void {
   }
 }
 
-loadAssets().then((m) => {
+loadAssets(renderer.capabilities.maxTextureSize, legacy).then((m) => {
   buildWorld(m);
   if (demo) {
     settings.bots = Math.max(2, Math.min(8, Number(query.get('n')) || 4));

@@ -1,3 +1,4 @@
+import { isLegacyDevice } from '../wall-resolution';
 import './wall.css';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
@@ -252,9 +253,11 @@ const qrCode = qrSvg(hash.get('qr') ?? '');
 
 let view = { scale: 1, cx: 0, cy: 0, dpr: 1, w: 0, h: 0 };
 
+const legacy = isLegacyDevice();
 function layout(): void {
   const w = window.innerWidth, h = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2, 1920 / Math.max(1, w));
+  const maxW = legacy ? 1280 : 1920;
+  const dpr = Math.min(window.devicePixelRatio || 1, legacy ? 1.5 : 2, maxW / Math.max(1, w));
   canvas.width = back.width = Math.round(w * dpr);
   canvas.height = back.height = Math.round(h * dpr);
   canvas.style.width = `${w}px`;
