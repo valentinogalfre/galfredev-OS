@@ -474,8 +474,9 @@ const fichas: Ficha[] = [];
 function renderTeam(): void {
   if (!sim) return;
   while (fichas.length > sim.players.length) team.removeChild(fichas.pop()!.root);
-  // De a tres o cuatro las fichas se achican: lo que no se mira en plena pelea se va.
-  team.classList.toggle('compacto', sim.players.length >= 3);
+  // De a dos o más las fichas pasan a tira compacta para dejar libre la arena.
+  const compact = sim.players.length >= 2;
+  team.classList.toggle('compacto', compact);
   sim.players.forEach((p, i) => {
     let f = fichas[i];
     if (!f || f.owner !== p.id) {
@@ -495,8 +496,8 @@ function renderTeam(): void {
     const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
     f.hp.style.width = `${pct}%`;
     f.ghost.style.width = `${pct}%`;
-    f.hpNum.textContent = p.downed ? 'CAÍDO' : `${Math.ceil(p.hp)} / ${p.maxHp}`;
-    f.kills.textContent = `${p.kills} bajas`;
+    f.hpNum.textContent = p.downed ? 'CAÍDO' : (compact ? `${Math.ceil(p.hp)}/${p.maxHp}` : `${Math.ceil(p.hp)} / ${p.maxHp}`);
+    f.kills.textContent = compact ? `${p.kills}` : `${p.kills} bajas`;
     f.ult.style.width = `${Math.round(p.ult * 100)}%`;
     if (p.hp < f.lastHp - 0.5) {
       f.root.classList.remove('golpe');
