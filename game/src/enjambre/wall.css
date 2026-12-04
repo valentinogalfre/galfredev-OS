@@ -87,32 +87,34 @@ h1 { font: 800 var(--f8)/1 var(--titulo); letter-spacing: -.02em; margin-bottom:
 .meta { position: fixed; top: 64px; left: 20px; width: 220px; z-index: 4; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); }
 .meta div { height: 5px; margin-top: 8px; background: var(--velo); border: 1px solid var(--linea); }
 .meta i { display: block; height: 100%; background: var(--hueso); }
-.equipo { position: fixed; left: 20px; bottom: 20px; display: flex; z-index: 4; }
-.ficha { position: relative; width: 236px; margin-right: 12px; padding: 12px 12px 8px; background: linear-gradient(180deg, var(--velo), var(--velo)); border: 1px solid var(--linea); border-top: 2px solid var(--c); transition: opacity .25s, border-color .25s; animation: ficha-in .45s cubic-bezier(.2, .9, .3, 1.2) both; }
+.equipo { position: fixed; left: 12px; right: 180px; bottom: 12px; display: flex; align-items: flex-end; pointer-events: none; z-index: 4; }
+.ficha { position: relative; flex: 0 1 204px; min-width: 0; margin-right: 8px; padding: 8px 8px 4px; background: var(--velo-medio); border: 1px solid var(--linea); border-top: 2px solid var(--c); transition: opacity .25s, border-color .25s; animation: ficha-in .45s cubic-bezier(.2, .9, .3, 1.2) both; }
+.ficha:last-child { margin-right: 0; }
 .ficha.caido { opacity: .55; border-top-color: var(--peligro); }
 .ficha.golpe { animation: golpe .25s ease-out; }
 .ficha.poca { box-shadow: inset 0 0 0 1px var(--peligro); animation: poca .7s ease-in-out infinite alternate; }
-.ficha .nombre { font: 800 var(--f4)/1 var(--titulo); text-transform: uppercase; display: flex; justify-content: space-between; align-items: baseline; }
+.ficha .nombre { font: 800 var(--f3)/1 var(--titulo); text-transform: uppercase; display: flex; justify-content: space-between; align-items: baseline; }
+.ficha .nombre span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ficha .nombre em { margin-left: 8px; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .1em; font-style: normal; color: var(--c); }
-.ficha .nombre small { font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .08em; color: var(--tenue); }
-.ficha .vida { position: relative; height: 16px; margin: 8px 0 2px; background: var(--peligro-fondo); border: 1px solid var(--linea); overflow: hidden; }
+.ficha .nombre small { flex-shrink: 0; margin-left: 4px; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .08em; color: var(--tenue); }
+.ficha .vida { position: relative; height: 14px; margin: 4px 0 2px; background: var(--peligro-fondo); border: 1px solid var(--linea); overflow: hidden; }
 .ficha .vida i, .ficha .vida u { position: absolute; left: 0; top: 0; bottom: 0; display: block; }
 /* La barra clara de atrás tarda en bajar: muestra cuánto acabás de perder. */
 .ficha .vida u { background: var(--hueso); transition: width .7s .25s ease-out; }
 .ficha .vida i { background: linear-gradient(180deg, var(--ok), var(--ok-sombra)); transition: width .12s linear; box-shadow: inset 0 -4px 0 var(--sombra); }
 .ficha.poca .vida i { background: linear-gradient(180deg, var(--peligro), var(--peligro-sombra)); }
-.ficha .vida b { position: absolute; left: 0; right: 0; top: 0; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .08em; text-align: center; color: var(--blanco); text-shadow: 0 1px 0 var(--velo); }
-.ficha .ulti { height: 4px; margin-bottom: 8px; background: var(--carbon3); overflow: hidden; }
+.ficha .vida b { position: absolute; left: 0; right: 0; top: 0; font: 500 var(--f2)/1 var(--rotulo); line-height: 14px; letter-spacing: .06em; text-align: center; color: var(--blanco); text-shadow: 0 1px 0 var(--velo); }
+.ficha .ulti { height: 4px; margin-bottom: 4px; background: var(--carbon3); overflow: hidden; }
 .ficha .ulti i { display: block; height: 100%; background: var(--cinta); transition: width .25s ease-out; }
 .ficha.lista .ulti i { background: var(--blanco); animation: lista .45s ease-in-out infinite alternate; }
-.ficha .stats { display: flex; justify-content: space-between; margin-bottom: 8px; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .06em; color: var(--tenue); }
+.ficha .stats { display: flex; justify-content: space-between; margin-bottom: 4px; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .06em; color: var(--tenue); }
 .ficha .stats b { color: var(--hueso); }
-.ficha .skills { display: flex; flex-wrap: wrap; min-height: 26px; }
-.ficha .sk { position: relative; width: 30px; height: 26px; margin: 0 4px 0 0; padding-top: 12px; box-sizing: border-box; font: 800 var(--f3)/1 var(--titulo); text-align: center; color: var(--carbon); background: var(--k); }
-.ficha .sk b { position: absolute; left: 0; right: 0; top: 2px; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .06em; opacity: .75; }
+.ficha .skills { display: flex; flex-wrap: wrap; min-height: 20px; }
+.ficha .sk { position: relative; width: 24px; height: 20px; margin: 0 4px 0 0; padding-top: 0; line-height: 20px; box-sizing: border-box; font: 800 var(--f2)/1 var(--titulo); text-align: center; color: var(--carbon); background: var(--k); }
+.ficha .sk b { position: absolute; left: 0; right: 0; top: 1px; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .04em; opacity: .75; display: none; }
 .ficha .sk.evo { box-shadow: 0 0 0 2px var(--hueso); }
 .ficha .sk.contrato::after { content: ''; position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; background: var(--cinta); border: 1px solid var(--carbon); transform: rotate(45deg); }
-.ficha .sk.obj { padding-top: 0; line-height: 26px; font-size: var(--f2); background: var(--carbon3); color: var(--hueso); }
+.ficha .sk.obj { padding-top: 0; line-height: 20px; font-size: var(--f2); background: var(--carbon3); color: var(--hueso); }
 .ficha .sk.nueva { animation: sk-in .7s cubic-bezier(.2, .9, .3, 1.4) both; }
 @keyframes ficha-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 @keyframes golpe { 0% { transform: translateX(-5px); background: var(--peligro-fondo); } 40% { transform: translateX(4px); } 100% { transform: none; } }
@@ -129,7 +131,7 @@ h1 { font: 800 var(--f8)/1 var(--titulo); letter-spacing: -.02em; margin-bottom:
 .carta:nth-child(3) { animation-delay: .16s; }
 .carta.r3 { box-shadow: 0 0 18px var(--r3-brillo); }
 @keyframes carta-in { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
-.mapa { position: fixed; right: 20px; bottom: 20px; width: 264px; height: 168px; background: var(--velo); border: 1px solid var(--linea); z-index: 4; }
+.mapa { position: fixed; right: 12px; bottom: 12px; width: 156px; height: 100px; background: var(--velo-medio); border: 1px solid var(--linea); pointer-events: none; z-index: 4; }
 .mapa canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .aviso { position: fixed; top: 22%; left: 0; right: 0; text-align: center; z-index: 5; pointer-events: none; }
 .aviso b { display: inline-block; padding: 12px 24px; background: var(--cinta); color: var(--carbon); font: 800 var(--f7)/1 var(--titulo); letter-spacing: .02em; text-transform: uppercase; }
@@ -157,13 +159,29 @@ h1 { font: 800 var(--f8)/1 var(--titulo); letter-spacing: -.02em; margin-bottom:
 .boss i { box-shadow: 0 0 14px var(--peligro); }
 .xp i { transition: width .25s ease-out; box-shadow: 0 0 10px var(--cinta); }
 
-/* De a tres o cuatro: fichas angostas, sin la fila de números. */
-.equipo.compacto .ficha { width: 168px; margin-right: 8px; padding: 8px 8px 4px; }
-.equipo.compacto .ficha .nombre { font-size: var(--f3); }
+/* Varios jugadores: tira baja y angosta para dejar libre el campo de juego. */
+.equipo.compacto .ficha { flex: 1 1 0; max-width: 152px; margin-right: 4px; padding: 4px 8px; }
+.equipo.compacto .ficha:last-child { margin-right: 0; }
+.equipo.compacto .ficha .nombre { font-size: var(--f2); }
 .equipo.compacto .ficha .nombre em, .equipo.compacto .ficha .stats { display: none; }
-.equipo.compacto .ficha .vida { height: 14px; margin: 4px 0 2px; }
-.equipo.compacto .ficha .vida b { line-height: 14px; }
+.equipo.compacto .ficha .vida { height: 12px; margin: 4px 0 2px; }
+.equipo.compacto .ficha .vida b { line-height: 12px; }
 .equipo.compacto .ficha .ulti { margin-bottom: 4px; }
-.equipo.compacto .ficha .sk { width: 22px; height: 20px; margin-right: 2px; font-size: var(--f2); }
-.equipo.compacto .ficha .sk b { display: none; }
-.equipo.compacto .ficha .sk { padding-top: 0; line-height: 20px; }
+.equipo.compacto .ficha .skills { min-height: 4px; }
+.equipo.compacto .ficha .sk { width: 12px; height: 4px; margin: 0 2px 0 0; padding-top: 0; overflow: hidden; color: transparent; }
+.equipo.compacto .ficha .sk b, .equipo.compacto .ficha .sk.contrato::after, .equipo.compacto .ficha .sk.obj { display: none; }
+
+/* Pantallas con densidad alta (ej. FIKA P8 720p a 240 dpi = 853x480 CSS): HUD aún más liviano. */
+@media (max-width: 960px), (max-height: 560px) {
+  .hud { top: 12px; left: 12px; right: 12px; }
+  .pill { padding: 4px 12px; font-size: var(--f3); }
+  .pill small { margin-left: 8px; }
+  .meta { top: 44px; left: 12px; width: 168px; }
+  .meta div { margin-top: 4px; }
+  .boss { top: 44px; width: 44vw; margin-left: -22vw; }
+  .boss span { font-size: var(--f4); }
+  .boss div { height: 8px; margin-top: 4px; }
+  .fps { right: 12px; top: 44px; }
+  .equipo { right: 148px; }
+  .mapa { width: 124px; height: 80px; }
+}
