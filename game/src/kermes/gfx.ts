@@ -16,32 +16,65 @@ export const UNIFORMS = {
   uTime: { value: 0 },
   /** Cuánto se apaga el mundo (cuando un cartel pide atención). */
   uDim: { value: 1 },
-  uFog: { value: new THREE.Color(0x0b0d16) },
+  uFog: { value: new THREE.Color(0x1b2038) },
 };
 
-export async function loadAssets(): Promise<Models> {
-  const [gltf, atlas] = await Promise.all([new GLTFLoader().loadAsync(modelsUrl), new THREE.TextureLoader().loadAsync(atlasUrl)]);
-  atlas.flipY = false;
-  atlas.colorSpace = THREE.NoColorSpace;
-  atlas.generateMipmaps = true;
-  atlas.minFilter = THREE.LinearMipmapLinearFilter;
-  atlas.anisotropy = 2;
-  UNIFORMS.uAtlas.value = atlas;
+function fitAtlas(tex: THREE.Texture, maxTex: number, legacy: boolean): THREE.Texture {
+  const img = tex.image as HTMLImageElement | undefined;
+  const cap = legacy ? Math.min(maxTex, 1024) : maxTex;
+  if (img && (img.width > cap || img.height > cap)) {
+    const c = document.createElement('canvas');
+    c.width = Math.min(img.width, cap);
+    c.height = Math.min(img.height, cap);
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      tex.dispose();
+      const small = new THREE.CanvasTexture(c);
+      small.flipY = false;
+      small.colorSpace = THREE.NoColorSpace;
+      small.generateMipmaps = false;
+      small.minFilter = THREE.LinearFilter;
+      small.magFilter = THREE.LinearFilter;
+      small.needsUpdate = true;
+      return small;
+    }
+  }
+  tex.flipY = false;
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.generateMipmaps = !legacy;
+  tex.minFilter = legacy ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter;
+  tex.anisotropy = legacy ? 1 : 2;
+  return tex;
+}
+
+export async function loadAssets(maxTex = 2048, legacy = false): Promise<Models> {
+  const [gltf, rawAtlas] = await Promise.all([new GLTFLoader().loadAsync(modelsUrl), new THREE.TextureLoader().loadAsync(atlasUrl)]);
+  UNIFORMS.uAtlas.value = fitAtlas(rawAtlas, maxTex, legacy);
   const geo: Models = {};
   gltf.scene.traverse((node) => {
     const mesh = node as THREE.Mesh;
     if (!mesh.isMesh) return;
     const g = mesh.geometry;
     const color = g.getAttribute('_col');
-    if (color) { g.setAttribute('aColor', color); g.deleteAttribute('_col'); }
+    if (color) {
+      g.setAttribute('aColor', color);
+      g.deleteAttribute('_col');
+    } else if (!g.getAttribute('aColor')) {
+      const n = g.getAttribute('position').count;
+      const white = new Float32Array(n * 4);
+      white.fill(1);
+      g.setAttribute('aColor', new THREE.BufferAttribute(white, 4));
+    }
     geo[mesh.name] = g;
   });
   return geo;
 }
 
 const FOG = /* glsl */ `
-  float fogK = clamp((vDepth - 34.0) / 70.0, 0.0, 0.92);
-  gl_FragColor = vec4(mix(c * uDim, uFog, fogK), 1.0);
+  vec3 lit = sqrt(max(c * uDim, vec3(0.0)) * 1.08);
+  float fogK = clamp((vDepth - 42.0) / 88.0, 0.0, 0.78);
+  gl_FragColor = vec4(mix(lit, uFog, fogK), 1.0);
 `;
 
 /** El material del mundo. `team` es el color con que se pinta lo que el modelo marcó como del jugador. */
@@ -70,7 +103,8 @@ export function worldMaterial(team = 0xffffff): THREE.ShaderMaterial {
       varying vec3 vColor;
       varying float vDepth;
       void main() {
-        vec3 c = texture2D(uAtlas, vUv).rgb * vColor * 1.25 + uGlow;
+        vec3 tex = texture2D(uAtlas, vUv).rgb;
+        vec3 c = tex * (vColor * 1.45 + vec3(0.22, 0.19, 0.16)) + uGlow;
         ${FOG}
       }`,
   });
@@ -235,7 +269,7 @@ function dollMaterial(): THREE.ShaderMaterial {
           if (f.a < 0.4) discard;
           c = f.rgb;
         } else {
-          c = texture2D(uAtlas, vUv).rgb * vColor * 1.25 + uFlash;
+          c = texture2D(uAtlas, vUv).rgb * (vColor * 1.45 + vec3(0.24, 0.21, 0.18)) + uFlash;
         }
         ${FOG}
       }`,

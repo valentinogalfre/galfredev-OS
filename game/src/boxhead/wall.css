@@ -77,3 +77,19 @@ h1 { font: 800 46px/1 'Archivo', sans-serif; letter-spacing: -.02em; margin-bott
 }
 .podium-row.first { background: rgba(228, 163, 43, .16); border-color: var(--cinta); }
 .podium-left { display: flex; align-items: center; }
+
+@media (max-width: 960px), (max-height: 560px) {
+  .hud { top: 8px; left: 12px; right: 12px; }
+  .pill { padding: 5px 10px; font-size: 13px; }
+  .pill small { font-size: 11px; margin-left: 6px; }
+  .card { padding: 16px 20px; }
+  .col-main { padding-right: 16px; }
+  .col-qr { width: 176px; padding-left: 16px; }
+  h1 { font-size: 32px; margin-bottom: 4px; }
+  .sub { font-size: 13px; margin-bottom: 10px; }
+  .chip, .seat { padding: 5px 10px; font-size: 12px; margin: 0 6px 6px 0; }
+  .qr-box { width: 136px; height: 136px; padding: 6px; margin-bottom: 8px; }
+  .banner { font-size: 52px; }
+  .banner small { font-size: 14px; padding: 6px 12px; }
+  .podium-row { padding: 7px 12px; margin-bottom: 5px; font-size: 14px; }
+}

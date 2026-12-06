@@ -1,5 +1,5 @@
 import './wall.css';
-import { fitArcade } from '../wall-resolution';
+import { fitArcade, isLegacyDevice } from '../wall-resolution';
 import { mascot } from './mascot';
 import { skyline } from './landscape';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
@@ -52,7 +52,7 @@ function qrSvg(code: string): string {
 
 // --- DOM ---
 const canvas = document.getElementById('escena') as HTMLCanvasElement;
-fitArcade(canvas);
+const arcade = fitArcade(canvas, 'gravedad');
 const ctx = canvas.getContext('2d')!;
 
 const hud = document.createElement('div');
@@ -99,7 +99,8 @@ let roundPause = 0;
 let shake = 0;
 
 // Partículas y ondas en pool fijo (cero allocs en el loop).
-const MAX_PART = 120;
+const legacy = isLegacyDevice();
+const MAX_PART = legacy ? 55 : 120;
 const partX = new Float32Array(MAX_PART);
 const partY = new Float32Array(MAX_PART);
 const partVx = new Float32Array(MAX_PART);
@@ -108,7 +109,7 @@ const partLife = new Float32Array(MAX_PART);
 const partColor: string[] = new Array(MAX_PART).fill('#fff');
 let partHead = 0;
 
-const MAX_WAVE = 16;
+const MAX_WAVE = legacy ? 8 : 16;
 const waveX = new Float32Array(MAX_WAVE);
 const waveY = new Float32Array(MAX_WAVE);
 const waveR = new Float32Array(MAX_WAVE);
@@ -456,16 +457,21 @@ function renderOverlay(): void {
 // --- Dibujo 2D liviano (60 FPS en Fika P8) ---
 let lastHud = '';
 let bgTime = 0;
+let bgGradMap = '';
+let bgGrad: CanvasGradient | null = null;
 function draw(dt: number): void {
   const pixelScale = canvas.width/1280; ctx.setTransform(pixelScale,0,0,pixelScale,0,0);
   bgTime += dt;
   const theme = MAPS.find((m) => m.id === mapId) || MAPS[0];
 
-  // Fondo degradado + grilla en paralaje liviana (sin shadowBlur).
-  const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-  grad.addColorStop(0, theme.bgTop);
-  grad.addColorStop(1, theme.bgBot);
-  ctx.fillStyle = grad;
+  // Fondo degradado cacheado por mapa + grilla en paralaje liviana (sin shadowBlur).
+  if (!bgGrad || bgGradMap !== theme.id) {
+    bgGrad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    bgGrad.addColorStop(0, theme.bgTop);
+    bgGrad.addColorStop(1, theme.bgBot);
+    bgGradMap = theme.id;
+  }
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
   const cam = sim ? sim.camX : bgTime * 110;
@@ -1105,6 +1111,7 @@ function loop(ts: number): void {
     }
   }
 
+  if (phase === 'play' && sim) arcade.tick(ts); else arcade.rest();
   draw(dt);
   requestAnimationFrame(loop);
 }

@@ -23,8 +23,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--k-noch
 .focos span.on { background: var(--k-foco); box-shadow: 0 0 8px var(--k-foco); }
 
 /* Abajo: una ficha por jugador. */
-.mesa { position: absolute; left: 32px; right: 32px; bottom: 24px; display: flex; justify-content: center; }
+.mesa { position: absolute; left: 32px; right: 32px; bottom: 16px; display: flex; justify-content: center; }
 .silla { position: relative; flex: 1; max-width: 176px; margin: 0 4px; padding: 8px 8px 8px 60px; background: var(--k-velo); border-top: 4px solid var(--c); min-height: 44px; box-sizing: border-box; transition: transform var(--t2) var(--salto); }
+.mesa.compacta { left: 16px; right: 16px; bottom: 12px; }
+.mesa.compacta .silla { max-width: 152px; margin: 0 2px; padding: 4px 8px 4px 44px; min-height: 36px; border-top-width: 2px; }
+.mesa.compacta .silla img { width: 36px; height: 36px; left: 4px; }
+.mesa.compacta .silla .nom { font-size: var(--f2); }
+.mesa.compacta .silla .fic { margin-top: 2px; }
+.mesa.compacta .silla .fic b, .mesa.compacta .silla .pts { font-size: var(--f4); }
 .silla img { position: absolute; left: 4px; bottom: 0; width: 52px; height: 52px; }
 .silla .nom { font: 700 var(--f3)/1 var(--titulo); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .silla .fic { margin-top: 4px; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .08em; color: var(--tenue); }

@@ -1,5 +1,5 @@
 import './wall.css';
-import { fitArcade } from '../wall-resolution';
+import { fitArcade, isLegacyDevice } from '../wall-resolution';
 import { finishFloor } from './arena-finish';
 import { capsule, drawDrop } from './drop-pod';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
@@ -53,7 +53,7 @@ function qrSvg(code: string): string {
 
 // --- Canvas principal + capa cacheada de piso y sangre persistente (0 costo por frame) ---
 const canvas = document.getElementById('arena') as HTMLCanvasElement;
-fitArcade(canvas);
+const arcade = fitArcade(canvas, 'horda', () => { if (sim) bakeFloor(); });
 const ctx = canvas.getContext('2d')!;
 
 const floorCanvas = document.createElement('canvas');
@@ -94,7 +94,8 @@ const slots = new Map<number, Slot>();
 let sim: BoxheadSim | null = null;
 
 // Pools fijos de humo cuadrado, flashes y textos flotantes (cero GC en Fika P8).
-const MAX_SMOKE = 90;
+const legacy = isLegacyDevice();
+const MAX_SMOKE = legacy ? 45 : 90;
 const smX = new Float32Array(MAX_SMOKE);
 const smY = new Float32Array(MAX_SMOKE);
 const smVx = new Float32Array(MAX_SMOKE);
@@ -104,7 +105,7 @@ const smLife = new Float32Array(MAX_SMOKE);
 const smColor: string[] = new Array(MAX_SMOKE).fill('#ff9933');
 let smHead = 0;
 
-const MAX_FLOAT = 20;
+const MAX_FLOAT = legacy ? 12 : 20;
 const flX = new Float32Array(MAX_FLOAT);
 const flY = new Float32Array(MAX_FLOAT);
 const flLife = new Float32Array(MAX_FLOAT);
@@ -1092,6 +1093,7 @@ function loop(ts: number): void {
     }
   }
 
+  if (phase === 'play' && sim) arcade.tick(ts); else arcade.rest();
   draw(dt);
   requestAnimationFrame(loop);
 }

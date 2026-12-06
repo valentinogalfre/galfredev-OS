@@ -3,6 +3,7 @@ import './wall.css';
 import * as THREE from 'three';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
+import { isLegacyDevice } from '../wall-resolution';
 import { EnjambreSim, KINDS, REBOOT, MAX_ENEMIES, MAX_FOE_SHOTS, MAX_GEMS, MAX_HAZARDS, MAX_MINES, MAX_SHOTS, VIEW_HH, VIEW_HW, type EnemyKind, type Player, type PlayerSeed, type SimEvent } from './sim';
 import {
   BOSSES, DEFAULT_SETTINGS, DIFFICULTIES, GEM_TIERS, HEROES, INCIDENTS, MAX_PLAYERS, PLAYER_COLORS, RARITIES, SECTORS, SKILLS, cardText, gemTier,
@@ -48,11 +49,12 @@ function qrSvg(code: string): string {
 // --- La escena ---
 const canvas = document.getElementById('escena') as HTMLCanvasElement;
 // Lo que este proyector aguantó la vez pasada: así no arranca cada partida a los tirones hasta volver a bajar.
+const legacy = isLegacyDevice();
 const SHARP = 'gd.enjambre.nitidez';
-let proven = ((): number => { try { return Number(localStorage.getItem(SHARP)) || 1; } catch { return 1; } })();
-// El suavizado de bordes solo se puede elegir al arrancar, y es lo primero que sobra si la pared no llegaba.
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.has('aa') ? query.get('aa') !== '0' : proven >= 1, powerPreference: 'high-performance' });
-let scale = Number(query.get('px')) || Math.min(1, window.devicePixelRatio || 1, proven);
+let proven = ((): number => { try { return Number(localStorage.getItem(SHARP)) || (legacy ? 0.85 : 1); } catch { return legacy ? 0.85 : 1; } })();
+// El suavizado de bordes solo se puede elegir al arrancar, y en GPUs chicas cuadruplica el consumo del framebuffer.
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.has('aa') ? query.get('aa') !== '0' : (!legacy && proven >= 1), precision: legacy ? 'mediump' : 'highp', powerPreference: 'high-performance' });
+let scale = Number(query.get('px')) || Math.min(legacy ? 0.85 : 1, window.devicePixelRatio || 1, proven);
 renderer.setPixelRatio(scale);
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.setClearColor(0x08080a);
@@ -263,7 +265,7 @@ const GEM_SIZE = [0.7, 0.95, 1.25, 1.6];
 const HEAL_RGB = [1, 0.3, 0.38];
 const world = new THREE.Group();
 scene.add(world);
-const fx = buildFx();
+const fx = buildFx(legacy);
 scene.add(fx.group);
 const glowGeo = new THREE.OctahedronGeometry(0.5, 0);
 const MAX_SPARKS = 64;
@@ -1062,15 +1064,15 @@ function loop(now: number): void {
   }
   renderer.render(scene, camera);
 
-  // Si el proyector no llega a 30 cuadros, se dibuja con menos puntos.
+  // Si el proyector no llega a 45 cuadros, se dibuja con menos puntos.
   frames++;
   if (now - since >= 2000) {
     const fps = (frames * 1000) / (now - since);
     fpsBox.style.display = showFps || settings.fps ? '' : 'none';
     if (showFps || settings.fps) fpsBox.textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)}k tri · x${scale}`;
-    slow = fps < 27 ? slow + 1 : 0;
-    if (!query.has('px') && slow >= 3 && scale > 0.5) {
-      scale = Math.max(0.5, scale - 0.25);
+    slow = fps < 45 ? slow + 1 : 0;
+    if (!query.has('px') && slow >= 2 && scale > 0.5) {
+      scale = Math.max(0.5, scale - 0.15);
       renderer.setPixelRatio(scale);
       slow = 0;
     }

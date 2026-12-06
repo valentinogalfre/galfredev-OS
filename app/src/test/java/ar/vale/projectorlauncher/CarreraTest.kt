@@ -389,6 +389,21 @@ class CarreraTest {
     }
 
     @Test
+    fun `pipe - reemplaza palancas repetidas del mismo jugador sin perder toques de boton`() {
+        val pipe = Pipe(limit = 16)
+        assertTrue(pipe.send("""{"t":"in","id":1,"s":0.1,"x":0.1,"y":0,"b":false,"n":false,"k":false,"m":false}"""))
+        assertTrue(pipe.send("""{"t":"in","id":1,"s":0.5,"x":0.5,"y":0,"b":false,"n":false,"k":false,"m":false}"""))
+        assertTrue(pipe.send("""{"t":"in","id":2,"s":-0.2,"x":-0.2,"y":0,"b":false,"n":false,"k":false,"m":false}"""))
+        assertTrue(pipe.send("""{"t":"in","id":1,"s":0.5,"x":0.5,"y":0,"b":true,"n":false,"k":false,"m":false}"""))
+        val drained = org.json.JSONArray(pipe.drain()!!)
+        assertEquals(3, drained.length())
+        assertEquals(0.5, drained.getJSONObject(0).getDouble("x"), 1e-6)
+        assertFalse(drained.getJSONObject(0).getBoolean("b"))
+        assertEquals(2, drained.getJSONObject(1).getInt("id"))
+        assertTrue(drained.getJSONObject(2).getBoolean("b"))
+    }
+
+    @Test
     fun `sala - un volante no puede inundar a la pared`() {
         val room = carrera.open()
         val wall = wall(room)
