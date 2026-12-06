@@ -53,7 +53,7 @@ function qrSvg(code: string): string {
 
 // --- Canvas principal + capa cacheada de piso y sangre persistente (0 costo por frame) ---
 const canvas = document.getElementById('arena') as HTMLCanvasElement;
-fitArcade(canvas);
+const arcade = fitArcade(canvas, 'horda', () => { if (sim) bakeFloor(); });
 const ctx = canvas.getContext('2d')!;
 
 const floorCanvas = document.createElement('canvas');
@@ -1093,6 +1093,7 @@ function loop(ts: number): void {
     }
   }
 
+  if (phase === 'play' && sim) arcade.tick(ts); else arcade.rest();
   draw(dt);
   requestAnimationFrame(loop);
 }

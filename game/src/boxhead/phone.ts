@@ -84,17 +84,16 @@ function cmd(d: Command): void {
   link.send({ t: 'cmd', d });
 }
 
+// Lo mismo que ya se mandó no se repite: con varios celulares, la sala recibe sólo los cambios y un latido.
+let sentInput = '', sentAt = 0;
 function sendInput(): void {
   if (!shared || shared.phase !== 'play') return;
-  link.send({
-    t: 'in',
-    s: 0,
-    x: Math.round(joyX * 100) / 100,
-    y: Math.round(joyY * 100) / 100,
-    b: alting ? 1 : 0,
-    n: dashing ? 1 : 0,
-    k: firing ? 1 : 0,
-  });
+  const x = Math.round(joyX * 100) / 100, y = Math.round(joyY * 100) / 100;
+  const b = alting ? 1 : 0, n = dashing ? 1 : 0, k = firing ? 1 : 0;
+  const text = `${x},${y},${b},${n},${k}`, now = Date.now();
+  if (text === sentInput && now - sentAt < 240) return;
+  sentInput = text; sentAt = now;
+  link.send({ t: 'in', s: 0, x, y, b, n, k });
 }
 
 setInterval(() => {

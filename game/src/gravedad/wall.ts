@@ -52,7 +52,7 @@ function qrSvg(code: string): string {
 
 // --- DOM ---
 const canvas = document.getElementById('escena') as HTMLCanvasElement;
-fitArcade(canvas);
+const arcade = fitArcade(canvas, 'gravedad');
 const ctx = canvas.getContext('2d')!;
 
 const hud = document.createElement('div');
@@ -1111,6 +1111,7 @@ function loop(ts: number): void {
     }
   }
 
+  if (phase === 'play' && sim) arcade.tick(ts); else arcade.rest();
   draw(dt);
   requestAnimationFrame(loop);
 }
