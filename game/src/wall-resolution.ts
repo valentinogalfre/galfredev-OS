@@ -29,7 +29,7 @@ export class FrameGovernor {
   private readonly floor: number;
   private readonly patience: number;
 
-  constructor(step = 0, floor = 26, patience = 3) {
+  constructor(step = 0, floor = 45, patience = 3) {
     this.floor = floor; this.patience = patience;
     this.step = Math.max(0, Math.min(SHARP_STEPS.length - 1, Math.floor(step) || 0));
   }

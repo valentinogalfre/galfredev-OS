@@ -33,3 +33,8 @@ test('un tirón corto o una pausa no bajan la nitidez', () => {
   run(g, t, 2, 20);
   assert.equal(g.step, 0);
 });
+
+test('40 cuadros sostenidos ya son pocos: baja un paso', () => {
+  const g = new FrameGovernor();
+  assert.equal(run(g, 1000, 4, 40).drops, 1);
+});

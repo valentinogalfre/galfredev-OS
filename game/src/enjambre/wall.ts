@@ -1064,13 +1064,13 @@ function loop(now: number): void {
   }
   renderer.render(scene, camera);
 
-  // Si el proyector no llega a 30 cuadros, se dibuja con menos puntos.
+  // Si el proyector no llega a 45 cuadros, se dibuja con menos puntos.
   frames++;
   if (now - since >= 2000) {
     const fps = (frames * 1000) / (now - since);
     fpsBox.style.display = showFps || settings.fps ? '' : 'none';
     if (showFps || settings.fps) fpsBox.textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)}k tri · x${scale}`;
-    slow = fps < 27 ? slow + 1 : 0;
+    slow = fps < 45 ? slow + 1 : 0;
     if (!query.has('px') && slow >= 2 && scale > 0.5) {
       scale = Math.max(0.5, scale - 0.15);
       renderer.setPixelRatio(scale);
