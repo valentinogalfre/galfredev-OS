@@ -443,11 +443,23 @@ function paintDrive(): void {
 let beat = 0;
 let lastBeat = 0;
 let shown = '';
+let sentInput = '';
+let sentAt = 0;
 setInterval(() => {
   const racing = shared && me && (shared.phase === 'countdown' || shared.phase === 'race');
   if (racing) {
     const steer = useTilt ? tilt.steer : stick;
-    if (driving()) link?.send({ t: 'in', s: Math.round(steer * 100) / 100, b: held.brake ? 1 : 0, n: held.nitro ? 1 : 0, k: held.drift ? 1 : 0, m: manual ? 1 : 0 });
+    if (driving()) {
+      const s = Math.round(steer * 100) / 100;
+      const b = held.brake ? 1 : 0, n = held.nitro ? 1 : 0, k = held.drift ? 1 : 0, m = manual ? 1 : 0;
+      const text = `${s},${b},${n},${k},${m}`;
+      const now = Date.now();
+      if (text !== sentInput || now - sentAt >= 240) {
+        sentInput = text;
+        sentAt = now;
+        link?.send({ t: 'in', s, b, n, k, m });
+      }
+    }
     // La velocidad y la cuenta salen de lo que se está dibujando: van parejas con la imagen.
     const car = view?.self(), clock = view?.clock() ?? 0;
     const speed = String(Math.round((car?.v ?? (mine?.speed ?? 0) / 3.6) * 3.6));

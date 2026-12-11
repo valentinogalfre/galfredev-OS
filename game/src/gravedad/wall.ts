@@ -53,7 +53,7 @@ function qrSvg(code: string): string {
 // --- DOM ---
 const canvas = document.getElementById('escena') as HTMLCanvasElement;
 const arcade = fitArcade(canvas, 'gravedad');
-const ctx = canvas.getContext('2d')!;
+const ctx = canvas.getContext('2d', { alpha: false })!;
 
 const hud = document.createElement('div');
 hud.className = 'hud';
@@ -890,15 +890,22 @@ function draw(dt: number): void {
   }
 
   // HUD superior.
-  const alive = sim.runners.filter((r) => r.alive).length;
-  const powerTag = lastPower && performance.now() - lastPower.at < 2600
-    ? `<div class="pill" style="border-color:${POWERS[lastPower.kind].color}">${esc(lastPower.who)}: ${POWERS[lastPower.kind].label}</div>`
-    : '';
-  const hudText = `
-    <div class="pill">${sim.percent(sim.meters)}% <small>${Math.floor(sim.meters)} / ${sim.lengthMeters} m</small></div>
+  let alive = 0;
+  for (let i = 0; i < sim.runners.length; i++) if (sim.runners[i].alive) alive++;
+  const metersInt = Math.floor(sim.meters);
+  const pct = sim.percent(sim.meters);
+  const hasPower = !!(lastPower && performance.now() - lastPower.at < 2600);
+  const hudKey = `${pct}|${metersInt}|${alive}|${sim.runners.length}|${round}|${modeId}|${hasPower ? lastPower!.at : 0}`;
+  if (hudKey !== lastHud) {
+    lastHud = hudKey;
+    const powerTag = hasPower
+      ? `<div class="pill" style="border-color:${POWERS[lastPower!.kind].color}">${esc(lastPower!.who)}: ${POWERS[lastPower!.kind].label}</div>`
+      : '';
+    hud.innerHTML = `
+    <div class="pill">${pct}% <small>${metersInt} / ${sim.lengthMeters} m</small></div>
     ${powerTag}
     <div class="pill">${modeId === 'rondas' ? `Ronda ${round}/${MAX_ROUNDS}` : 'Distancia'} <small>Vivos ${alive}/${sim.runners.length}</small></div>`;
-  if (hudText !== lastHud) { hud.innerHTML = hudText; lastHud = hudText; }
+  }
 }
 
 function drawToken(c: CanvasRenderingContext2D, kind: PowerKind, x: number, y: number, r: number, spin: number, t: number): void {
@@ -1008,11 +1015,19 @@ function drawPortal(x: number, y: number, r: number, color: string, spin: number
   ctx.fillStyle = 'rgba(18, 6, 32, 0.85)';
   ctx.fill();
   ctx.rotate(spin);
-  ctx.setLineDash([10, 6]);
   ctx.lineWidth = 4;
   ctx.strokeStyle = color;
-  ctx.stroke();
-  ctx.setLineDash([]);
+  if (legacy) {
+    for (let k = 0; k < 4; k++) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, k * Math.PI * 0.5, k * Math.PI * 0.5 + 0.95);
+      ctx.stroke();
+    }
+  } else {
+    ctx.setLineDash([10, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   ctx.beginPath();
   ctx.arc(0, 0, r * 0.48, 0, Math.PI * 2);
   ctx.fillStyle = color;

@@ -71,12 +71,18 @@ const me = (): PublicSeat | undefined => (shared && myId !== null ? shared.seats
 const playing = (): boolean => !!shared && (shared.phase === 'play' || shared.phase === 'ensayo');
 
 let sentInput = '';
+let sentAt = 0;
 setInterval(() => {
   if (!link || !playing()) return;
-  const text = `${Math.round(padX * 100) / 100},${Math.round(padY * 100) / 100},${holding ? 1 : 0}`;
-  if (text === sentInput && !padX && !padY && !holding) return;
+  const x = Math.round(padX * 100) / 100;
+  const y = Math.round(padY * 100) / 100;
+  const n = holding ? 1 : 0;
+  const text = `${x},${y},${n}`;
+  const now = Date.now();
+  if (text === sentInput && ((!x && !y && !n) || now - sentAt < 240)) return;
   sentInput = text;
-  link.send({ t: 'in', s: 0, x: Math.round(padX * 100) / 100, y: Math.round(padY * 100) / 100, b: 0, n: holding ? 1 : 0, k: 0 });
+  sentAt = now;
+  link.send({ t: 'in', s: 0, x, y, b: 0, n, k: 0 });
 }, 40);
 
 // La sala corta al celular que no dice nada por un rato: un latido la mantiene abierta en la plaza y en las esperas.

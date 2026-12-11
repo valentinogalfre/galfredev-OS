@@ -54,12 +54,12 @@ function qrSvg(code: string): string {
 // --- Canvas principal + capa cacheada de piso y sangre persistente (0 costo por frame) ---
 const canvas = document.getElementById('arena') as HTMLCanvasElement;
 const arcade = fitArcade(canvas, 'horda', () => { if (sim) bakeFloor(); });
-const ctx = canvas.getContext('2d')!;
+const ctx = canvas.getContext('2d', { alpha: false })!;
 
 const floorCanvas = document.createElement('canvas');
 floorCanvas.width = PLAN_W;
 floorCanvas.height = PLAN_H;
-const floorCtx = floorCanvas.getContext('2d')!;
+const floorCtx = floorCanvas.getContext('2d', { alpha: false })!;
 
 const hud = document.createElement('div');
 hud.className = 'hud';
@@ -812,22 +812,41 @@ function draw(dt: number): void {
   }
 
   // HUD superior.
-  const mult = Math.min(25, 1 + Math.floor(sim.combo / 3));
-  const totalScore = sim.players.reduce((s, p) => s + p.score, 0);
-  const hudText = `
+  let totalScore = 0;
+  for (let i = 0; i < sim.players.length; i++) totalScore += sim.players[i].score;
+  const hudKey = `${sim.wave}|${sim.enemies.length}|${sim.combo}|${totalScore}|${bestWave}`;
+  if (hudKey !== lastHud) {
+    lastHud = hudKey;
+    const mult = Math.min(25, 1 + Math.floor(sim.combo / 3));
+    hud.innerHTML = `
     <div class="pill">Oleada ${sim.wave} <small>Enemigos ${sim.enemies.length}</small></div>
     ${sim.combo >= 3 ? `<div class="pill combo-pill">COMBO x${mult} <small>${sim.combo} bajas</small></div>` : ''}
     <div class="pill">${totalScore} pts <small>Récord Ol. ${bestWave || 1}</small></div>`;
-  if (hudText !== lastHud) { hud.innerHTML = hudText; lastHud = hudText; }
+  }
+}
+
+const shadeCache = new Map<string, [string, string]>();
+function shades(paint: string): [string, string] {
+  let s = shadeCache.get(paint);
+  if (s) return s;
+  const m = /^#([0-9a-f]{6})$/i.exec(paint);
+  if (!m) { s = [paint, paint]; shadeCache.set(paint, s); return s; }
+  const v = parseInt(m[1], 16), r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
+  const mix = (tr: number, tg: number, tb: number, a: number) =>
+    `rgb(${Math.round(r * (1 - a) + tr * a)},${Math.round(g * (1 - a) + tg * a)},${Math.round(b * (1 - a) + tb * a)})`;
+  s = [mix(255, 255, 224, 0.32), mix(12, 15, 18, 0.42)];
+  shadeCache.set(paint, s);
+  return s;
 }
 
 // Cara frontal, tapa y lateral con una misma luz oblicua para toda la arena.
 function blockHead(x: number, y: number, w: number, h: number, lift: number, paint: string): void {
-  ctx.fillStyle=paint; ctx.fillRect(x,y,w,h);
-  ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+lift,y-lift); ctx.lineTo(x+w+lift,y-lift);
-  ctx.lineTo(x+w,y); ctx.closePath(); ctx.fill(); ctx.fillStyle='rgba(255,255,224,.32)'; ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x+w,y); ctx.lineTo(x+w+lift,y-lift); ctx.lineTo(x+w+lift,y+h-lift);
-  ctx.lineTo(x+w,y+h); ctx.closePath(); ctx.fillStyle=paint; ctx.fill(); ctx.fillStyle='rgba(12,15,18,.42)'; ctx.fill();
+  const [topCol, sideCol] = shades(paint);
+  ctx.fillStyle = paint; ctx.fillRect(x, y, w, h);
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + lift, y - lift); ctx.lineTo(x + w + lift, y - lift);
+  ctx.lineTo(x + w, y); ctx.closePath(); ctx.fillStyle = topCol; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x + w, y); ctx.lineTo(x + w + lift, y - lift); ctx.lineTo(x + w + lift, y + h - lift);
+  ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fillStyle = sideCol; ctx.fill();
 }
 
 function drawEnemy(en: Enemy): void {
@@ -836,9 +855,13 @@ function drawEnemy(en: Enemy): void {
   const bob = frozen || !sim ? 0 : Math.abs(Math.sin(sim.time * 9 + en.id)) * 3;
   // Sombra.
   ctx.fillStyle = 'rgba(0,0,0,0.36)';
-  ctx.beginPath();
-  ctx.ellipse(en.x + 2, en.y + s * 0.72, s * 0.95, s * 0.45, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (legacy) {
+    ctx.fillRect(en.x - s * 0.85, en.y + s * 0.42, s * 1.75, s * 0.56);
+  } else {
+    ctx.beginPath();
+    ctx.ellipse(en.x + 2, en.y + s * 0.72, s * 0.95, s * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   const bodyCol = en.hitFlash > 0
     ? '#ffffff'

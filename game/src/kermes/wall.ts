@@ -66,12 +66,18 @@ ui.appendChild(panel);
 const floats = document.createElement('div');
 ui.appendChild(floats);
 
+let viewW = innerWidth;
+let viewH = innerHeight;
+let uiH = (viewH * 1280) / viewW;
 function fit(): void {
-  camera.aspect = innerWidth / innerHeight;
+  viewW = innerWidth;
+  viewH = innerHeight;
+  uiH = (viewH * 1280) / viewW;
+  camera.aspect = viewW / viewH;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight, false);
-  ui.style.transform = `scale(${innerWidth / 1280})`;
-  ui.style.height = `${(innerHeight * 1280) / innerWidth}px`;
+  renderer.setSize(viewW, viewH, false);
+  ui.style.transform = `scale(${viewW / 1280})`;
+  ui.style.height = `${uiH}px`;
 }
 addEventListener('resize', fit);
 fit();
@@ -302,6 +308,7 @@ let world: THREE.ShaderMaterial;
 const teamMats: THREE.ShaderMaterial[] = [];
 const dolls: Doll[] = [];
 let stands: Record<GameId, Stand> | null = null;
+let standList: Stand[] = [];
 let activeStand: Stand | null = null;
 const plaza = new THREE.Group();
 scene.add(plaza);
@@ -402,6 +409,7 @@ function buildWorld(m: Models): void {
     shake: (v) => { shake = Math.max(shake, v); },
   };
   stands = makeStands(ctx);
+  standList = Object.values(stands);
   for (const id of Object.keys(stands) as GameId[]) {
     const stand = stands[id];
     around(stand.group, STAND_AT[id], 30);
@@ -812,7 +820,8 @@ function frame(now: number): void {
     }
   }
   for (let i = 0; i < n; i++) dolls[i].update(dt, time);
-  for (const id of Object.keys(stands) as GameId[]) stands[id].idle(dt, time);
+  if (activeStand) activeStand.idle(dt, time);
+  else for (let i = 0; i < standList.length; i++) standList[i].idle(dt, time);
   prizeItems.children.forEach((c, i) => { c.rotation.y = time * 0.8 + i; c.position.y = 1.22 + Math.abs(Math.sin(time * 2 + i)) * 0.08; });
   UNIFORMS.uDim.value += (dim - UNIFORMS.uDim.value) * Math.min(1, dt * 6);
 
@@ -864,7 +873,7 @@ function frame(now: number): void {
 
   // Los textos que flotan siguen a su lugar en el mundo.
   const sx = 1280;
-  const sy = (innerHeight * 1280) / innerWidth;
+  const sy = uiH;
   for (const f of floatPool) {
     if (f.t >= f.life) { if (f.el.style.display !== 'none') f.el.style.display = 'none'; continue; }
     f.t += dt;
