@@ -652,7 +652,7 @@ async function start(): Promise<void> {
       const turn = clock * 0.11;
       place(track, GRID_S + Math.cos(turn) * 17, Math.sin(turn) * (track.half - 1.6), probe);
       place(track, GRID_S, 0, ahead);
-      camera.position.copy(probe.position).add(new THREE.Vector3(0, 2 + Math.sin(turn * 0.7) * 0.5, 0));
+      camera.position.set(probe.position.x, probe.position.y + 2 + Math.sin(turn * 0.7) * 0.5, probe.position.z);
       camera.lookAt(ahead.position.x, ahead.position.y + 0.6, ahead.position.z);
     } else if (directed) {
       const car = cars[focus], kind = race.phase === 'countdown' ? 'largada' : SHOTS[shot];
@@ -689,40 +689,52 @@ async function start(): Promise<void> {
       } else {
         place(track, eye - 7.2, eyeLane * 0.85, probe);
         place(track, eye + 16, eyeLane * 0.4, ahead);
-        camera.position.copy(probe.position).add(new THREE.Vector3((Math.random() - 0.5) * shake * 0.5, 1.9 + (Math.random() - 0.5) * shake * 0.5, 0));
+        camera.position.set(probe.position.x + (Math.random() - 0.5) * shake * 0.5, probe.position.y + 1.9 + (Math.random() - 0.5) * shake * 0.5, probe.position.z);
         camera.lookAt(ahead.position.x, ahead.position.y + 0.8, ahead.position.z);
       }
     } else if (view === 'tv') {
       // Una grúa sobre el borde de la pista: nada del costado se le cruza por delante.
       place(track, eye + 44, -track.half + 0.6, probe);
-      camera.position.copy(probe.position).add(new THREE.Vector3(0, 6.2, 0));
+      camera.position.set(probe.position.x, probe.position.y + 6.2, probe.position.z);
       camera.lookAt(cars[focus].position);
     } else if (view === 'foto') {
       // De cerca y a la altura del auto, para juzgar el modelo y la pintura.
       place(track, eye - 5.2, eyeLane - 4.4, probe);
-      camera.position.copy(probe.position).add(new THREE.Vector3(0, 1.25, 0));
+      camera.position.set(probe.position.x, probe.position.y + 1.25, probe.position.z);
       camera.lookAt(cars[focus].position.x, cars[focus].position.y + 0.6, cars[focus].position.z);
     } else {
       // Con varios manejando, la cámara retrocede y sube lo que haga falta para que entren todos.
       place(track, eye - 7.4 - span * 0.3, eyeLane * 0.85, probe);
       place(track, eye + span * 0.6 + 18, eyeLane * 0.35, ahead);
-      camera.position.copy(probe.position).add(new THREE.Vector3((Math.random() - 0.5) * shake * 0.5, 2.25 + span * 0.2 + (Math.random() - 0.5) * shake * 0.5, 0));
+      camera.position.set(probe.position.x + (Math.random() - 0.5) * shake * 0.5, probe.position.y + 2.25 + span * 0.2 + (Math.random() - 0.5) * shake * 0.5, probe.position.z);
       camera.lookAt(ahead.position.x, ahead.position.y + 0.8, ahead.position.z);
     }
+    const prevFov = fov;
     fov += (wide - fov) * (cut ? 1 : ease);
-    camera.fov = fov;
-    // Los carteles miden lo mismo en la pantalla con cualquier lente: sin esto, una toma cerrada los agranda.
-    const lens = Math.tan((fov * Math.PI) / 360) / Math.tan(Math.PI / 6);
-    for (const tag of tags) tag.scale.set((tag.userData.wide as number) * lens, (tag.userData.tall as number) * lens, 1);
+    const fovChanged = Math.abs(fov - prevFov) > 0.01;
+    if (fovChanged) {
+      camera.fov = fov;
+      // Los carteles miden lo mismo en la pantalla con cualquier lente: sin esto, una toma cerrada los agranda.
+      const lens = Math.tan((fov * Math.PI) / 360) / Math.tan(Math.PI / 6);
+      for (const tag of tags) tag.scale.set((tag.userData.wide as number) * lens, (tag.userData.tall as number) * lens, 1);
+    }
     if (drawMap && (sinceMap += dt) >= 0.066) {
       sinceMap = 0;
       drawMap(stage === 'race' || stage === 'countdown');
     }
     // En la sala el código ocupa la izquierda: la imagen se corre para que la grilla quede en lo que se ve.
     const waiting = hosting && (stage === 'lobby' || stage === 'results');
-    if (waiting) camera.setViewOffset(innerWidth, innerHeight, -innerHeight * 0.23, 0, innerWidth, innerHeight);
-    else if (camera.view) camera.clearViewOffset();
-    camera.updateProjectionMatrix();
+    let projDirty = fovChanged || viewDirty;
+    if (waiting !== lastWaiting || (waiting && viewDirty)) {
+      lastWaiting = waiting;
+      if (waiting) camera.setViewOffset(viewW, viewH, -viewH * 0.23, 0, viewW, viewH);
+      else if (camera.view) camera.clearViewOffset();
+      projDirty = true;
+    }
+    if (projDirty) {
+      viewDirty = false;
+      camera.updateProjectionMatrix();
+    }
     if (sun && sunDir) {
       // Las sombras acompañan al pelotón: la luz se para siempre a la misma distancia de él.
       place(track, eye + 14, 0, probe);
@@ -730,20 +742,32 @@ async function start(): Promise<void> {
       sun.position.copy(probe.position).addScaledVector(sunDir, 300);
     }
     for (const dome of skies) dome.position.copy(camera.position);
-    hud?.update({
-      order, lap: me.lap, clock: race.clock, done: race.phase === 'done',
-      gap: race.cars.map((car) => (lead.s - car.s) / Math.max(20, car.v)), nitro: race.cars.map((car) => car.nitro),
-    });
+    if (hud) {
+      for (let i = 0; i < race.cars.length; i++) {
+        const car = race.cars[i];
+        hudGap[i] = (lead.s - car.s) / Math.max(20, car.v);
+        hudNitro[i] = car.nitro;
+      }
+      hudGap.length = race.cars.length;
+      hudNitro.length = race.cars.length;
+      hud.update({ order, lap: me.lap, clock: race.clock, done: race.phase === 'done', gap: hudGap, nitro: hudNitro });
+    }
     if (!draw) return;
     camera.updateMatrixWorld();
     fleet?.sync(cars, camera);
     if (composer) composer.render(); else renderer.render(scene, camera);
   }
 
+  let viewW = innerWidth, viewH = innerHeight, viewDirty = true, lastWaiting = false;
+  const hudGap: number[] = [], hudNitro: number[] = [];
   function resize(): void {
-    renderer.setSize(innerWidth, innerHeight, false);
-    composer?.setSize(innerWidth, innerHeight);
-    camera.aspect = innerWidth / innerHeight;
+    viewW = innerWidth;
+    viewH = innerHeight;
+    viewDirty = true;
+    renderer.setSize(viewW, viewH, false);
+    composer?.setSize(viewW, viewH);
+    camera.aspect = viewW / viewH;
+    camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize);
   resize();
@@ -787,8 +811,8 @@ async function start(): Promise<void> {
       // Primero la fluidez: se baja la nitidez si no llega a 56, pero por debajo de la mitad de la pantalla solo si va
       // realmente mal. Hacen falta dos tandas seguidas para que un tropiezo aislado no cueste resolución.
       slow = settled && fps < (scale > 1 ? 56 : 48) ? slow + 1 : 0;
-      if (!fine && !query.has('px') && slow >= 2 && scale > 0.75) {
-        scale = Math.max(0.75, scale - 0.25);
+      if (!fine && !query.has('px') && slow >= 2 && scale > 0.55) {
+        scale = Math.max(0.55, Math.round((scale - 0.15) * 100) / 100);
         renderer.setPixelRatio(scale);
         resize();
         slow = 0;

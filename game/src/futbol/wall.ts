@@ -585,8 +585,12 @@ function render(a: number, dt: number): void {
       if (person) {
         ctx.font = '700 11px Archivo, sans-serif';
         const label = person.name.length > 12 ? `${person.name.slice(0, 11)}…` : person.name;
+        let tw = labelWidths.get(label);
+        if (tw === undefined) {
+          tw = ctx.measureText(label).width + 8;
+          labelWidths.set(label, tw);
+        }
         ctx.fillStyle = 'rgba(17,17,17,0.55)';
-        const tw = ctx.measureText(label).width + 8;
         ctx.fillRect(at.x - tw / 2, at.y + PLAYER.r + 4, tw, 14);
         ctx.fillStyle = person.on ? '#f1ede6' : '#a19c92';
         ctx.fillText(label, at.x, at.y + PLAYER.r + 11.5);
@@ -636,6 +640,8 @@ function render(a: number, dt: number): void {
 // ---- Láminas: marcador y sala ----
 
 let boardText = '';
+let lobbyText = '';
+const labelWidths = new Map<string, number>();
 function paintBoard(d: Shared): void {
   const k0 = KITS[d.kits[0]], k1 = KITS[d.kits[1]];
   const urgent = d.phase === 'play' && !d.overtime && d.minutes > 0 && d.clock <= 10 && d.clock > 0;
@@ -653,7 +659,13 @@ function paintBoard(d: Shared): void {
   oroEl.classList.toggle('on', d.phase === 'play' && d.overtime);
   pauseBanner.classList.toggle('on', d.paused);
   lobby.classList.toggle('on', d.phase !== 'play');
-  lobby.innerHTML = d.phase === 'over' ? overHtml(d) : lobbyHtml(d);
+  if (d.phase !== 'play') {
+    const lh = d.phase === 'over' ? overHtml(d) : lobbyHtml(d);
+    if (lh !== lobbyText) {
+      lobbyText = lh;
+      lobby.innerHTML = lh;
+    }
+  }
 }
 
 function column(d: Shared, team: Team): string {

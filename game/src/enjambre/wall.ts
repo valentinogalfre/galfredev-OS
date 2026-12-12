@@ -83,9 +83,13 @@ function fitCamera(): void {
     camDist += 0.05;
   }
 }
+let viewW = innerWidth;
+let viewH = innerHeight;
 fitCamera();
 addEventListener('resize', () => {
-  renderer.setSize(innerWidth, innerHeight, false);
+  viewW = innerWidth;
+  viewH = innerHeight;
+  renderer.setSize(viewW, viewH, false);
   fitCamera();
 });
 
@@ -104,9 +108,12 @@ const fpsBox = el('fps');
 const overlay = el('overlay');
 const labels: HTMLDivElement[] = [];
 const labelX = [0, 0, 0, 0, 0, 0, 0, 0], labelY = [0, 0, 0, 0, 0, 0, 0, 0];
+const labelText = ['', '', '', '', '', '', '', ''];
+const labelColor = ['', '', '', '', '', '', '', ''];
+const labelShown = [true, true, true, true, true, true, true, true];
 for (let i = 0; i < MAX_PLAYERS; i++) labels.push(el('etiqueta'));
-const numbers: { d: HTMLDivElement; t: number; x: number; y: number; z: number }[] = [];
-for (let i = 0; i < 14; i++) numbers.push({ d: el('numero'), t: 0, x: 0, y: 0, z: 0 });
+const numbers: { d: HTMLDivElement; t: number; x: number; y: number; z: number; shown: boolean }[] = [];
+for (let i = 0; i < 14; i++) numbers.push({ d: el('numero'), t: 0, x: 0, y: 0, z: 0, shown: true });
 let numberHead = 0;
 
 // --- La sala ---
@@ -322,6 +329,11 @@ function clearMatch(): void {
   backdrop = null;
   if (duck) duck.visible = false;
   explored.fill(0);
+  miniImg.data.fill(0);
+  miniBackCtx.clearRect(0, 0, GW * 2, GH * 2);
+  lastHudHtml = '';
+  lastMetaHtml = '';
+  lastBossHtml = '';
   bossBar.classList.add('hidden');
   arrow.classList.add('hidden');
 }
@@ -503,8 +515,7 @@ function renderTeam(): void {
     f.ult.style.width = `${Math.round(p.ult * 100)}%`;
     if (p.hp < f.lastHp - 0.5) {
       f.root.classList.remove('golpe');
-      void f.root.offsetWidth;
-      f.root.classList.add('golpe');
+      requestAnimationFrame(() => f.root.classList.add('golpe'));
     }
     f.lastHp = p.hp;
     f.root.classList.toggle('caido', p.downed);
@@ -526,20 +537,30 @@ function renderTeam(): void {
 }
 
 let hudT = 0;
+let lastHudHtml = '';
+let lastMetaHtml = '';
+let lastBossHtml = '';
 function renderHud(): void {
   if (!sim) return;
   const s = SECTORS[sim.sector];
   const mm = Math.floor(sim.time / 60);
   const ss = String(Math.floor(sim.time % 60)).padStart(2, '0');
-  hud.innerHTML = `<div class="pill"><b>${s.tag}</b>${s.name}<small>${mm}:${ss}</small></div><div class="pill">NIVEL ${sim.level}<small>${sim.secrets} SECRETOS</small></div>`;
+  const hudHtml = `<div class="pill"><b>${s.tag}</b>${s.name}<small>${mm}:${ss}</small></div><div class="pill">NIVEL ${sim.level}<small>${sim.secrets} SECRETOS</small></div>`;
+  if (hudHtml !== lastHudHtml) { lastHudHtml = hudHtml; hud.innerHTML = hudHtml; }
   xpBar.style.width = `${Math.min(100, (sim.xp / sim.xpNeed()) * 100)}%`;
-  meta.innerHTML = sim.bossUp ? '' : `Señal de ${BOSSES[sim.bossKinds[sim.sector]].name}<div><i style="width:${Math.round(sim.progress() * 100)}%"></i></div>`;
+  const metaHtml = sim.bossUp ? '' : `Señal de ${BOSSES[sim.bossKinds[sim.sector]].name}<div><i style="width:${Math.round(sim.progress() * 100)}%"></i></div>`;
+  if (metaHtml !== lastMetaHtml) { lastMetaHtml = metaHtml; meta.innerHTML = metaHtml; }
   let hp = 0;
   let max = 0;
   for (const e of sim.enemies) if (e.alive && e.boss) { hp += e.hp; max += e.maxHp; }
   bossBar.classList.toggle('hidden', !sim.bossUp);
-  if (sim.bossUp) bossBar.innerHTML = `<span>${BOSSES[sim.bossKinds[sim.sector]].name}</span><div><i style="width:${Math.max(0, Math.min(100, (hp / Math.max(1, bossMax = Math.max(bossMax, max))) * 100))}%"></i></div>`;
-  else bossMax = 0;
+  if (sim.bossUp) {
+    const bHtml = `<span>${BOSSES[sim.bossKinds[sim.sector]].name}</span><div><i style="width:${Math.max(0, Math.min(100, (hp / Math.max(1, bossMax = Math.max(bossMax, max))) * 100))}%"></i></div>`;
+    if (bHtml !== lastBossHtml) { lastBossHtml = bHtml; bossBar.innerHTML = bHtml; }
+  } else {
+    bossMax = 0;
+    lastBossHtml = '';
+  }
   renderTeam();
   drawMini();
 }
@@ -547,26 +568,39 @@ let bossMax = 0;
 
 // --- Minimapa: se va destapando con lo que el grupo recorre ---
 const explored = new Uint8Array(GW * GH);
+const miniBack = document.createElement('canvas');
+miniBack.width = GW * 2;
+miniBack.height = GH * 2;
+const miniBackCtx = miniBack.getContext('2d')!;
+const miniImg = miniBackCtx.createImageData(GW * 2, GH * 2);
 function drawMini(): void {
   if (!sim) return;
   const tx = Math.floor(sim.cx / TILE);
   const ty = Math.floor(sim.cy / TILE);
-  for (let y = Math.max(0, ty - 6); y <= Math.min(GH - 1, ty + 6); y++) {
-    for (let x = Math.max(0, tx - 10); x <= Math.min(GW - 1, tx + 10); x++) explored[y * GW + x] = 1;
-  }
-  const img = mini.createImageData(GW * 2, GH * 2);
-  for (let y = 0; y < GH; y++) {
-    for (let x = 0; x < GW; x++) {
-      if (!explored[y * GW + x]) continue;
-      const t = sim.map.tiles[y * GW + x];
-      const c = t === WALL ? [70, 70, 80] : t === 0 || t === 4 ? [30, 30, 36] : [228, 163, 43];
+  let dirty = false;
+  const data = miniImg.data;
+  const tiles = sim.map.tiles;
+  const y0 = Math.max(0, ty - 6), y1 = Math.min(GH - 1, ty + 6);
+  const x0 = Math.max(0, tx - 10), x1 = Math.min(GW - 1, tx + 10);
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const idx = y * GW + x;
+      if (explored[idx]) continue;
+      explored[idx] = 1;
+      dirty = true;
+      const t = tiles[idx];
+      const r = t === WALL ? 70 : t === 0 || t === 4 ? 30 : 228;
+      const g = t === WALL ? 70 : t === 0 || t === 4 ? 30 : 163;
+      const b = t === WALL ? 80 : t === 0 || t === 4 ? 36 : 43;
       for (let k = 0; k < 4; k++) {
         const o = ((y * 2 + (k >> 1)) * GW * 2 + x * 2 + (k & 1)) * 4;
-        img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+        data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = 255;
       }
     }
   }
-  mini.putImageData(img, 0, 0);
+  if (dirty) miniBackCtx.putImageData(miniImg, 0, 0);
+  mini.clearRect(0, 0, GW * 2, GH * 2);
+  mini.drawImage(miniBack, 0, 0);
   const dot = (x: number, y: number, color: string, r: number) => {
     mini.fillStyle = color;
     mini.fillRect(Math.round(x) - r, Math.round(y) - r, r * 2 + 1, r * 2 + 1);
@@ -867,17 +901,23 @@ function drawWorld(dt: number, t: number): void {
     // La etiqueta con el nombre, arriba de la cabeza.
     v3.set(p.x, 2.5, p.y).project(camera);
     // Si dos van pegados, los nombres se apilan en vez de pisarse.
-    const lx = Math.round((v3.x * 0.5 + 0.5) * innerWidth);
-    let ly = Math.round((-v3.y * 0.5 + 0.5) * innerHeight);
-    const lh = Math.max(14, innerHeight * 0.024);
-    for (let j = 0; j < i; j++) if (Math.abs(labelX[j] - lx) < innerWidth * 0.07 && Math.abs(labelY[j] - ly) < lh) ly = labelY[j] - lh;
-    labelX[i] = lx; labelY[i] = ly;
-    labels[i].style.transform = `translate(${lx}px,${ly}px) translate(-50%,-100%)`;
-    labels[i].style.color = hex(p.color);
-    labels[i].textContent = p.downed ? `${p.name} · caído` : p.name;
-    labels[i].style.display = '';
+    const lx = Math.round((v3.x * 0.5 + 0.5) * viewW);
+    let ly = Math.round((-v3.y * 0.5 + 0.5) * viewH);
+    const lh = Math.max(14, viewH * 0.024);
+    for (let j = 0; j < i; j++) if (Math.abs(labelX[j] - lx) < viewW * 0.07 && Math.abs(labelY[j] - ly) < lh) ly = labelY[j] - lh;
+    if (lx !== labelX[i] || ly !== labelY[i]) {
+      labelX[i] = lx; labelY[i] = ly;
+      labels[i].style.transform = `translate(${lx}px,${ly}px) translate(-50%,-100%)`;
+    }
+    const lc = hex(p.color);
+    if (lc !== labelColor[i]) { labelColor[i] = lc; labels[i].style.color = lc; }
+    const lt = p.downed ? `${p.name} · caído` : p.name;
+    if (lt !== labelText[i]) { labelText[i] = lt; labels[i].textContent = lt; }
+    if (!labelShown[i]) { labelShown[i] = true; labels[i].style.display = ''; }
   }
-  for (let i = sim.players.length; i < MAX_PLAYERS; i++) labels[i].style.display = 'none';
+  for (let i = sim.players.length; i < MAX_PLAYERS; i++) {
+    if (labelShown[i]) { labelShown[i] = false; labels[i].style.display = 'none'; }
+  }
   shadows.count = nShadow;
   shadows.instanceMatrix.needsUpdate = true;
   flush(orbs, nOrb);
@@ -977,13 +1017,16 @@ function drawWorld(dt: number, t: number): void {
 
 function drawNumbers(dt: number): void {
   for (const n of numbers) {
-    if (n.t <= 0) { n.d.style.display = 'none'; continue; }
+    if (n.t <= 0) {
+      if (n.shown) { n.shown = false; n.d.style.display = 'none'; }
+      continue;
+    }
     n.t -= dt;
     n.y += dt * 2;
     v3.set(n.x, n.y, n.z).project(camera);
-    n.d.style.display = '';
+    if (!n.shown) { n.shown = true; n.d.style.display = ''; }
     n.d.style.opacity = String(Math.min(1, n.t * 3));
-    n.d.style.transform = `translate(${Math.round((v3.x * 0.5 + 0.5) * innerWidth)}px,${Math.round((-v3.y * 0.5 + 0.5) * innerHeight)}px) translate(-50%,-50%)`;
+    n.d.style.transform = `translate(${Math.round((v3.x * 0.5 + 0.5) * viewW)}px,${Math.round((-v3.y * 0.5 + 0.5) * viewH)}px) translate(-50%,-50%)`;
   }
 }
 
@@ -1043,7 +1086,9 @@ function loop(now: number): void {
     drawNumbers(dt);
   } else {
     // En la sala, la cámara pasea sobre el datacenter vacío.
-    for (const l of labels) l.style.display = 'none';
+    for (let i = 0; i < MAX_PLAYERS; i++) {
+      if (labelShown[i]) { labelShown[i] = false; labels[i].style.display = 'none'; }
+    }
     if (backdrop) {
       const x = 44 + Math.sin(clock * 0.1) * 24;
       const z = 30 + Math.cos(clock * 0.13) * 12;

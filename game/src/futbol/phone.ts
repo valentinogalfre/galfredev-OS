@@ -396,10 +396,17 @@ function paintPad(): void {
 let beat = 0;
 let lastBeat = 0;
 let lastSent = '';
-function send(): void {
-  const text = `${Math.round(stick.x * 100) / 100}|${Math.round(stick.y * 100) / 100}|${kick ? 1 : 0}`;
+let sentAt = 0;
+function send(force = false): void {
+  const x = Math.round(stick.x * 100) / 100;
+  const y = Math.round(stick.y * 100) / 100;
+  const k = kick ? 1 : 0;
+  const text = `${x}|${y}|${k}`;
+  const now = Date.now();
+  if (!force && text === lastSent && now - sentAt < 240) return;
   lastSent = text;
-  link?.send({ t: 'in', x: Math.round(stick.x * 100) / 100, y: Math.round(stick.y * 100) / 100, k: kick ? 1 : 0 });
+  sentAt = now;
+  link?.send({ t: 'in', x, y, k });
 }
 setInterval(() => {
   if (document.body.classList.contains('playing')) {
@@ -407,7 +414,7 @@ setInterval(() => {
     lastBeat = performance.now();
   } else if (performance.now() - lastBeat > 3000) {
     lastBeat = performance.now();
-    if (lastSent !== '0|0|0') send();
+    if (lastSent !== '0|0|0') send(true);
     link?.send({ t: 'ping', n: ++beat });
   }
 }, 33);
