@@ -257,8 +257,9 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
       // Rombo hostil con centro claro, contorno oscuro y dos lóbulos hacia atrás.
       vec2 q = vec2(abs(vUv.x - 0.5) * 2.0, (vUv.y - 0.27) / 0.27);
       float d = max(q.x, abs(q.y)) * 0.42 + (q.x + abs(q.y)) * 0.58;
-      float shell = 1.0 - smoothstep(0.89, 0.99, d);
-      float rim = 1.0 - smoothstep(0.10, 0.19, abs(d - 0.62));
+      float aa = clamp(fwidth(d) * 0.6, 0.05, 0.18);
+      float shell = 1.0 - smoothstep(0.94 - aa, 0.94 + aa, d);
+      float rim = 1.0 - smoothstep(0.15 - aa, 0.15 + aa, abs(d - 0.62));
       float eye = 1.0 - smoothstep(0.12, 0.32, d);
       float life = 1.0 - vUv.y;
       float tail = (1.0 - smoothstep(0.03, 0.22, abs(q.x - life))) * life * step(0.28, vUv.y) * (1.0 - shell);
@@ -268,10 +269,13 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
       // Anillo fijo para el radio de daño, cuenta regresiva hacia el centro.
       vec2 q = abs(vUv - 0.5) * 2.0;
       float d = length(q);
-      float rim = 1.0 - smoothstep(0.012, 0.045, abs(d - 0.95));
+      float aa = clamp(fwidth(d) * 0.6, 0.016, 0.042);
+      float rim = 1.0 - smoothstep(0.029 - aa, 0.029 + aa, abs(d - 0.95));
       float countdown = 1.0 - smoothstep(0.008, 0.04, abs(d - (1.0 - vW) * 0.89));
       float ticks = step(0.72, d) * (1.0 - smoothstep(0.02, 0.05, min(q.x, q.y)));
-      float hatch = step(0.76, fract((vUv.x + vUv.y) * 10.0));
+      float stripe = (vUv.x + vUv.y) * 10.0;
+      float fade = min(0.25, fwidth(stripe) * 0.5);
+      float hatch = 1.0 - smoothstep(0.12 - fade, 0.12 + fade, abs(fract(stripe) - 0.5));
       float inside = 1.0 - smoothstep(0.98, 1.0, d);
       float al = inside * min(1.0, 0.32 + 0.26 * vW + rim + ticks);
       vec3 col = inside * (vColor * (rim + countdown * 0.54 + 0.04 + hatch * 0.09 + vW * vW * 0.2)
@@ -303,6 +307,25 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true,
     depthWrite: false,
   });
+}
+
+/** Máscara pequeña con mipmaps. La misma textura sirve a todos los aros del mismo ancho. */
+export function softRing(inner: number, outer: number) {
+  const extent = outer * 1.08;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = 'black';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.beginPath();
+  ctx.arc(64, 64, 32 * (inner + outer) / extent, 0, Math.PI * 2);
+  ctx.strokeStyle = 'white';
+  ctx.lineWidth = 64 * (outer - inner) / extent;
+  ctx.stroke();
+  return {
+    geometry: new THREE.RingGeometry(Math.max(0, inner - outer * 0.08), extent, 40).rotateX(-Math.PI / 2),
+    alphaMap: new THREE.CanvasTexture(canvas),
+  };
 }
 
 /** Un plano acostado en el piso; la cabeza de una bala queda hacia +z. */
@@ -562,8 +585,8 @@ export function wallTexture(): THREE.Texture {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.premultiplyAlpha = false;
-  t.generateMipmaps = false;
-  t.minFilter = THREE.LinearFilter;
+  // Filtrar los LED distantes sin pagar dos lecturas de nivel por píxel.
+  t.minFilter = THREE.LinearMipmapNearestFilter;
   return t;
 }
 
@@ -612,7 +635,7 @@ export function stageMaterial(map: THREE.Texture, leds: boolean, arcade = false)
         vec3 cap = vec3(0.008,0.019,0.038) * (0.5 + light) + rim * vec3(0.008,0.025,0.036);
         cap += (smoothstep(0.53,1.0,edge) * vec3(0.0,0.18,0.25) + rail * vec3(0.075,0.59,0.69)) * (0.23 + 0.77 * near);
         col = mix(col, cap, step(0.9, vUp));` : ''}
-        float isLed = (1.0 - step(0.5, tex.a)) * (1.0 - step(0.9, vUp));
+        float isLed = (1.0 - smoothstep(0.25, 0.95, tex.a)) * (1.0 - step(0.9, vUp));
         col = mix(col, tex.rgb * (0.55 + 0.48 * near), isLed);` : ''}
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>

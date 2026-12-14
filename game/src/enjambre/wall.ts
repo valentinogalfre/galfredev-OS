@@ -1,5 +1,6 @@
 /** La pared de Enjambre: corre la partida, la dibuja en 3D y atiende a los celulares de la sala. */
 import './wall.css';
+import { Sharpness } from './quality';
 import '../arcade-wall.css';
 import './access.css';
 import * as THREE from 'three';
@@ -14,7 +15,7 @@ import {
 } from './protocol';
 import { GH, GW, TILE, WALL, buildMap } from './map';
 import { drive } from './bot';
-import { UNIFORMS, flatMaterial, flatQuad, glowMaterial, glowTexture, hex, instanced, loadModels, modelMaterial } from './gfx';
+import { UNIFORMS, softRing, flatMaterial, flatQuad, glowMaterial, glowTexture, hex, instanced, loadModels, modelMaterial } from './gfx';
 import { buildStage, type Stage } from './stage';
 import { buildFx } from './fx';
 import { Sound } from './sound';
@@ -300,8 +301,8 @@ interface HeroRig { root: THREE.Group; body: THREE.Mesh; armL: THREE.Mesh; armR:
 const rigs: HeroRig[] = [];
 /** Los modelos se dibujan más grandes que su tamaño real en la partida: desde el sillón tienen que leerse. */
 const LOOK = 1.45;
-const ringGeo = new THREE.RingGeometry(0.8, 1.02, 24).rotateX(-Math.PI / 2);
-const auraGeo = new THREE.RingGeometry(0.93, 1, 40).rotateX(-Math.PI / 2);
+const ringGeo = softRing(0.8, 1.02);
+const auraGeo = softRing(0.93, 1);
 let duck: THREE.Mesh | null = null;
 
 function buildRig(p: Player): HeroRig {
@@ -314,9 +315,9 @@ function buildRig(p: Player): HeroRig {
     root.add(m);
     return m;
   };
-  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const ring = new THREE.Mesh(ringGeo.geometry, new THREE.MeshBasicMaterial({ alphaMap: ringGeo.alphaMap, color: p.color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
   ring.position.y = 0.06;
-  const aura = new THREE.Mesh(auraGeo, new THREE.MeshBasicMaterial({ color: 0xf48120, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const aura = new THREE.Mesh(auraGeo.geometry, new THREE.MeshBasicMaterial({ alphaMap: auraGeo.alphaMap, color: 0xf48120, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
   aura.position.y = 0.1;
   aura.visible = false;
   const holder = new THREE.Group();
@@ -1054,7 +1055,8 @@ let last = performance.now();
 let frames = 0;
 let since = last, lastFrameAt = last;
 let measuredPhase: Phase = phase;
-let slow = 0;
+const quality = new Sharpness(Math.min(legacy ? 0.85 : 1, window.devicePixelRatio || 1));
+let stable = 0;
 let clock = 0;
 let tick = 0;
 const showFps = query.has('fps');
@@ -1133,7 +1135,8 @@ function loop(now: number): void {
   // Si el proyector no llega a 45 cuadros, se dibuja con menos puntos.
   if (now - lastFrameAt > 500 || phase !== measuredPhase) {
     since = now;
-    slow = frames = 0;
+    quality.reset();
+    stable = frames = 0;
     measuredPhase = phase;
   }
   lastFrameAt = now;
@@ -1142,14 +1145,17 @@ function loop(now: number): void {
     const fps = (frames * 1000) / (now - since);
     fpsBox.style.display = showFps ? '' : 'none';
     if (showFps) fpsBox.textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)}k tri · x${scale}`;
-    slow = phase === 'play' && fps < 45 ? slow + (fps < 28 ? 2 : 1) : 0;
-    if (!query.has('px') && slow >= 2 && scale > 0.5) {
-      scale = Math.max(0.5, Math.round((scale - 0.15) * 100) / 100);
-      renderer.setPixelRatio(scale);
-      slow = 0;
+    if (phase === 'play' && !query.has('px')) {
+      const next = quality.sample(scale, fps);
+      if (next !== scale) {
+        scale = next;
+        renderer.setPixelRatio(scale);
+        stable = 0;
+      } else if (++stable >= 5 && scale !== proven && sim && sim.time > 15) {
+        proven = scale;
+        try { localStorage.setItem(SHARP, String(scale)); } catch { /* sin almacenamiento */ }
+      }
     }
-    // Se anota recién con la partida andando: lo que se bajó durante la carga solo queda si hizo falta sostenerlo.
-    if (phase === 'play' && scale < proven && sim && sim.time > 15) { proven = scale; try { localStorage.setItem(SHARP, String(scale)); } catch { /* sin almacenamiento */ } }
     frames = 0;
     since = now;
   }

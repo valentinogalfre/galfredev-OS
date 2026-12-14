@@ -1,6 +1,6 @@
 /** Los efectos de Enjambre: chispas, anillos y rayos. Todo sale de pools fijos: nada se crea en la partida. */
 import * as THREE from 'three';
-import { glowTexture } from './gfx';
+import { glowTexture, softRing } from './gfx';
 
 const MAX_SPARKS = 700;
 const MAX_RINGS = 28;
@@ -68,12 +68,11 @@ export function buildFx(legacy = false): Fx {
   const tmp = new THREE.Color();
 
   // --- Anillos ---
-  const ringGeo = new THREE.RingGeometry(0.86, 1, 40);
-  ringGeo.rotateX(-Math.PI / 2);
+  const ring = softRing(0.86, 1);
   const rings: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; t: number; life: number; r: number }[] = [];
   for (let i = 0; i < maxRings; i++) {
-    const mat = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const mesh = new THREE.Mesh(ringGeo, mat);
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, alphaMap: ring.alphaMap });
+    const mesh = new THREE.Mesh(ring.geometry, mat);
     mesh.visible = false;
     group.add(mesh);
     rings.push({ mesh, mat, t: 0, life: 0, r: 1 });
