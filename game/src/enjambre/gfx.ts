@@ -333,7 +333,7 @@ export function glowTexture(): THREE.Texture {
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 /** El piso del datacenter: placas técnicas con juntas, tornillos y una rejilla cada tanto. */
-export function floorTexture(): THREE.Texture {
+export function floorTexture(arcade = false): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
   const ctx = c.getContext('2d')!;
@@ -385,6 +385,68 @@ export function floorTexture(): THREE.Texture {
         ctx.fillRect(x + rnd() * 120, y + rnd() * 120, 2 + rnd() * 10, 1 + rnd() * 3);
       }
     }
+  }
+  if (arcade) {
+    // Circuito continuo en los cuatro bordes. El resplandor se hornea una vez.
+    ctx.fillStyle = '#05131f';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 512; y += 256) for (let x = 0; x < 512; x += 256) {
+      ctx.save();
+      ctx.translate(x, y);
+      const panel = ctx.createLinearGradient(0, 0, 180, 256);
+      panel.addColorStop(0, '#153441');
+      panel.addColorStop(1, '#0b2130');
+      ctx.fillStyle = panel;
+      ctx.strokeStyle = '#204553';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(4, 4);
+      ctx.lineTo(220, 4);
+      ctx.lineTo(252, 36);
+      ctx.lineTo(252, 252);
+      ctx.lineTo(36, 252);
+      ctx.lineTo(4, 220);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#295463';
+      ctx.fillRect(117, 126, 22, 4);
+      ctx.fillRect(126, 117, 4, 22);
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = i === 0 ? '#98504b' : '#071a27';
+        ctx.fillRect(180 + i * 13, 218, 8, 20);
+      }
+      ctx.restore();
+    }
+    for (let i = 0; i < 4; i++) {
+      ctx.save();
+      ctx.translate(256, 256);
+      ctx.rotate(i * Math.PI / 2);
+      for (const offset of [-16, 0, 16]) {
+        ctx.save();
+        ctx.translate(offset, 0);
+        ctx.strokeStyle = offset ? '#1a495a' : '#207484';
+        ctx.lineWidth = offset ? 4 : 6;
+        ctx.shadowColor = '#00b9c9';
+        ctx.shadowBlur = offset ? 0 : 16;
+        ctx.beginPath();
+        ctx.moveTo(0, -256);
+        ctx.lineTo(0, -184 + offset * .5);
+        ctx.lineTo(56, -128 + offset * .5);
+        ctx.lineTo(56, -80 + offset * .5);
+        ctx.stroke();
+        ctx.fillStyle = offset ? '#245766' : '#39a2a9';
+        ctx.fillRect(50, -86 + offset * .5, 12, 12);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    ctx.fillStyle = '#25505d';
+    ctx.font = 'bold 54px monospace';
+    ctx.save();
+    ctx.scale(1, -1);
+    ctx.fillText('DC', 223, -237);
+    ctx.restore();
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -507,7 +569,7 @@ export function wallTexture(): THREE.Texture {
 }
 
 /** El material del piso y de las paredes: una textura, el color del vértice y la luz del grupo. */
-export function stageMaterial(map: THREE.Texture, leds: boolean): THREE.ShaderMaterial {
+export function stageMaterial(map: THREE.Texture, leds: boolean, arcade = false): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `
       attribute vec3 aTint;
@@ -544,6 +606,13 @@ export function stageMaterial(map: THREE.Texture, leds: boolean): THREE.ShaderMa
         vec2 cell = abs(fract(vGround / 2.0) - 0.5);
         float rim = smoothstep(0.42, 0.5, max(cell.x, cell.y));
         col = mix(col, vTint * light * (vec3(0.03, 0.032, 0.04) + rim * 0.035), step(0.9, vUp));
+        ${arcade ? `
+        // En las tapas, la UV solo alcanza +/-1 sobre los bordes que dan al pasillo.
+        float edge = max(abs(vUv.x), abs(vUv.y));
+        float rail = smoothstep(0.82, 0.91, edge);
+        vec3 cap = vec3(0.008,0.019,0.038) * (0.5 + light) + rim * vec3(0.008,0.025,0.036);
+        cap += (smoothstep(0.53,1.0,edge) * vec3(0.0,0.18,0.25) + rail * vec3(0.075,0.59,0.69)) * (0.23 + 0.77 * near);
+        col = mix(col, cap, step(0.9, vUp));` : ''}
         float isLed = (1.0 - step(0.5, tex.a)) * (1.0 - step(0.9, vUp));
         col = mix(col, tex.rgb * (0.55 + 0.48 * near), isLed);` : ''}
         gl_FragColor = vec4(col, 1.0);

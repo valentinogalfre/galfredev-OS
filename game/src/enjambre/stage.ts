@@ -57,10 +57,10 @@ export interface Stage {
   update(dt: number): void;
 }
 
-export function buildStage(map: GameMap, geo: Models): Stage {
+export function buildStage(map: GameMap, geo: Models, arcade = false): Stage {
   const group = new THREE.Group();
-  const wallMat = stageMaterial(wallTexture(), true);
-  const floorMat = stageMaterial(floorTexture(), false);
+  const wallMat = stageMaterial(wallTexture(), true, arcade);
+  const floorMat = stageMaterial(floorTexture(arcade), false);
   const isWall = (tx: number, ty: number) => tx < 0 || ty < 0 || tx >= GW || ty >= GH || map.tiles[ty * GW + tx] === WALL;
 
   for (let cy = 0; cy < GH; cy += CHUNK_H) {
@@ -83,7 +83,12 @@ export function buildStage(map: GameMap, geo: Models): Stage {
           const t = TINT[s];
           // La tapa usa una franja oscura de la textura; los lados, el estilo del sector.
           const vt = 1 - (s * 256 + 250) / 1024;
-          walls.add([x0, WALL_H, z0, x0, WALL_H, z1, x1, WALL_H, z1, x1, WALL_H, z0], [0.1, vt, 0.1, vt, 0.2, vt, 0.2, vt], [t[0] * 1.5, t[1] * 1.5, t[2] * 1.5], [0, 1, 0]);
+          const left = isWall(tx - 1, ty) ? 0 : -1;
+          const right = isWall(tx + 1, ty) ? 0 : 1;
+          const back = isWall(tx, ty - 1) ? 0 : -1;
+          const front = isWall(tx, ty + 1) ? 0 : 1;
+          const capUV = arcade ? [left, back, left, front, right, front, right, back] : [0.1, vt, 0.1, vt, 0.2, vt, 0.2, vt];
+          walls.add([x0, WALL_H, z0, x0, WALL_H, z1, x1, WALL_H, z1, x1, WALL_H, z0], capUV, [t[0] * 1.5, t[1] * 1.5, t[2] * 1.5], [0, 1, 0]);
           const half = (tx + ty) % 2 ? 0.5 : 0;
           const u0 = half;
           const u1 = half + 0.5;
@@ -137,7 +142,7 @@ export function buildStage(map: GameMap, geo: Models): Stage {
   if (pools.idx.length) group.add(new THREE.Mesh(pools.build(), poolMat));
 
   // El detalle de cada sector: la arena del jefe marcada en el piso y luces sueltas con su color.
-  const ACCENT: readonly (readonly [number, number, number])[] = [[0.95, 0.62, 0.12], [0.15, 0.75, 1], [0.7, 0.3, 1], [1, 0.2, 0.15]];
+  const ACCENT: readonly (readonly [number, number, number])[] = [arcade ? [1, 0.16, 0.11] : [0.95, 0.62, 0.12], [0.15, 0.75, 1], [0.7, 0.3, 1], [1, 0.2, 0.15]];
   for (let s = 0; s < map.boss.length && s < 4; s++) {
     const c = ACCENT[s];
     const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(c[0], c[1], c[2]), transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false });

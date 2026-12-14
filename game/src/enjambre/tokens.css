@@ -90,3 +90,11 @@ b, strong, h1, h2, h3 { font-weight: inherit; }
   --pattern: linear-gradient(rgba(var(--accent), .065) 1px, transparent 1px),
              linear-gradient(90deg, rgba(var(--accent), .065) 1px, transparent 1px);
 }
+
+/* Instrumentación de la pared durante la partida. */
+.en-partida {
+  --panel-dc: rgba(3, 18, 31, .94);
+  --riel-dc: #53f3ff;
+  --coral-dc: #ff7666;
+  --linea-dc: #297284;
+}

@@ -1,6 +1,7 @@
 /** La pared de Enjambre: corre la partida, la dibuja en 3D y atiende a los celulares de la sala. */
 import './wall.css';
 import '../arcade-wall.css';
+import './access.css';
 import * as THREE from 'three';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
@@ -353,7 +354,7 @@ function startMatch(): void {
   soltar();
   clearMatch();
   sim = new EnjambreSim(difficulty, seeds, Date.now());
-  stage = buildStage(sim.map, kit.geo);
+  stage = buildStage(sim.map, kit.geo, true);
   world.add(stage.group);
   for (const p of sim.players) rigs.push(buildRig(p));
   focus.set(sim.cx, 0, sim.cy);
@@ -429,6 +430,7 @@ function cardHtml(c: Card): string {
 
 function renderOverlay(): void {
   const playing = phase === 'play';
+  document.body.classList.toggle('en-partida', playing);
   overlay.classList.toggle('hidden', playing);
   for (const node of [hud, meta, team, mapBox]) node.style.display = phase === 'lobby' ? 'none' : '';
   if (playing) return;
@@ -440,18 +442,22 @@ function renderOverlay(): void {
     const names: string[] = [];
     for (const s of SKILLS) if (names.indexOf(s.sponsor) < 0) names.push(s.sponsor);
     overlay.innerHTML = `
-      <div class="card">
-        <div class="col-main">
-          <div class="brand"><img src="${logoUrl}" alt=""><span>galfredev · Data Center 2.0</span></div>
-          <h1>Enjambre</h1>
-          <div class="sub">El datacenter se llenó de bichos. Cuatro sectores, cuatro jefes, y más de un secreto en las paredes.</div>
-          <div class="chips">${DIFFICULTIES.map((d) => `<div class="chip ${d.id === difficulty ? 'on' : ''}">${d.name}</div>`).join('')}</div>
-          <div class="roster">${seats}</div>
-          <div class="hint-bar">${kit ? 'El líder (★) arranca desde su celular. Los ataques salen solos: muévanse, esquiven y elijan bien las mejoras.' : 'Cargando modelos…'}</div>
-          <div class="sponsors-strip"><b>MEJORAS POR</b>${names.join(' · ')}</div>
+      <section class="access">
+        <div class="brand"><img src="${logoUrl}" alt="galfredev"><span>Data Center 2.0 &nbsp; / &nbsp; Modo cooperativo</span></div>
+        <h1>Enjambre</h1>
+        <div class="sub">Los bichos tomaron el centro de datos. Abran paso entre los servidores y derroten a los cuatro jefes.</div>
+        <div class="join-panel">
+          <div class="code">${qrSvg(qrCode)}</div>
+          <div class="join-info">
+            <div class="status">Equipo &nbsp; ${slots.size} / 4</div>
+            <h2>Escaneá para entrar</h2>
+            <div>${kit ? 'El líder (★) inicia desde su celular.' : 'Cargando modelos…'}</div>
+            <div class="roster">${seats}</div>
+            <div class="chips">${DIFFICULTIES.map((d) => `<div class="chip ${d.id === difficulty ? 'on' : ''}">${d.name}</div>`).join('')}</div>
+          </div>
         </div>
-        <div class="col-qr"><div class="qr-box">${qrSvg(qrCode)}</div><div class="qr-hint">Escaneá para entrar con tu celular</div></div>
-      </div>`;
+        <div class="sponsors-strip"><b>MEJORAS POR</b>${names.join(' · ')}</div>
+      </section>`;
   } else if (phase === 'pick' && sim) {
     const why = sim.pick === 'cofre' ? 'Cofre escondido: épicas o mejores' : sim.pick === 'token' ? 'Cayó el jefe: evolucionen una habilidad' : `Nivel ${sim.level}`;
     overlay.innerHTML = `

@@ -185,3 +185,73 @@ h1 { font: 800 var(--f8)/1 var(--titulo); letter-spacing: -.02em; margin-bottom:
   .equipo { right: 148px; }
   .mapa { width: 124px; height: 80px; }
 }
+
+/* Consola del datacenter. Las esquinas recortadas siguen las placas del piso. */
+.en-partida .hud .pill {
+  display: flex;
+  align-items: center;
+  padding: 0 20px 0 0;
+  background: var(--panel-dc);
+  color: var(--blanco);
+  border: 0;
+  border-bottom: 2px solid var(--riel-dc);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+}
+.en-partida .pill b {
+  color: var(--negro);
+  background: var(--riel-dc);
+  padding: 8px 12px;
+}
+.en-partida .hud .pill:last-child {
+  padding: 8px 20px 8px 16px;
+  border-left: 4px solid var(--coral-dc);
+}
+.en-partida .pill small { color: var(--riel-dc); font-size: var(--f4); }
+.en-partida .pill:last-child small { color: var(--blanco); }
+.en-partida .hud .pill:last-child { color: var(--coral-dc); }
+.en-partida .meta:not(:empty) {
+  padding: 8px 12px;
+  background: var(--panel-dc);
+  color: var(--blanco);
+  border-left: 4px solid var(--coral-dc);
+  line-height: 1.25;
+  letter-spacing: .06em;
+}
+.en-partida .meta i, .en-partida .boss i { background: var(--coral-dc); }
+.en-partida .xp, .en-partida .meta div { background: var(--linea-dc); }
+.en-partida .xp i { background: var(--riel-dc); }
+.en-partida .ficha {
+  background: var(--panel-dc);
+  border: 1px solid var(--linea-dc);
+  border-left: 4px solid var(--c);
+  padding: 8px 12px 4px;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+.en-partida .ficha .nombre span { color: var(--blanco); }
+.en-partida .ficha .nombre small { color: var(--riel-dc); }
+.en-partida .ficha .vida { height: 16px; margin: 8px 0 4px; }
+.en-partida .ficha .vida b { line-height: 16px; text-shadow: 1px 1px 2px var(--negro), -1px -1px 2px var(--negro); }
+.en-partida .ficha:not(.lista) .ulti i { background: var(--riel-dc); }
+.en-partida .ficha.caido { border-left-color: var(--coral-dc); }
+.en-partida .mapa { background: var(--panel-dc); border: 2px solid var(--riel-dc); }
+.en-partida .mapa::before {
+  content: 'RADAR';
+  position: absolute;
+  bottom: 100%;
+  right: -2px;
+  background: var(--riel-dc);
+  color: var(--negro);
+  padding: 4px 12px;
+  font: 800 var(--f2)/1 var(--titulo);
+  letter-spacing: .12em;
+}
+@media (max-height: 720px) {
+  .en-partida .meta { top: 52px; left: 12px; }
+}
+
+.en-partida .aviso b {
+  background: var(--riel-dc);
+  color: var(--carbon);
+  box-shadow: -8px 4px 0 var(--coral-dc);
+  transform: skewX(-8deg);
+}

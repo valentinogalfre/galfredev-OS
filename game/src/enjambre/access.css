@@ -1,0 +1,29 @@
+.overlay .access {
+  --ice: #61f3e6; --ember: #ff7158;
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 3vh 5vw; color: #f1fff6; font: 500 1.2vw/1.3 var(--texto);
+  background: url('./scarab.svg') no-repeat 100% 44% / 46vw auto,
+    radial-gradient(ellipse at 78% 47%, #114451 0%, transparent 46%),
+    linear-gradient(90deg, #07131e 40%, transparent),
+    repeating-linear-gradient(0deg, #123342 0px, transparent 1px, transparent 42px),
+    repeating-linear-gradient(90deg, #123342 0px, #061722 1px, #061722 42px);
+}
+.access .brand span, .access .status { color: var(--ice); font: 500 1.1vw/1.2 var(--rotulo); text-transform: uppercase; letter-spacing: .13em; }
+.access .brand img { height: 1.65vw; }
+.access h1 { font: 800 8.3vw/.98 var(--titulo); letter-spacing: -.065em; transform: skewX(-9deg); text-transform: uppercase; margin: 1vh 0; }
+.access .sub { width: 46vw; color: #bbd7dc; font-size: 1.5vw; margin: 1.5vh 0 3vh; }
+.access .join-panel { display: flex; align-items: center; width: 52vw; }
+.access .code { flex: none; width: 16vw; height: 16vw; background: white; padding: .8vw; margin-right: 2vw; }
+.access .code svg { display: block; width: 100%; }
+.access .join-info { flex: 1; min-width: 0; }
+.access .join-info h2 { font: 800 2vw/1.1 var(--titulo); margin: 1vh 0; }
+.access .roster { display: grid; grid-template-columns: 1fr 1fr; }
+.access .roster .seat { background: transparent; border: 0; padding: .35vw 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; font-size: 1vw; }
+.access .seat:only-child { grid-column: 1 / 3; }
+.access .seat .dot { display: inline-block; }
+.access .chips { margin: 1.5vh 0 0; }
+.overlay .access .chip { color: #aac5cc; border: 0; border-radius: 0; padding: .5vw .85vw; font-size: 1.05vw; margin: 0 .4vw 0 0; background: #163042; }
+.overlay .access .chip.on { background: var(--ember); color: #081720; }
+.access .sponsors-strip { font-size: 1vw; line-height: 1.4; letter-spacing: .06em; color: #92b1bc; margin-top: 4vh; }
+.access .sponsors-strip b { color: var(--ice); }
