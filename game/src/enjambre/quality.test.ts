@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Sharpness } from './quality.ts';
+import { Sharpness, maxScale } from './quality.ts';
 
 test('recupera nitidez solo con margen sostenido y respeta el límite del proyector', () => {
   const q = new Sharpness(0.85);
@@ -21,4 +21,11 @@ test('un bajón fuerte reduce de inmediato y no vuelve a probar el nivel fallido
   assert.equal(scale, 0.6);
   assert.equal(q.sample(scale, 40), 0.6);
   assert.equal(q.sample(scale, 40), 0.5);
+});
+
+test('los píxeles extra se habilitan solo en pantallas densas y hasta Full HD', () => {
+  assert.equal(maxScale(1280, 720, 2, false), 1.5);
+  assert.equal(maxScale(1280, 720, 1, false), 1);
+  assert.equal(maxScale(1280, 720, 2, true), 0.85);
+  assert.equal(maxScale(1920, 1080, 2, false), 1);
 });

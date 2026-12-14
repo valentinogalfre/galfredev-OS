@@ -132,7 +132,7 @@ h1 { font: 800 var(--f8)/1 var(--titulo); letter-spacing: -.02em; margin-bottom:
 .carta.r3 { box-shadow: 0 0 18px var(--r3-brillo); }
 @keyframes carta-in { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
 .mapa { position: fixed; right: 12px; bottom: 12px; width: 156px; height: 100px; background: var(--velo-medio); border: 1px solid var(--linea); pointer-events: none; z-index: 4; }
-.mapa canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.mapa canvas { width: 100%; height: 100%; display: block; image-rendering: auto; }
 .aviso { position: fixed; top: 22%; left: 0; right: 0; text-align: center; z-index: 5; pointer-events: none; }
 .aviso b { display: inline-block; padding: 12px 24px; background: var(--cinta); color: var(--carbon); font: 800 var(--f7)/1 var(--titulo); letter-spacing: .02em; text-transform: uppercase; }
 .aviso span { display: block; margin-top: 8px; font: 700 var(--f5)/1 var(--titulo); text-shadow: 0 2px 0 var(--carbon), 0 0 12px var(--negro); }
@@ -258,4 +258,10 @@ h1 { font: 800 var(--f8)/1 var(--titulo); letter-spacing: -.02em; margin-bottom:
   color: var(--carbon);
   box-shadow: -8px 4px 0 var(--coral-dc);
   transform: skewX(-8deg);
+}
+
+.en-partida .etiqueta {
+  padding: 4px 8px; background: var(--panel-dc); color: var(--blanco);
+  border-left: 4px solid var(--riel-dc); border-radius: 4px;
+  font: 700 var(--f2)/1 var(--titulo); text-shadow: none;
 }

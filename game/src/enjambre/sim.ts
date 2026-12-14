@@ -92,7 +92,7 @@ export interface Player {
   invuln: number; ult: number; ultT: number; hitFlash: number;
   skills: OwnedSkill[]; items: OwnedItem[];
   cards: Card[]; picked: boolean; rerolls: number;
-  inX: number; inY: number; inDash: boolean; inUlt: boolean; prevDash: boolean; prevUlt: boolean;
+  inX: number; inY: number; inDash: boolean; inUlt: boolean; dashPending: boolean; ultPending: boolean;
   dmg: number; cdMul: number; area: number; speed: number; regen: number; magnet: number; crit: number; armor: number; luck: number; charge: number;
   duck: boolean; novaBudget: number;
 }
@@ -236,7 +236,7 @@ export class EnjambreSim {
         dashT: 0, dashCd: 0, dashDx: 1, dashDy: 0, invuln: 0, ult: 0, ultT: 0, hitFlash: 0,
         skills: [{ id: hero.start, lv: 1, evo: false, cd: 0.5, aux: 0, pow: 0, contract: false }], items: [],
         cards: [], picked: false, rerolls: 2,
-        inX: 0, inY: 0, inDash: false, inUlt: false, prevDash: false, prevUlt: false,
+        inX: 0, inY: 0, inDash: false, inUlt: false, dashPending: false, ultPending: false,
         dmg: 1, cdMul: 1, area: 1, speed: hero.speed, regen: 0, magnet: 2.6, crit: 0.05, armor: 0, luck: 0, charge: 1,
         duck: false, novaBudget: 0,
       };
@@ -256,8 +256,26 @@ export class EnjambreSim {
     if (!p) return;
     p.inX = Math.max(-1, Math.min(1, x || 0));
     p.inY = Math.max(-1, Math.min(1, y || 0));
+    // El puente puede entregar el toque y la suelta en el mismo cuadro.
+    // Recordar el flanco y su dirección, no solo el último estado del botón.
+    if (!this.pick && !p.downed) {
+      if (dash && !p.inDash && p.dashCd <= 0.12) {
+        p.dashPending = true;
+        const m = Math.hypot(p.inX, p.inY);
+        p.dashDx = m > 0.12 ? p.inX / m : p.dirX;
+        p.dashDy = m > 0.12 ? p.inY / m : p.dirY;
+      }
+      if (ult && !p.inUlt && p.ult >= 1) p.ultPending = true;
+    }
     p.inDash = dash;
     p.inUlt = ult;
+  }
+
+  releaseInput(id: number): void {
+    const p = this.byId(id);
+    if (!p) return;
+    p.inX = p.inY = 0;
+    p.ultPending = p.dashPending = p.inDash = p.inUlt = false;
   }
 
   choose(id: number, i: number): boolean {
@@ -388,6 +406,7 @@ export class EnjambreSim {
       p.ultT = Math.max(0, p.ultT - dt);
       p.novaBudget = Math.min(5, p.novaBudget + dt * 5);
       if (p.downed) {
+        p.ultPending = p.dashPending = false;
         this.revive(p, dt);
         continue;
       }
@@ -396,19 +415,22 @@ export class EnjambreSim {
       let my = p.inY;
       const m = Math.hypot(mx, my);
       p.moving = m > 0.12;
-      if (m > 1) { mx /= m; my /= m; }
-      if (p.moving) { p.dirX = mx / Math.max(m, 0.001) * Math.min(m, 1); p.dirY = my / Math.max(m, 0.001) * Math.min(m, 1); const n = Math.hypot(p.dirX, p.dirY); p.dirX /= n; p.dirY /= n; }
-      if (p.inDash && !p.prevDash && p.dashCd <= 0) {
+      if (p.moving) {
+        p.dirX = mx / m;
+        p.dirY = my / m;
+        if (m > 1) { mx = p.dirX; my = p.dirY; }
+      } else {
+        mx = my = 0;
+      }
+      if (p.dashPending && p.dashCd <= 0) {
+        p.dashPending = false;
         p.dashT = 0.18;
         p.dashCd = p.hero === 'sec' ? 1.1 : 1.6;
-        p.dashDx = p.dirX;
-        p.dashDy = p.dirY;
         p.invuln = Math.max(p.invuln, 0.3);
         this.emit({ t: 'dash', x: p.x, y: p.y, id: p.id });
       }
-      if (p.inUlt && !p.prevUlt && p.ult >= 1) this.ultimate(p, i);
-      p.prevDash = p.inDash;
-      p.prevUlt = p.inUlt;
+      if (p.ultPending && p.ult >= 1) this.ultimate(p, i);
+      p.ultPending = false;
       let vx: number;
       let vy: number;
       if (p.dashT > 0) {
@@ -1460,7 +1482,7 @@ export class EnjambreSim {
       const p = this.players[i];
       p.cards = this.deal(p, why);
       p.picked = false;
-      p.inX = 0; p.inY = 0;
+      this.releaseInput(p.id);
     }
   }
 

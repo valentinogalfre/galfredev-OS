@@ -387,8 +387,11 @@ function drawPad(seat: SeatState, isLead: boolean): void {
     }
     const dead = 6;
     const gain = d > dead ? (Math.min(d, reach) - dead) / ((reach - dead) * Math.min(d, reach)) : 0;
+    const wasStill = joyX * joyX + joyY * joyY <= 0.12 ** 2;
     joyX = dx * gain;
     joyY = dy * gain;
+    // El primer movimiento sale ya. El arrastre continuo conserva el límite de 25 Hz.
+    if (wasStill && joyX * joyX + joyY * joyY > 0.12 ** 2) sendInput();
     knob.style.transform = `translate(${dx}px,${dy}px)`;
   };
   const place = () => {

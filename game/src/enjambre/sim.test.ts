@@ -527,3 +527,47 @@ it('Kernel deja un hueco de lado alternado sin embestir durante los anillos', ()
     }
   }
 });
+
+describe('Mando de Enjambre', () => {
+  it('un toque entre cuadros conserva la dirección y dispara una sola vez', () => {
+    const sim = new EnjambreSim('normal', seeds(4), 22);
+    const p = sim.players[0];
+    p.ult = 1;
+    sim.setInput(1, 0, -1, true, true);
+    sim.setInput(1, 1, 0, false, false);
+    sim.step(1 / 30);
+    assert.equal(p.dashDy, -1);
+    assert.ok(p.dashT > 0);
+    assert.equal(p.ult, 0);
+    assert.equal(sim.players[1].dashT, 0);
+    p.ult = 1;
+    sim.step(1 / 30);
+    assert.equal(p.ult, 1);
+  });
+
+  it('acepta el esquive en los últimos 120 ms sin repetir al mantener pulsado', () => {
+    const sim = new EnjambreSim('normal', seeds(1), 10);
+    const p = sim.players[0];
+    p.dashCd = 0.1;
+    sim.setInput(1, 1, 0, true, false);
+    sim.step(0.05);
+    assert.equal(p.dashT, 0);
+    sim.step(0.05);
+    assert.ok(p.dashT > 0);
+    run(sim, 2);
+    assert.equal(p.dashCd, 0);
+  });
+
+  it('no hay deriva en reposo ni esquives pendientes al perder el mando', () => {
+    const sim = new EnjambreSim('normal', seeds(1), 4);
+    const p = sim.players[0], x = p.x, y = p.y;
+    sim.setInput(1, 0.06, -0.08, false, false);
+    sim.step(1 / 30);
+    sim.setInput(1, 1, 0, true, false);
+    sim.releaseInput(1);
+    sim.step(1 / 30);
+    assert.equal(p.x, x);
+    assert.equal(p.y, y);
+    assert.equal(p.dashT, 0);
+  });
+});

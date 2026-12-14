@@ -1,6 +1,6 @@
 /** La pared de Enjambre: corre la partida, la dibuja en 3D y atiende a los celulares de la sala. */
 import './wall.css';
-import { Sharpness } from './quality';
+import { Sharpness, maxScale } from './quality';
 import '../arcade-wall.css';
 import './access.css';
 import * as THREE from 'three';
@@ -58,7 +58,7 @@ const SHARP = 'gd.enjambre.nitidez';
 let proven = ((): number => { try { return Number(localStorage.getItem(SHARP)) || (legacy ? 0.85 : 1); } catch { return legacy ? 0.85 : 1; } })();
 // El suavizado de bordes solo se puede elegir al arrancar, y en GPUs chicas cuadruplica el consumo del framebuffer.
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.get('aa') === '1', precision: legacy ? 'mediump' : 'highp', powerPreference: 'high-performance' });
-let scale = Number(query.get('px')) || Math.min(legacy ? 0.85 : 1, window.devicePixelRatio || 1, proven);
+let scale = Number(query.get('px')) || Math.min(maxScale(innerWidth, innerHeight, devicePixelRatio || 1, legacy), proven);
 renderer.setPixelRatio(scale);
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.setClearColor(0x08080a);
@@ -93,6 +93,12 @@ fitCamera();
 addEventListener('resize', () => {
   viewW = innerWidth;
   viewH = innerHeight;
+  const limit = maxScale(viewW, viewH, devicePixelRatio || 1, legacy);
+  quality = new Sharpness(limit);
+  if (!query.has('px') && scale > limit) {
+    scale = limit;
+    renderer.setPixelRatio(scale);
+  }
   renderer.setSize(viewW, viewH, false);
   fitCamera();
 });
@@ -193,6 +199,9 @@ const link = connect<FromRoom>(
       for (const e of roster) {
         seen.add(e.id);
         if (e.on && firstOn === null) firstOn = e.id;
+      }
+      if (sim) for (const p of sim.players) {
+        if (p.id >= 0 && !roster.some(e => e.id === p.id && e.on)) sim.releaseInput(p.id);
       }
       for (const id of Array.from(slots.keys())) if (!seen.has(id)) slots.delete(id);
       // La sala guarda a los que se fueron por si vuelven: en la espera, un lugar ocupado por alguien
@@ -301,7 +310,8 @@ interface HeroRig { root: THREE.Group; body: THREE.Mesh; armL: THREE.Mesh; armR:
 const rigs: HeroRig[] = [];
 /** Los modelos se dibujan más grandes que su tamaño real en la partida: desde el sillón tienen que leerse. */
 const LOOK = 1.45;
-const ringGeo = softRing(0.8, 1.02);
+const ringGeo = softRing(0.8, 1.02, true);
+const restingRing = softRing(0.8, 1.02);
 const auraGeo = softRing(0.93, 1);
 let duck: THREE.Mesh | null = null;
 
@@ -884,7 +894,14 @@ function drawWorld(dt: number, t: number): void {
       r.ring.scale.setScalar(1 + (p.ult >= 1 ? Math.sin(t * 8) * 0.12 : 0));
       if (dashing) fx.burst(p.x, 0.7, p.y, 2, p.color, 1.5, 0.6, 0.2);
     }
-    (r.ring.material as THREE.MeshBasicMaterial).color.set(p.downed ? 0xff4438 : p.ult >= 1 ? 0xffffff : p.color);
+    const ringMat = r.ring.material as THREE.MeshBasicMaterial;
+    const shape = p.downed || p.dashCd > 0 ? restingRing : ringGeo;
+    if (r.ring.geometry !== shape.geometry) {
+      r.ring.geometry = shape.geometry;
+      ringMat.alphaMap = shape.alphaMap;
+    }
+    r.ring.rotation.y = Math.atan2(p.dirX, p.dirY);
+    ringMat.color.set(p.downed ? 0xff4438 : p.ult >= 1 ? 0xffffff : p.color);
     r.mat.uniforms.uDim.value = p.downed ? 0.45 : p.hitFlash > 0 ? 2.2 : p.invuln > 0 && !p.dashT && Math.sin(t * 40) > 0 ? 0.6 : 1;
     m4.makeScale(0.6, 1, 0.6).setPosition(p.x, 0.03, p.y);
     shadows.setMatrixAt(nShadow++, m4);
@@ -924,14 +941,14 @@ function drawWorld(dt: number, t: number): void {
     // Si dos van pegados, los nombres se apilan en vez de pisarse.
     const lx = Math.round((v3.x * 0.5 + 0.5) * viewW);
     let ly = Math.round((-v3.y * 0.5 + 0.5) * viewH);
-    const lh = Math.max(14, viewH * 0.024);
+    const lh = Math.max(22, Math.round(viewH * 0.031));
     for (let j = 0; j < i; j++) if (Math.abs(labelX[j] - lx) < viewW * 0.07 && Math.abs(labelY[j] - ly) < lh) ly = labelY[j] - lh;
     if (lx !== labelX[i] || ly !== labelY[i]) {
       labelX[i] = lx; labelY[i] = ly;
       labels[i].style.transform = `translate(${lx}px,${ly}px) translate(-50%,-100%)`;
     }
     const lc = hex(p.color);
-    if (lc !== labelColor[i]) { labelColor[i] = lc; labels[i].style.color = lc; }
+    if (lc !== labelColor[i]) { labelColor[i] = lc; labels[i].style.borderColor = lc; }
     const lt = p.downed ? `${p.name} · caído` : p.name;
     if (lt !== labelText[i]) { labelText[i] = lt; labels[i].textContent = lt; }
     if (!labelShown[i]) { labelShown[i] = true; labels[i].style.display = ''; }
@@ -1055,7 +1072,7 @@ let last = performance.now();
 let frames = 0;
 let since = last, lastFrameAt = last;
 let measuredPhase: Phase = phase;
-const quality = new Sharpness(Math.min(legacy ? 0.85 : 1, window.devicePixelRatio || 1));
+let quality = new Sharpness(maxScale(viewW, viewH, devicePixelRatio || 1, legacy));
 let stable = 0;
 let clock = 0;
 let tick = 0;

@@ -64,6 +64,12 @@ void main() {
   vec3 lit = vColor * (sky + sun * vec3(1.15, 1.05, 0.9));
   float d = distance(vGround, uFocus);
   float near = 1.0 - smoothstep(uReach * 0.45, uReach, d);
+  // Contraluz frío y reflejo de las caras superiores, sin otra pasada de luz.
+  float edge = 1.0 - abs(dot(n, vec3(0.0, 0.916, 0.401)));
+  float shine = max(0.0, dot(n, vec3(-0.19, 0.934, 0.302)));
+  shine *= shine;
+  shine *= shine;
+  lit += vec3(0.052, 0.14, 0.19) * edge * edge + vec3(0.12, 0.14, 0.15) * shine * shine;
   lit *= 0.25 + 0.75 * near;
   vec3 col = mix(lit, vColor * 1.7 * (0.5 + 0.5 * near), vGlow);
   col = mix(col, vec3(1.0), vFlash) * uDim;
@@ -310,8 +316,8 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
 }
 
 /** Máscara pequeña con mipmaps. La misma textura sirve a todos los aros del mismo ancho. */
-export function softRing(inner: number, outer: number) {
-  const extent = outer * 1.08;
+export function softRing(inner: number, outer: number, pointer = false) {
+  const extent = outer * (pointer ? 1.58 : 1.08);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
@@ -322,6 +328,17 @@ export function softRing(inner: number, outer: number) {
   ctx.strokeStyle = 'white';
   ctx.lineWidth = 64 * (outer - inner) / extent;
   ctx.stroke();
+  if (pointer) {
+    // La flecha y el aro comparten textura y llamada de dibujo.
+    ctx.beginPath();
+    ctx.moveTo(64, 125);
+    ctx.lineTo(47, 108);
+    ctx.lineTo(64, 112);
+    ctx.lineTo(81, 108);
+    ctx.closePath();
+    ctx.fillStyle = 'white';
+    ctx.fill();
+  }
   return {
     geometry: new THREE.RingGeometry(Math.max(0, inner - outer * 0.08), extent, 40).rotateX(-Math.PI / 2),
     alphaMap: new THREE.CanvasTexture(canvas),

@@ -24,3 +24,10 @@ export class Sharpness {
     return scale;
   }
 }
+
+/** En pantallas densas, subir hacia Full HD solo si los cuadros lo permiten. */
+export function maxScale(w: number, h: number, dpr: number, legacy: boolean): number {
+  if (legacy) return Math.min(0.85, dpr);
+  const hd = Math.min(1920 / w, 1080 / h);
+  return Math.min(dpr, 1.5, Math.max(1, hd));
+}
