@@ -92,7 +92,7 @@ b, strong, h1, h2, h3 { font-weight: inherit; }
 }
 
 /* Instrumentación de la pared durante la partida. */
-.en-partida {
+.en-partida, .pad {
   --panel-dc: rgba(3, 18, 31, .94);
   --riel-dc: #53f3ff;
   --coral-dc: #ff7666;

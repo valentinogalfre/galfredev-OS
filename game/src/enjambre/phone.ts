@@ -343,11 +343,24 @@ function drawPad(seat: SeatState, isLead: boolean): void {
         <div class="track" id="track">
           <div class="track-hint">Arrastrá para moverte</div>
           <div class="stick-base" id="stick-base"><div class="stick-knob" id="stick-knob"></div></div>
-          <div class="caido"><div>Caíste<small id="caido-txt">Esperá a un compañero</small></div></div>
+          <div class="caido">
+            <div class="rescue-panel">
+              <span id="rescue-title" role="status"></span>
+              <b id="rescue-percent"></b>
+              <div class="rescue-meter"><i id="rescue-fill"></i></div>
+              <small id="caido-txt"></small>
+            </div>
+          </div>
         </div>
         <div class="botones">
-          <button class="act-btn" id="btn-ult">DEFINITIVA<small id="ult-txt">Cargando</small><i id="ult-fill"></i></button>
-          <button class="act-btn ready" id="btn-dash">ESQUIVE<small>Rompe paredes rajadas</small></button>
+          <button class="act-btn" id="btn-ult">
+            <svg class="action-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M19 2 5 18h10l-2 12 14-17H17z"/></svg>
+            DEFINITIVA<small id="ult-txt">Cargando</small><i id="ult-fill"></i>
+          </button>
+          <button class="act-btn ready" id="btn-dash">
+            <svg class="action-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 5h7l9 11-9 11H3l9-11zM15 5h7l9 11-9 11h-7l9-11z"/></svg>
+            ESQUIVE<small>Listo</small>
+          </button>
         </div>
       </div>
     </div>
@@ -524,22 +537,31 @@ function updatePad(seat: SeatState): void {
     const ghost = document.getElementById('hp-ghost');
     if (ghost) ghost.style.width = fill.style.width;
     const num = document.getElementById('hp-num');
-    if (num) num.textContent = `${Math.max(0, seat.hp)} / ${seat.maxHp}`;
+    if (num) num.textContent = seat.downed ? 'CAÍDO' : `${Math.max(0, seat.hp)} / ${seat.maxHp}`;
   }
   const pad = document.getElementById('pad');
-  if (pad) pad.classList.toggle('down', seat.downed);
+  pad?.classList.toggle('down', seat.downed);
+  pad?.classList.toggle('receiving', seat.downed && !!seat.rescue?.active);
   if (seat.downed && !wasDown) {
     releaseControls();
     buzz(200);
   }
   wasDown = seat.downed;
-  const back = document.getElementById('caido-txt');
-  if (back && seat.downed) back.textContent = seat.back ? `Un compañero te levanta, o volvés solo en ${seat.back} s` : 'Esperá a un compañero';
+  if (seat.downed && pad) {
+    const percent = seat.rescue?.percent ?? 0;
+    const active = !!seat.rescue?.active;
+    const title = document.getElementById('rescue-title')!;
+    const text = active ? 'Rescate en curso' : percent ? 'Progreso guardado' : 'Esperando ayuda';
+    if (title.textContent !== text) title.textContent = text;
+    document.getElementById('rescue-percent')!.textContent = `${percent}%`;
+    document.getElementById('rescue-fill')!.style.transform = `scaleX(${percent / 100})`;
+    document.getElementById('caido-txt')!.textContent = seat.back ? `Volvés automáticamente en ${seat.back} s` : 'Esperá a un compañero';
+  }
   const dash = document.getElementById('btn-dash');
   if (dash) {
     dash.classList.toggle('ready', seat.dashReady);
     const txt = dash.querySelector('small');
-    if (txt) txt.textContent = seat.dashReady ? 'Rompe paredes rajadas' : 'Recargando';
+    if (txt) txt.textContent = seat.dashReady ? 'Listo' : seat.dashWait ? `${(seat.dashWait / 10).toFixed(1).replace('.', ',')} s` : 'Recargando';
   }
   const ult = document.getElementById('btn-ult');
   if (ult) ult.classList.toggle('ready', seat.ult >= 1);
@@ -551,7 +573,10 @@ function updatePad(seat: SeatState): void {
   const mis = document.getElementById('mis');
   if (mis && (key !== skillsKey || !mis.firstChild)) {
     skillsKey = key;
-    mis.innerHTML = seat.skills.map((s) => `<span class="${s.evo ? 'evo' : ''}" style="background:${SKILLS.find((x) => x.id === s.id)!.color}">${s.lv}</span>`).join('');
+    mis.innerHTML = seat.skills.map((s) => {
+      const skill = SKILLS.find((x) => x.id === s.id)!;
+      return `<span class="${s.evo ? 'evo' : ''}" style="--c:${skill.color}"><em>${esc(skill.name)}</em>${s.lv}</span>`;
+    }).join('');
   }
 }
 

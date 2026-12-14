@@ -8,7 +8,7 @@ import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { wallRenderer } from '../render/meter';
 import { isLegacyDevice } from '../wall-resolution';
-import { EnjambreSim, KINDS, REBOOT, MAX_ENEMIES, MAX_FOE_SHOTS, MAX_GEMS, MAX_HAZARDS, MAX_MINES, MAX_SHOTS, VIEW_HH, VIEW_HW, type EnemyKind, type Player, type PlayerSeed, type SimEvent } from './sim';
+import { EnjambreSim, KINDS, REBOOT, REVIVE_RADIUS, rescuePercent, MAX_ENEMIES, MAX_FOE_SHOTS, MAX_GEMS, MAX_HAZARDS, MAX_MINES, MAX_SHOTS, VIEW_HH, VIEW_HW, type EnemyKind, type Player, type PlayerSeed, type SimEvent } from './sim';
 import {
   BOSSES, DEFAULT_SETTINGS, DIFFICULTIES, GEM_TIERS, HEROES, INCIDENTS, MAX_PLAYERS, PLAYER_COLORS, RARITIES, SECTORS, SKILLS, cardText, gemTier,
   type Card, type Command, type Difficulty, type FromRoom, type HeroId, type Phase, type RosterEntry, type SeatState, type Settings, type Shared,
@@ -158,7 +158,9 @@ const skillOf = (id: string) => SKILLS.find((s) => s.id === id);
 function seatOf(p: Player): SeatState {
   return {
     id: p.id, name: p.name, color: p.color, hero: p.hero, hp: Math.ceil(p.hp), maxHp: p.maxHp, downed: p.downed, back: p.downed && sim ? Math.ceil(REBOOT[sim.difficulty] - p.downT) : 0, kills: p.kills,
-    dashReady: p.dashCd <= 0, ult: Math.round(p.ult * 100) / 100,
+    rescue: p.downed ? { percent: rescuePercent(p), active: p.receivingHelp } : undefined,
+    dashReady: p.dashCd <= 0, dashWait: p.dashCd > 0 ? Math.ceil(p.dashCd * 10) : undefined,
+    ult: Math.floor(p.ult * 100) / 100,
     skills: p.skills.map((s) => ({ id: s.id, lv: s.lv, evo: s.evo, pow: s.pow, contract: s.contract })), items: p.items.map((i) => ({ id: i.id, lv: i.lv, pts: i.pts })),
     cards: p.cards, picked: p.picked, rerolls: p.rerolls,
     stats: { dmg: Math.round(p.dmg * 100), rate: Math.round(100 / p.cdMul), area: Math.round(p.area * 100), speed: Math.round((p.speed / (HEROES.find((h) => h.id === p.hero) || HEROES[0]).speed) * 100), crit: Math.round(p.crit * 100), armor: Math.round(p.armor * 100) },
@@ -310,8 +312,9 @@ interface HeroRig { root: THREE.Group; body: THREE.Mesh; armL: THREE.Mesh; armR:
 const rigs: HeroRig[] = [];
 /** Los modelos se dibujan más grandes que su tamaño real en la partida: desde el sillón tienen que leerse. */
 const LOOK = 1.45;
-const ringGeo = softRing(0.8, 1.02, true);
-const restingRing = softRing(0.8, 1.02);
+const RING_RADIUS = 1.02;
+const ringGeo = softRing(0.8, RING_RADIUS, true);
+const restingRing = softRing(0.8, RING_RADIUS);
 const auraGeo = softRing(0.93, 1);
 let duck: THREE.Mesh | null = null;
 
@@ -498,7 +501,8 @@ function renderOverlay(): void {
   }
 }
 
-function say(title: string, sub: string): void {
+function say(title: string, sub: string, rescue = false): void {
+  notice.classList.toggle('rescue-hint', rescue);
   notice.innerHTML = `<b>${esc(title)}</b><span>${esc(sub)}</span>`;
   notice.classList.remove('hidden');
   noticeT = sub.length > 40 ? 4.5 : 3;
@@ -509,6 +513,7 @@ interface Ficha { root: HTMLDivElement; kills: HTMLElement; hpNum: HTMLElement; 
 const fichas: Ficha[] = [];
 function renderTeam(): void {
   if (!sim) return;
+  const reboot = REBOOT[sim.difficulty];
   while (fichas.length > sim.players.length) team.removeChild(fichas.pop()!.root);
   // De a dos o más las fichas pasan a tira compacta para dejar libre la arena.
   const compact = sim.players.length >= 2;
@@ -529,11 +534,11 @@ function renderTeam(): void {
         skills: root.querySelector('.skills') as HTMLElement, key: '', lastHp: p.hp, owner: p.id,
       };
     }
-    const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
+    const pct = p.downed ? rescuePercent(p) : Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
     f.hp.style.width = `${pct}%`;
     f.ghost.style.width = `${pct}%`;
-    f.hpNum.textContent = p.downed ? 'CAÍDO' : (compact ? `${Math.ceil(p.hp)}/${p.maxHp}` : `${Math.ceil(p.hp)} / ${p.maxHp}`);
-    f.kills.textContent = compact ? `${p.kills}` : `${p.kills} bajas`;
+    f.hpNum.textContent = p.downed ? `RESCATE ${pct}%` : (compact ? `${Math.ceil(p.hp)}/${p.maxHp}` : `${Math.ceil(p.hp)} / ${p.maxHp}`);
+    f.kills.textContent = p.downed ? `${Math.ceil(reboot - p.downT)} s` : compact ? `${p.kills}` : `${p.kills} bajas`;
     f.ult.style.width = `${Math.round(p.ult * 100)}%`;
     if (p.hp < f.lastHp - 0.5) {
       f.root.classList.remove('golpe');
@@ -541,6 +546,7 @@ function renderTeam(): void {
     }
     f.lastHp = p.hp;
     f.root.classList.toggle('caido', p.downed);
+    f.root.classList.toggle('rescate', p.receivingHelp);
     f.root.classList.toggle('poca', !p.downed && pct < 30);
     f.root.classList.toggle('lista', p.ult >= 1 && !p.downed);
     // Lo que cambia poco se vuelve a armar solo cuando cambia: así la ficha nueva puede entrar animada.
@@ -633,7 +639,14 @@ function drawMini(): void {
   sim.map.pois.forEach((p) => { if (!p.used && explored[Math.floor(p.y / TILE) * GW + Math.floor(p.x / TILE)]) dot(p.x, p.y, '#f4c430', 1); });
   const goal = target();
   if (goal) dot(goal.x, goal.y, '#ff4438', 2);
-  for (const p of sim.players) dot(p.x, p.y, hex(p.color), 1);
+  for (const p of sim.players) if (!p.downed) dot(p.x, p.y, hex(p.color), 1);
+  for (const p of sim.players) if (p.downed) {
+    const x = Math.round(p.x), y = Math.round(p.y);
+    dot(x, y, '#07131e', 4);
+    mini.fillStyle = p.receivingHelp ? '#53f3ff' : '#ff7666';
+    mini.fillRect(x - 3, y - 1, 7, 3);
+    mini.fillRect(x - 1, y - 3, 3, 7);
+  }
 }
 
 /** Adónde conviene ir: el jefe despierto, o la compuerta abierta si el grupo todavía no la cruzó. */
@@ -722,7 +735,7 @@ function onEvent(e: SimEvent): void {
       break;
     }
     case 'hurt': shake = Math.max(shake, 0.35); fx.burst(x, 1, z, 10, 0xff4438, 6, 0.5); sound.hurt(); break;
-    case 'down': fx.ring(x, z, 4, 0xff4438, 0.7); say('COMPAÑERO CAÍDO', 'Párense al lado para levantarlo'); break;
+    case 'down': fx.ring(x, z, 4, 0xff4438, 0.7); say('Compañero caído', 'Entrá al círculo para rescatarlo', true); break;
     case 'up': fx.ring(x, z, 3, 0x4fd97a, 0.6); fx.burst(x, 1, z, 24, 0x4fd97a, 8, 0.6); sound.pick(); break;
     case 'dash': fx.burst(x, 0.6, z, 10, 0xf1ede6, 4, 0.5, 0.3); sound.dash(); break;
     case 'ult': fx.ring(x, z, 9, 0xe4a32b, 0.7); fx.ring(x, z, 5, 0xf1ede6, 0.5); fx.burst(x, 1, z, 50, 0xe4a32b, 12, 0.8); shake = 0.5; sound.ult(); break;
@@ -876,7 +889,8 @@ function drawWorld(dt: number, t: number): void {
     if (p.downed) {
       inner.rotation.x = -Math.PI / 2;
       inner.position.y = 0.3;
-      r.ring.scale.setScalar(1.6 + Math.sin(t * 6) * 0.2 + (p.reviveT / 2.2) * 1.4);
+      // Mantener fijo el radio visible aunque el rescate se interrumpa.
+      r.ring.scale.setScalar(REVIVE_RADIUS / RING_RADIUS);
     } else {
       const dashing = p.dashT > 0;
       r.walk += dt * (p.moving ? 13 : 0);
@@ -901,7 +915,7 @@ function drawWorld(dt: number, t: number): void {
       ringMat.alphaMap = shape.alphaMap;
     }
     r.ring.rotation.y = Math.atan2(p.dirX, p.dirY);
-    ringMat.color.set(p.downed ? 0xff4438 : p.ult >= 1 ? 0xffffff : p.color);
+    ringMat.color.set(p.downed ? (p.receivingHelp ? 0x53f3ff : 0xff634d) : p.ult >= 1 ? 0xffffff : p.color);
     r.mat.uniforms.uDim.value = p.downed ? 0.45 : p.hitFlash > 0 ? 2.2 : p.invuln > 0 && !p.dashT && Math.sin(t * 40) > 0 ? 0.6 : 1;
     m4.makeScale(0.6, 1, 0.6).setPosition(p.x, 0.03, p.y);
     shadows.setMatrixAt(nShadow++, m4);
@@ -949,7 +963,7 @@ function drawWorld(dt: number, t: number): void {
     }
     const lc = hex(p.color);
     if (lc !== labelColor[i]) { labelColor[i] = lc; labels[i].style.borderColor = lc; }
-    const lt = p.downed ? `${p.name} · caído` : p.name;
+    const lt = p.downed ? `+ ${p.name} · ${p.receivingHelp ? 'Rescate' : 'Ayuda'}` : p.name;
     if (lt !== labelText[i]) { labelText[i] = lt; labels[i].textContent = lt; }
     if (!labelShown[i]) { labelShown[i] = true; labels[i].style.display = ''; }
   }

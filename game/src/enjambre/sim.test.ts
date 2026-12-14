@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { EnjambreSim, MAX_ENEMIES, MINIS, VIEW_HH, VIEW_HW, type PlayerSeed } from './sim.ts';
+import { EnjambreSim, REVIVE_RADIUS, rescuePercent, MAX_ENEMIES, MINIS, VIEW_HH, VIEW_HW, type PlayerSeed } from './sim.ts';
 import { FAMILIES, ITEMS, SKILLS, gemTier, type HeroId } from './protocol.ts';
 import { CRACK, GATE, tileAt } from './map.ts';
 
@@ -241,6 +241,26 @@ describe('Enjambre', () => {
     }
     assert.ok(!a.downed);
     assert.ok(a.hp <= a.maxHp * 0.3 + 1);
+  });
+
+  it('el indicador de rescate se pausa al salir del círculo y se limpia al revivir', () => {
+    const sim = new EnjambreSim('normal', seeds(2), 6);
+    const [a, b] = sim.players;
+    sim.hurt(a, 9999);
+    b.y = a.y;
+    b.x = a.x + REVIVE_RADIUS - 0.1;
+    run(sim, 0.5);
+    const progress = rescuePercent(a);
+    assert.ok(a.receivingHelp && progress > 0 && progress < 100);
+    b.x = a.x + REVIVE_RADIUS + 0.1;
+    run(sim, 0.5);
+    assert.equal(a.receivingHelp, false);
+    assert.equal(rescuePercent(a), progress);
+    b.x = a.x + 0.6;
+    run(sim, 1.8);
+    assert.equal(a.downed, false);
+    assert.equal(a.receivingHelp, false);
+    assert.equal(rescuePercent(a), 0);
   });
 
   it('un caído se levanta con un compañero al lado, y si caen todos se termina', () => {

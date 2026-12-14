@@ -242,6 +242,9 @@ export interface SeatState {
   downed: boolean;
   /** Caído: segundos que faltan para levantarse solo. */
   back?: number;
+  rescue?: { percent: number; active: boolean };
+  /** Décimas de segundo para volver a esquivar. */
+  dashWait?: number;
   kills: number;
   dashReady: boolean;
   /** De 0 a 1: cuánto falta para la definitiva. */
