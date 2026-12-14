@@ -170,18 +170,15 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
       // El alfa es lo que el tiro tapa del piso: con cuerpo opaco el color no se lava sobre baldosas claras.
       float al = 0.0;
       if (kd < 0.5) {
-        // Deploy: un dardo de energía, cabeza redonda al blanco y cola que late hacia atrás.
-        float h = 0.2;
-        float k = clamp((y - h) / (1.0 - h), 0.0, 1.0);
-        float w = y < h ? 0.8 * sqrt(y / h) : 0.8 * pow(1.0 - k, 0.7);
-        float fade = pow(1.0 - k, 1.6);
-        float shape = smoothstep(w + 0.02, w * 0.55, ax);
-        float core = smoothstep(w * 0.45 + 0.02, w * 0.15, ax);
-        float beat = 0.75 + 0.25 * sin(y * 34.0 - uTime * 40.0);
-        float side = smoothstep(0.08, 0.0, abs(ax - 0.9 * (1.0 - k * 0.5))) * step(h, y) * fade * 0.35;
-        col = vColor * (shape * fade * (y < h ? 1.0 : 0.7 * beat) + side) + vec3(1.0, 0.8, 0.5) * core * fade * (y < h ? 0.3 : 0.04);
-        // Un filo oscuro alrededor: recorta el dardo contra el piso.
-        al = smoothstep(w + 0.16, w + 0.02, ax) * pow(fade, 0.7) * (y < h ? 0.95 : 0.72);
+        // Flecha de plasma bifurcada. El centro de la punta coincide con el impacto.
+        float head = max(ax * 1.12, abs(y - 0.14 - ax * 0.12) * 7.0);
+        float ridge = 1.0 - smoothstep(0.65, 1.0, head);
+        float wake = clamp((1.0 - y) * 1.18, 0.0, 1.0);
+        float rails = 1.0 - smoothstep(0.035, 0.16, abs(ax - 0.52 * wake));
+        float spine = 1.0 - smoothstep(0.03, 0.32, ax);
+        float trail = step(0.14, y) * wake * (rails * wake + spine);
+        col = vColor * (ridge + trail) + vec3(0.94, 1.0, 0.84) * (ridge * ridge + spine * wake * 0.45);
+        al = max(1.0 - smoothstep(0.94, 1.25, head), min(0.86, trail));
       } else if (kd < 1.5) {
         // Misil: ojiva, cuerpo claro con una franja, aletas y una llama que tiembla.
         float wb = min(0.42, 0.42 * y / 0.18);
@@ -249,34 +246,36 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
       } else {
         // Impacto: un aro que se abre con rayos, y un destello que se apaga. La fracción de vW es el avance.
         float prog = ph / 0.9;
-        float ang = atan(c2.y, c2.x);
-        float ring = smoothstep(0.14, 0.0, abs(d - (0.25 + 0.65 * prog)));
-        float rays = pow(abs(sin(ang * 4.0 + floor(vColor.r * 7.0 + vColor.b * 13.0))), 8.0) * smoothstep(0.3 + 0.65 * prog, 0.1, d);
-        col = (vColor * (ring + rays * 0.9) + vec3(1.0) * smoothstep(0.4, 0.0, d) * (1.0 - prog) * 0.5) * (1.0 - prog);
+        float ring = 1.0 - smoothstep(0.03, 0.15, abs(d - (0.19 + 0.68 * prog)));
+        vec2 ray = abs(c2);
+        float crossRay = min(ray.x, ray.y);
+        float diagonal = abs(ray.x - ray.y);
+        float rays = (1.0 - smoothstep(0.01, 0.10, min(crossRay, diagonal))) * (1.0 - d);
+        col = (vColor * (ring + max(0.0, rays)) + vec3(1.0) * max(0.0, 1.0 - d * 2.2)) * (1.0 - prog);
       }`
     : kind === 'orb' ? /* glsl */ `
-      // El tiro enemigo tiene que leerse entre cien luces y sobre piso claro: un disco oscuro detrás, aro neto,
-      // cuatro púas que giran, centro rosado (nunca blanco) y una cola corta que dice para dónde va.
-      vec2 q = vec2((vUv.x - 0.5) * 2.0, (vUv.y - 0.27) / 0.27);
-      float d = length(q);
-      float pulse = 0.8 + 0.2 * sin(uTime * 16.0 + vW);
-      float ang = atan(q.y, q.x) + uTime * 6.0 + vW;
-      float star = 0.74 + 0.24 * pow(abs(cos(ang * 2.0)), 6.0);
-      float body = smoothstep(star + 0.04, star - 0.04, d);
-      float rim = smoothstep(0.1, 0.0, abs(d - 0.6));
-      float core = smoothstep(0.42, 0.22, d) * pulse;
-      float ty = clamp((vUv.y - 0.27) / 0.73, 0.0, 1.0);
-      float tw = 0.62 * (1.0 - ty);
-      float tail = step(0.27, vUv.y) * smoothstep(tw + 0.05, tw * 0.4, abs(q.x)) * pow(1.0 - ty, 1.5) * (1.0 - body);
-      float al = body * 0.97 + tail * 0.12;
-      vec3 col = vColor * (body * 0.30 + rim * 1.18 + tail * 0.64) + vec3(1.0, 0.5, 0.58) * core * 0.9;`
+      // Rombo hostil con centro claro, contorno oscuro y dos lóbulos hacia atrás.
+      vec2 q = vec2(abs(vUv.x - 0.5) * 2.0, (vUv.y - 0.27) / 0.27);
+      float d = max(q.x, abs(q.y)) * 0.42 + (q.x + abs(q.y)) * 0.58;
+      float shell = 1.0 - smoothstep(0.89, 0.99, d);
+      float rim = 1.0 - smoothstep(0.10, 0.19, abs(d - 0.62));
+      float eye = 1.0 - smoothstep(0.12, 0.32, d);
+      float life = 1.0 - vUv.y;
+      float tail = (1.0 - smoothstep(0.03, 0.22, abs(q.x - life))) * life * step(0.28, vUv.y) * (1.0 - shell);
+      float al = shell + tail * 0.55;
+      vec3 col = vec3(0.026, 0.001, 0.009) * shell + vColor * (rim + tail) + vec3(1.0, 0.67, 0.32) * eye;`
     : /* glsl */ `
-      float d = length(vUv - 0.5) * 2.0;
-      float rim = smoothstep(0.06, 0.0, abs(d - 0.95));
-      float fill = step(d, vW) * (0.22 + 0.1 * sin(uTime * 22.0));
-      float edge = smoothstep(0.05, 0.0, abs(d - vW)) * 0.7;
-      float stripes = step(0.5, fract((vUv.x + vUv.y) * 9.0 - uTime * 0.8)) * step(d, 0.95) * 0.07;
-      vec3 col = vColor * (rim + fill + edge + stripes) * (0.6 + 0.4 * vW);`;
+      // Anillo fijo para el radio de daño, cuenta regresiva hacia el centro.
+      vec2 q = abs(vUv - 0.5) * 2.0;
+      float d = length(q);
+      float rim = 1.0 - smoothstep(0.012, 0.045, abs(d - 0.95));
+      float countdown = 1.0 - smoothstep(0.008, 0.04, abs(d - (1.0 - vW) * 0.89));
+      float ticks = step(0.72, d) * (1.0 - smoothstep(0.02, 0.05, min(q.x, q.y)));
+      float hatch = step(0.76, fract((vUv.x + vUv.y) * 10.0));
+      float inside = 1.0 - smoothstep(0.98, 1.0, d);
+      float al = inside * min(1.0, 0.32 + 0.26 * vW + rim + ticks);
+      vec3 col = inside * (vColor * (rim + countdown * 0.54 + 0.04 + hatch * 0.09 + vW * vW * 0.2)
+        + vec3(1.0, 0.65, 0.24) * ticks);`;
   return new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `
       attribute vec4 aInst;
@@ -295,7 +294,7 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
       varying float vW;
       varying vec2 vUv;
       void main() {${body}
-        gl_FragColor = vec4(col, ${kind === 'zone' ? '0.0' : 'al'});
+        gl_FragColor = vec4(col, al);
         #include <colorspace_fragment>
       }`,
     uniforms: { uTime: UNIFORMS.uTime },

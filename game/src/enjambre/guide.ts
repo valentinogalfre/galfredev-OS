@@ -1,6 +1,16 @@
 /** La guía del celular: qué significa cada color, cada poder y cada bicho. Sale toda de los catálogos del juego. */
 import { BOSSES, CONTRACT_BONUS, FAMILIES, GEM_TIERS, HEROES, INCIDENTS, ITEMS, RARITIES, SKILLS } from './protocol';
 
+const TACTICS: Record<string, string> = {
+  null: 'A media vida deja una cadena de explosiones. Salí de costado.',
+  loop: 'Cada ocho segundos invierte el giro. Pasá por una de las dos aberturas.',
+  leak: 'Tras la primera marca explota otra hacia el jefe. Esquivá hacia afuera.',
+  gc: 'La succión termina antes del golpe. Seguí corriendo hasta salir del círculo.',
+  nodo: 'Los barridos alternan filas y columnas. Cruzá por donde ya explotó.',
+  ransom: 'Al aterrizar dispara un anillo con dos salidas. Sin escudo se queda quieto.',
+  kernel: 'En la segunda fase, cruzá el barrido y salí de la embestida. Al final alterná de lado.',
+};
+
 const FOES: readonly { name: string; text: string }[] = [
   { name: 'Bug', text: 'El de siempre. Solo no hace nada; de a cincuenta te encierran.' },
   { name: 'Ácaro', text: 'Chiquito y rápido. Poca vida: cualquier área lo limpia.' },
@@ -61,8 +71,8 @@ const TABS: readonly { id: string; name: string; html: () => string }[] = [
   },
   {
     id: 'jefes', name: 'Jefes', html: () => `
-      <p>Cada sector despierta a <b>uno de dos jefes, al azar</b>: no hay dos partidas iguales.</p>
-      ${Object.keys(BOSSES).map((k) => row('var(--peligro)', `${BOSSES[k].name} · sector ${BOSSES[k].sector + 1}`, BOSSES[k].hint)).join('')}
+      <p>Los tres primeros sectores sortean <b>uno de dos jefes</b>. En el último te espera Kernel Panic.</p>
+      ${Object.keys(BOSSES).map((k) => row('var(--peligro)', `${BOSSES[k].name} · sector ${BOSSES[k].sector + 1}`, BOSSES[k].hint + ' ' + (TACTICS[k] || ''))).join('')}
       <h3>Incidentes</h3>
       <p>Del sector 2 en adelante, cada sector llega con un incidente al azar.</p>
       ${INCIDENTS.map((i) => row('var(--cinta)', i.name, `${i.desc}.`)).join('')}`,

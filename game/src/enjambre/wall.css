@@ -140,8 +140,12 @@ h1 { font: 800 var(--f8)/1 var(--titulo); letter-spacing: -.02em; margin-bottom:
 .etiqueta { position: fixed; top: 0; left: 0; z-index: 3; font: 700 var(--f2)/1 var(--titulo); white-space: nowrap; text-shadow: 0 1px 0 var(--negro), 0 0 6px var(--negro); pointer-events: none; will-change: transform; }
 .numero { position: fixed; top: 0; left: 0; z-index: 3; font: 800 var(--f5)/1 var(--titulo); color: var(--hueso); text-shadow: 0 2px 0 var(--negro); pointer-events: none; will-change: transform, opacity; }
 .numero.crit { color: var(--cinta); font-size: var(--f7); }
-.bsod { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9; background: var(--bsod); color: var(--blanco); padding: 12vh 12vw; font: 500 2vw/1.5 var(--rotulo); }
-.bsod b { display: block; font: 800 9vw/1 var(--titulo); margin-bottom: 4vh; }
+.bsod { position: fixed; top: 16%; left: 50%; transform: translateX(-50%); z-index: 5; background: var(--bsod); color: var(--blanco); padding: 8px 16px; font: 500 var(--f4)/1.3 var(--rotulo); white-space: nowrap; }
+.bsod b { font: 800 var(--f5)/1 var(--titulo); margin-right: 8px; }
+.aviso.boss-hint { top: 17%; }
+.aviso.boss-hint b { font-size: var(--f3); padding: 4px 8px; }
+.aviso.boss-hint span { display: inline; padding: 4px 12px; font-size: var(--f4); background: var(--velo); }
+.en-partida .boss i { background-image: repeating-linear-gradient(90deg, transparent 0, transparent 3vw, var(--panel-dc) 3vw, var(--panel-dc) calc(3vw + 2px)); }
 .cartas { display: flex; margin-top: 8px; }
 .carta { flex: 1; margin-right: 8px; padding: 8px 8px; border: 1px solid var(--linea); border-left: 4px solid var(--c); font: 700 var(--f3)/1.2 var(--titulo); text-align: left; }
 .carta { border-left-color: var(--r); }
@@ -217,7 +221,7 @@ h1 { font: 800 var(--f8)/1 var(--titulo); letter-spacing: -.02em; margin-bottom:
   line-height: 1.25;
   letter-spacing: .06em;
 }
-.en-partida .meta i, .en-partida .boss i { background: var(--coral-dc); }
+.en-partida .meta i, .en-partida .boss i { background-color: var(--coral-dc); }
 .en-partida .xp, .en-partida .meta div { background: var(--linea-dc); }
 .en-partida .xp i { background: var(--riel-dc); }
 .en-partida .ficha {

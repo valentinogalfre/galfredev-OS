@@ -56,7 +56,7 @@ const legacy = isLegacyDevice();
 const SHARP = 'gd.enjambre.nitidez';
 let proven = ((): number => { try { return Number(localStorage.getItem(SHARP)) || (legacy ? 0.85 : 1); } catch { return legacy ? 0.85 : 1; } })();
 // El suavizado de bordes solo se puede elegir al arrancar, y en GPUs chicas cuadruplica el consumo del framebuffer.
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.has('aa') ? query.get('aa') !== '0' : (!legacy && proven >= 1), precision: legacy ? 'mediump' : 'highp', powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.get('aa') === '1', precision: legacy ? 'mediump' : 'highp', powerPreference: 'high-performance' });
 let scale = Number(query.get('px')) || Math.min(legacy ? 0.85 : 1, window.devicePixelRatio || 1, proven);
 renderer.setPixelRatio(scale);
 renderer.setSize(innerWidth, innerHeight, false);
@@ -106,7 +106,7 @@ const mapBox = el('mapa', '<canvas width="176" height="112"></canvas>');
 const mini = (mapBox.firstElementChild as HTMLCanvasElement).getContext('2d')!;
 const notice = el('aviso hidden');
 const arrow = el('flecha hidden');
-const bsod = el('bsod hidden', '<b>:(</b>Tu proyector tuvo un problema y necesita reiniciarse.<br>KERNEL_PANIC 0x000000ED<br><br>Mentira. Sigan jugando.');
+const bsod = el('bsod hidden', '<b>:(</b> KERNEL PANIC &nbsp; / &nbsp; FASE 2 · Esquivá el barrido');
 const fpsBox = el('fps');
 const overlay = el('overlay');
 const labels: HTMLDivElement[] = [];
@@ -282,6 +282,9 @@ const MAX_SPARKS = 64;
 const shots = instanced(flatQuad(), flatMaterial('bolt'), MAX_SHOTS * 2 + MAX_SPARKS);
 const foeShots = instanced(flatQuad(), flatMaterial('orb'), MAX_FOE_SHOTS);
 const hazards = instanced(flatQuad(), flatMaterial('zone'), MAX_HAZARDS);
+// Las amenazas se leen por encima de las estelas aliadas.
+shots.renderOrder = 2;
+foeShots.renderOrder = 3;
 const gems = instanced(glowGeo, glowMaterial(false), MAX_GEMS);
 const orbs = instanced(new THREE.IcosahedronGeometry(0.34, 0), glowMaterial(), 64);
 const mines = instanced(new THREE.BoxGeometry(0.8, 0.5, 0.5), glowMaterial(false), MAX_MINES);
@@ -562,8 +565,11 @@ function renderHud(): void {
   let max = 0;
   for (const e of sim.enemies) if (e.alive && e.boss) { hp += e.hp; max += e.maxHp; }
   bossBar.classList.toggle('hidden', !sim.bossUp);
+  notice.classList.toggle('boss-hint', sim.bossUp);
   if (sim.bossUp) {
-    const bHtml = `<span>${BOSSES[sim.bossKinds[sim.sector]].name}</span><div><i style="width:${Math.max(0, Math.min(100, (hp / Math.max(1, bossMax = Math.max(bossMax, max))) * 100))}%"></i></div>`;
+    bossMax = Math.max(bossMax, max);
+    const percent = Math.max(0, Math.min(100, Math.ceil(hp * 100 / Math.max(1, bossMax))));
+    const bHtml = `<span>${BOSSES[sim.bossKinds[sim.sector]].name} · ${percent}%</span><div><i style="width:${percent}%"></i></div>`;
     if (bHtml !== lastBossHtml) { lastBossHtml = bHtml; bossBar.innerHTML = bHtml; }
   } else {
     bossMax = 0;
@@ -717,9 +723,9 @@ function onEvent(e: SimEvent): void {
     case 'mark': fx.ring(x, z, 1.6, 0x635bff, 0.5); fx.burst(x, 1.4, z, 6, 0x635bff, 3, 0.4); sound.mark(); break;
     case 'spark': fx.burst(x, 1, z, 4, SKILL_COLOR[e.c || 0], 4, 0.4); break;
     case 'lvl': sound.level(); for (const p of sim!.players) { fx.ring(p.x, p.y, 4, 0xe4a32b, 0.6); fx.burst(p.x, 1, p.y, 20, 0xe4a32b, 7, 0.6); } break;
-    case 'boss': say(BOSSES[e.k || 'null'].name, BOSSES[e.k || 'null'].hint); shake = 0.8; sound.boss(); fx.ring(x, z, 12, 0xff4438, 1); break;
+    case 'boss': say('ALERTA', BOSSES[e.k || 'null'].hint); shake = 0.8; sound.boss(); fx.ring(x, z, 12, 0xff4438, 1); break;
     case 'tele': fx.bolt(x, z, e.x2 || 0, e.y2 || 0, 0xff4438, 3.4, 0.8, 0.08); break;
-    case 'bsod': bsod.classList.remove('hidden'); bsodT = 1.8; sound.lose(); break;
+    case 'bsod': bsod.classList.remove('hidden'); bsodT = 2.4; sound.warn(); break;
     case 'gate': stage!.openGate(e.c || 0); shake = 0.6; sound.secret(); break;
     case 'crack': stage!.breakCrack(x, z); fx.burst(x, 1.2, z, 40, 0x8d8d96, 9, 0.8); shake = 0.4; sound.boom(); sound.secret(); break;
     case 'poi': {
@@ -758,12 +764,12 @@ const angles = new Float32Array(MAX_ENEMIES);
 const prevX = new Float32Array(MAX_ENEMIES);
 const prevY = new Float32Array(MAX_ENEMIES);
 const counts = {} as Record<EnemyKind, number>;
-/** Deploy ámbar, misil naranja, dron cian, Fork violeta, fragmento lila y definitiva dorada. Van en lineal: por eso tan saturados. */
-const SHOT_COLOR: readonly (readonly [number, number, number])[] = [[1, 0.3, 0.03], [1, 0.14, 0.04], [0.03, 0.72, 1], [0.34, 0.1, 1], [0.6, 0.28, 1], [1, 0.55, 0.06]];
+/** Deploy verde lima, misil naranja, dron cian, Fork violeta, fragmento lila y definitiva dorada. Van en lineal: por eso tan saturados. */
+const SHOT_COLOR: readonly (readonly [number, number, number])[] = [[0.41, 1, 0.08], [1, 0.14, 0.04], [0.03, 0.72, 1], [0.34, 0.1, 1], [0.6, 0.28, 1], [1, 0.55, 0.06]];
 const SHOT_SIZE = [1, 1, 0.6, 1.1, 0.6, 1.5];
 const SHOT_HEX = SHOT_COLOR.map((c) => new THREE.Color(c[0], c[1], c[2]).getHex());
 /** Ancho y largo de cada tiro: los rápidos son trazos; Fork y su fragmento son cuadrados porque giran. */
-const SHOT_W = [0.8, 1.05, 0.7, 1.6, 1.4, 1.1];
+const SHOT_W = [1.04, 1.18, 0.95, 1.6, 1.4, 1.1];
 const SHOT_LEN = [3.8, 2.9, 4.2, 1.6, 1.4, 4.4];
 /** Cuánto gira por segundo cada tiro; cero para los que van de punta. */
 const SHOT_SPIN = [0, 0, 0, 9, 14, 0];
@@ -787,9 +793,16 @@ function put(mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: numb
 }
 function flush(mesh: THREE.InstancedMesh, count: number): void {
   mesh.count = count;
+  if (!count) return;
+  mesh.instanceMatrix.clearUpdateRanges();
+  mesh.instanceMatrix.addUpdateRange(0, count * 16);
   mesh.instanceMatrix.needsUpdate = true;
-  const inst = mesh.geometry.getAttribute('aInst');
-  if (inst) inst.needsUpdate = true;
+  const inst = mesh.geometry.getAttribute('aInst') as THREE.InstancedBufferAttribute | undefined;
+  if (inst) {
+    inst.clearUpdateRanges();
+    inst.addUpdateRange(0, count * 4);
+    inst.needsUpdate = true;
+  }
 }
 
 function drawWorld(dt: number, t: number): void {
@@ -834,8 +847,7 @@ function drawWorld(dt: number, t: number): void {
     }
   }
   for (const k of KINDS) if (enemyMesh[k]) flush(enemyMesh[k], counts[k]);
-  shields.count = nShield;
-  shields.instanceMatrix.needsUpdate = true;
+  flush(shields, nShield);
 
   // Héroes.
   let nOrb = 0;
@@ -926,8 +938,7 @@ function drawWorld(dt: number, t: number): void {
   for (let i = sim.players.length; i < MAX_PLAYERS; i++) {
     if (labelShown[i]) { labelShown[i] = false; labels[i].style.display = 'none'; }
   }
-  shadows.count = nShadow;
-  shadows.instanceMatrix.needsUpdate = true;
+  flush(shadows, nShadow);
   flush(orbs, nOrb);
   if (drones) flush(drones, nDrone);
 
@@ -944,7 +955,7 @@ function drawWorld(dt: number, t: number): void {
     // Los que van de punta se corren hacia atrás para que la cabeza quede donde el tiro pega.
     const back = spin ? 0 : len * 0.38;
     const x = s.x - (s.vx / sp) * back, z = s.y - (s.vy / sp) * back;
-    put(shots, n++, s.x, 0.06, s.y, 0, k * 3, 1, k * 3, c[0] * 0.16, c[1] * 0.16, c[2] * 0.16, 6);
+    if (scale >= 0.8 || s.kind === 5) put(shots, n++, s.x, 0.06, s.y, 0, k * 3, 1, k * 3, c[0] * 0.16, c[1] * 0.16, c[2] * 0.16, 6);
     put(shots, n++, x, 0.9, z, spin ? t * spin + i : Math.atan2(s.vx, s.vy), k * SHOT_W[s.kind], 1, len, c[0], c[1], c[2], s.kind + (i % 9) * 0.1);
     // Solo dejan chispas los que lo piden: humo del misil, polvo del Fork y brasas de la definitiva.
     if (s.kind === 1 && ((tick + i) & 1) === 0) fx.burst(x - (s.vx / sp) * 1.2, 0.9, z - (s.vy / sp) * 1.2, 1, 0x8a8f9c, 0.8, 0.55, 0.3);
@@ -965,14 +976,14 @@ function drawWorld(dt: number, t: number): void {
     if (!s.alive) continue;
     const sp = Math.hypot(s.vx, s.vy) || 1;
     // La cabeza queda donde el tiro pega; la cola va hacia atrás.
-    put(foeShots, n++, s.x - (s.vx / sp) * 0.69, 0.9, s.y - (s.vy / sp) * 0.69, Math.atan2(s.vx, s.vy), 1.6, 1, 3, 1, 0.07, 0.2, i);
+    put(foeShots, n++, s.x - (s.vx / sp) * 0.69, 0.9, s.y - (s.vy / sp) * 0.69, Math.atan2(s.vx, s.vy), 1.6, 1, 3, 1, 0.008, 0.074, i);
   }
   flush(foeShots, n);
   n = 0;
   for (let i = 0; i < MAX_HAZARDS; i++) {
     const h = sim.hazards[i];
     if (!h.alive) continue;
-    put(hazards, n++, h.x, 0.06, h.y, 0, h.r * 2, 1, h.r * 2, 1, 0.22, 0.16, 1 - h.t / h.total);
+    put(hazards, n++, h.x, 0.06, h.y, 0, h.r * 2, 1, h.r * 2, 1, 0.064, 0.018, 1 - h.t / h.total);
   }
   flush(hazards, n);
   n = 0;
@@ -1041,7 +1052,8 @@ function drawNumbers(dt: number): void {
 // --- El bucle ---
 let last = performance.now();
 let frames = 0;
-let since = last;
+let since = last, lastFrameAt = last;
+let measuredPhase: Phase = phase;
 let slow = 0;
 let clock = 0;
 let tick = 0;
@@ -1119,19 +1131,25 @@ function loop(now: number): void {
   if (shouldDraw(now, phase === 'lobby' && !showFps)) renderer.render(scene, camera);
 
   // Si el proyector no llega a 45 cuadros, se dibuja con menos puntos.
+  if (now - lastFrameAt > 500 || phase !== measuredPhase) {
+    since = now;
+    slow = frames = 0;
+    measuredPhase = phase;
+  }
+  lastFrameAt = now;
   frames++;
-  if (now - since >= 2000) {
+  if (now - since >= 1000) {
     const fps = (frames * 1000) / (now - since);
     fpsBox.style.display = showFps ? '' : 'none';
     if (showFps) fpsBox.textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)}k tri · x${scale}`;
-    slow = fps < 45 ? slow + 1 : 0;
+    slow = phase === 'play' && fps < 45 ? slow + (fps < 28 ? 2 : 1) : 0;
     if (!query.has('px') && slow >= 2 && scale > 0.5) {
-      scale = Math.max(0.5, scale - 0.15);
+      scale = Math.max(0.5, Math.round((scale - 0.15) * 100) / 100);
       renderer.setPixelRatio(scale);
       slow = 0;
     }
     // Se anota recién con la partida andando: lo que se bajó durante la carga solo queda si hizo falta sostenerlo.
-    if (scale < proven && performance.now() > 15000) { proven = scale; try { localStorage.setItem(SHARP, String(scale)); } catch { /* sin almacenamiento */ } }
+    if (phase === 'play' && scale < proven && sim && sim.time > 15) { proven = scale; try { localStorage.setItem(SHARP, String(scale)); } catch { /* sin almacenamiento */ } }
     frames = 0;
     since = now;
   }

@@ -84,56 +84,61 @@ export function buildMap(): GameMap {
     rect(SW - 1, 0, 1, SH, WALL);
 
     if (s === 0) {
-      // Sala de racks: pasillos entre filas de racks, y un claro al fondo para Null Pointer.
-      for (let cx = 9; cx <= 27; cx += 6) {
-        rect(cx, 3, 2, 5, WALL);
-        rect(cx, 11, 2, 6, WALL);
-        rect(cx, 20, 2, 5, WALL);
+      // Sala de racks: dos bancos dejan un pasillo de servicio ancho con cruces cada seis baldosas.
+      for (const x of [9, 15, 21, 27]) {
+        rect(x, 3, 2, x === 21 ? 4 : 6, WALL);
+        rect(x, 18, 2, x === 9 ? 5 : 7, WALL);
       }
+      // Los racks cortos crean cobertura lateral y dos líneas de avance hacia Null Pointer.
+      rect(13, 12, 4, 2, WALL);
+      rect(23, 14, 4, 2, WALL);
       vault(1, 21, 'e', 'cofre');
       vault(18, 1, 's', 'cofre');
       poi('terminal', 30, 24);
       poi('cafe', 3, 3);
       boss.push(center(ox + 36, oy + 13));
     } else if (s === 1) {
-      // Refrigeración: caños largos con pasos y charcos que frenan.
-      rect(6, 6, 14, 2, WALL);
-      rect(24, 6, 14, 2, WALL);
-      rect(6, 13, 9, 2, WALL);
-      rect(19, 13, 10, 2, WALL);
-      rect(6, 20, 14, 2, WALL);
-      rect(24, 20, 6, 2, WALL);
-      rect(10, 9, 5, 3, POOL);
-      rect(26, 15, 6, 4, POOL);
-      rect(14, 23, 5, 3, POOL);
+      // Refrigeración: dos serpentines con un paso seco al centro y retornos por el perímetro.
+      rect(6, 5, 10, 2, WALL);
+      rect(14, 7, 2, 4, WALL);
+      rect(20, 5, 13, 2, WALL);
+      rect(31, 7, 2, 5, WALL);
+      rect(7, 14, 12, 2, WALL);
+      rect(7, 16, 2, 4, WALL);
+      rect(16, 20, 10, 2, WALL);
+      rect(25, 12, 3, 2, WALL);
+      rect(9, 8, 4, 4, POOL);
+      rect(22, 8, 7, 3, POOL);
+      rect(10, 17, 6, 3, POOL);
+      rect(28, 13, 6, 3, POOL);
       vault(38, 1, 'w', 'cofre');
       vault(1, 22, 'n', 'pato');
       poi('cafe', 40, 10);
-      boss.push(center(ox + 33, oy + 22));
+      boss.push(center(ox + 33, oy + 21));
     } else if (s === 2) {
-      // Núcleo de red: dos anillos con aberturas cruzadas y el nodo central.
-      rect(6, 5, 32, 1, WALL);
-      rect(6, 22, 32, 1, WALL);
-      rect(6, 5, 1, 18, WALL);
-      rect(37, 5, 1, 18, WALL);
-      rect(20, 5, 4, 1, FLOOR);
-      rect(20, 22, 4, 1, FLOOR);
-      rect(6, 12, 1, 4, FLOOR);
-      rect(37, 12, 1, 4, FLOOR);
-      rect(13, 10, 6, 1, WALL);
-      rect(25, 10, 6, 1, WALL);
-      rect(13, 17, 6, 1, WALL);
-      rect(25, 17, 6, 1, WALL);
+      // Núcleo de red: la entrada abre al nodo, rodeado por cuatro bancos de conmutadores en L.
+      // Los cruces anchos y el anillo exterior permiten rodear el nodo en ambas direcciones.
+      rect(8, 6, 9, 2, WALL);
+      rect(8, 8, 2, 3, WALL);
+      rect(27, 6, 9, 2, WALL);
+      rect(34, 8, 2, 3, WALL);
+      rect(8, 20, 9, 2, WALL);
+      rect(8, 17, 2, 3, WALL);
+      rect(27, 20, 9, 2, WALL);
+      rect(34, 17, 2, 3, WALL);
       vault(38, 22, 'w', 'e404');
       vault(1, 1, 'e', 'cofre');
       poi('terminal', 3, 24);
       poi('cafe', 40, 3);
       boss.push(center(ox + 22, oy + 14));
     } else {
-      // El kernel: una nave abierta con pilares, para el jefe final.
-      for (let py = 6; py <= 20; py += 7) {
-        for (let px = 8; px <= 32; px += 8) rect(px, py, 2, 2, WALL);
+      // El kernel: nave central y dos galerías laterales con pilares en pares.
+      for (const x of [9, 20, 31]) {
+        rect(x, 5, 3, 2, WALL);
+        rect(x, 21, 3, 2, WALL);
       }
+      rect(31, 10, 3, 2, WALL);
+      rect(31, 16, 3, 2, WALL);
       vault(38, 1, 's', 'cofre');
       vault(1, 22, 'e', 'cofre');
       poi('cafe', 40, 24);

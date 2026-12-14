@@ -662,7 +662,6 @@ export class EnjambreSim {
       const e = this.spawn(kind, at.x, at.y);
       if (e && kind === 'ransom') { e.aux = 4; this.spawnKeys(e); }
       if (e && kind === 'gc') e.aux = 5;
-      if (e && kind === 'loop') e.aux = 5;
     } else {
       for (let k = 0; k < 5; k++) {
         const a = (k / 5) * Math.PI * 2;
@@ -781,6 +780,27 @@ export class EnjambreSim {
     }
   }
 
+  /** Dos salidas opuestas salvo en la última fase del Kernel. */
+  private pulse(e: Enemy, angle: number, speed: number, single = false): void {
+    for (let k = 2; k <= 16; k++) {
+      if (!single && Math.abs(k - 9) < 2) continue;
+      const a = angle + k * Math.PI / 9;
+      this.foeShoot(e.x, e.y, Math.cos(a) * speed, Math.sin(a) * speed, 9);
+    }
+  }
+
+  /** El barrido se fija al anunciarlo. Cruzá en perpendicular o seguí detrás. */
+  private sweep(x: number, y: number, dx: number, dy: number, dmg: number): void {
+    let sound = true;
+    for (let i = -2; i <= 2; i++) {
+      const sx = x + i * 3.1 * dx;
+      const sy = y + i * 3.1 * dy;
+      if (blocked(this.map, sx, sy, 0.2)) continue;
+      this.zone(sx, sy, 1.85, 1.05 + (i + 2) * 0.24, dmg, sound);
+      sound = false;
+    }
+  }
+
   /** La rutina de cada jefe. Devuelve a qué velocidad se mueve este paso. */
   private bossMind(e: Enemy, p: Player, dist: number, ax: number, ay: number, dt: number): number {
     e.t += dt;
@@ -788,37 +808,25 @@ export class EnjambreSim {
     if (e.kind === 'loop') {
       if (e.gen === 0 && e.hp < e.maxHp * 0.5) {
         e.gen = 1;
-        this.say('STACK TRACE', 'Segunda fase: tres brazos y gira más rápido');
+        this.say('STACK TRACE', 'Tres brazos. Entrá cuando deje de girar');
         this.emit({ t: 'phase', x: e.x, y: e.y });
       }
+      // Alterna el sentido cada vuelta. La descarga termina con dos pasos libres.
+      const cycle = e.t % 8;
+      if (cycle >= 5) {
+        if (cycle - dt < 5) this.pulse(e, Math.atan2(ay, ax), 4.5);
+        e.mode = 0;
+        return 0;
+      }
       if (e.shootCd <= 0) {
-        e.shootCd = e.gen ? 0.22 : 0.28;
-        e.auraCd += 0.3;
+        e.shootCd = e.gen ? 0.26 : 0.32;
         const arms = e.gen ? 3 : 2;
+        const spin = Math.floor(e.t / 8) % 2 ? -1 : 1;
         for (let k = 0; k < arms; k++) {
-          const a = e.auraCd + (k / arms) * Math.PI * 2;
+          const a = spin * cycle * 1.35 + (k / arms) * Math.PI * 2;
           this.foeShoot(e.x, e.y, Math.cos(a) * 5.5, Math.sin(a) * 5.5, 8);
         }
       }
-      e.aux -= dt;
-      if (e.aux <= 0) {
-        // Un anillo con un hueco hacia un jugador y el piso marcado: hay que moverse hacia el hueco.
-        e.aux = e.gen ? 5 : 7;
-        const gap = Math.atan2(ay, ax);
-        for (let k = 2; k < 17; k++) {
-          const a = gap + (k / 18) * Math.PI * 2;
-          this.foeShoot(e.x, e.y, Math.cos(a) * 4.5, Math.sin(a) * 4.5, 9);
-        }
-        this.zoneAll(2.8, 1.2, e.dmg);
-        if (e.gen && this.enemyCount < MAX_ENEMIES - 14) {
-          for (let k = 0; k < 6; k++) {
-            const a = (k / 6) * Math.PI * 2;
-            if (!blocked(this.map, e.x + Math.cos(a) * 3, e.y + Math.sin(a) * 3, 0.5)) this.spawn('acaro', e.x + Math.cos(a) * 3, e.y + Math.sin(a) * 3);
-          }
-        }
-      }
-      // Cada ocho segundos se recalienta y se queda quieto tres: es la ventana para pegarle de cerca.
-      if (e.t % 8 > 5) { e.mode = 0; return 0; }
       // Da vueltas alrededor del jugador, a unos seis metros.
       const radial = dist > 7 ? 1 : dist < 5 ? -1 : 0;
       const ox = -ay * 0.9 + ax * radial * 0.6;
@@ -856,16 +864,16 @@ export class EnjambreSim {
         const qx = e.x - q.x;
         const qy = e.y - q.y;
         const qd = Math.hypot(qx, qy);
-        if (qd < 1 || qd > 22) continue;
-        const nx = q.x + (qx / qd) * 5.2 * dt;
-        const ny = q.y + (qy / qd) * 5.2 * dt;
+        if (qd < 1 || qd > 16 || e.t > 1.05) continue;
+        const nx = q.x + (qx / qd) * 3.8 * dt;
+        const ny = q.y + (qy / qd) * 3.8 * dt;
         if (!blocked(this.map, nx, q.y, PLAYER_R)) q.x = nx;
         if (!blocked(this.map, q.x, ny, PLAYER_R)) q.y = ny;
       }
       if (e.t > 1.7) {
         e.mode = 0; e.t = 0; e.aux = e.gen ? 5.5 : 8;
         if (e.gen) {
-          this.zoneAll(2.6, 1.1, e.dmg);
+          this.pulse(e, Math.atan2(ay, ax), 5);
           for (let k = 0; k < 5 && this.enemyCount < MAX_ENEMIES - 14; k++) {
             const a = (k / 5) * Math.PI * 2;
             if (!blocked(this.map, e.x + Math.cos(a) * 4, e.y + Math.sin(a) * 4, 0.5)) this.spawn('bug', e.x + Math.cos(a) * 4, e.y + Math.sin(a) * 4);
@@ -877,6 +885,7 @@ export class EnjambreSim {
     if (e.kind === 'ransom') {
       const keys = this.countOf('nodo');
       if (e.gen === 0 && keys === 0) {
+        e.mode = 0;
         e.gen = 1; e.shielded = false; e.vx = 10;
         this.say('SIN CIFRADO', '¡Peguen ahora! Las llaves vuelven en 10 segundos');
         this.emit({ t: 'phase', x: e.x, y: e.y });
@@ -889,12 +898,12 @@ export class EnjambreSim {
         }
       }
       const rage = e.hp < e.maxHp * 0.4;
-      if (e.shootCd <= 0) {
+      if (e.mode === 0 && e.shootCd <= 0) {
         e.shootCd = rage ? 0.8 : 1.2;
         this.foeShoot(e.x, e.y, ax * 7.5, ay * 7.5, 9);
       }
       e.aux -= dt;
-      if (e.mode === 0 && e.aux <= 0) {
+      if (e.shielded && e.mode === 0 && e.aux <= 0) {
         // Marca dónde va a caer, cerca de un jugador, y un segundo después aparece ahí.
         for (let tries = 0; tries < 8; tries++) {
           const a = this.rng() * Math.PI * 2;
@@ -909,8 +918,8 @@ export class EnjambreSim {
       } else if (e.mode === 1 && e.t > 1) {
         this.emit({ t: 'spark', x: e.x, y: e.y, c: 5 });
         e.x = e.tx; e.y = e.ty; e.mode = 0;
-        const n = rage ? 16 : 12;
-        for (let k = 0; k < n; k++) this.foeShoot(e.x, e.y, Math.cos((k / n) * Math.PI * 2) * 5.5, Math.sin((k / n) * Math.PI * 2) * 5.5, 9);
+        this.pulse(e, Math.atan2(p.y - e.y, p.x - e.x), rage ? 6 : 5);
+        e.shootCd = 1.25;
       }
       return 0;
     }
@@ -924,31 +933,31 @@ export class EnjambreSim {
       if (e.kind === 'kernel') {
         if (rage && e.gen === 0) { e.gen = 1; this.emit({ t: 'bsod' }); this.emit({ t: 'phase', x: e.x, y: e.y }); }
         if (e.gen === 1 && e.hp < e.maxHp * 0.25) {
-          e.gen = 2;
+          e.gen = 2; e.aux = 1.5;
           this.say('KERNEL PANIC', 'Última fase: anillos con un hueco, búsquenlo');
           this.emit({ t: 'phase', x: e.x, y: e.y });
         }
-        e.aux -= dt;
-        if (e.gen === 2 && e.aux <= 0) {
-          // Un anillo cerrado salvo por un hueco que apunta a un jugador: por ahí se pasa.
-          e.aux = 3.2;
-          const gap = Math.atan2(ay, ax);
-          for (let k = 0; k < 20; k++) {
-            const a = gap + (k / 20) * Math.PI * 2;
-            if (k <= 1 || k >= 19) continue;
-            this.foeShoot(e.x, e.y, Math.cos(a) * 5.5, Math.sin(a) * 5.5, 10);
+        // Tres compases separados: espiral, barrido, anillo. Nunca se
+        // cierra la salida de un anillo con una carga o una marca individual.
+        if (e.gen === 2) {
+          e.mode = 0;
+          e.aux -= dt;
+          if (e.aux <= 0) {
+            e.aux = 2.9;
+            // El hueco se desplaza a cada lado del jugador más cercano.
+            e.vx = e.vx > 0 ? -1 : 1;
+            this.pulse(e, Math.atan2(ay, ax) + e.vx * Math.PI / 4, 5.5, true);
           }
-          this.zoneAll(2.6, 1.3, e.dmg);
-        } else if (e.gen === 1 && e.aux <= 0) {
-          e.aux = 5;
-          this.zoneAll(2.8, 1.2, e.dmg);
+          return dist > 10 ? e.speed : 0;
         }
-        if (e.shootCd <= 0) {
-          e.shootCd = rage ? 0.16 : 0.26;
-          e.auraCd += 0.42;
-          const a = e.auraCd;
+        if (rage && e.mode === 0 && e.t >= 1.45 && e.t - dt < 1.45) {
+          this.sweep(p.x, p.y, -ay, ax, e.dmg);
+        }
+        if (e.mode === 0 && e.shootCd <= 0 && (rage ? e.t < 1.45 : e.t % 4 < 3)) {
+          e.shootCd = rage ? 0.24 : 0.26;
+          const a = e.t * 1.72;
           this.foeShoot(e.x, e.y, Math.cos(a) * 6.5, Math.sin(a) * 6.5, 9);
-          if (rage) this.foeShoot(e.x, e.y, -Math.cos(a) * 6.5, -Math.sin(a) * 6.5, 9);
+          this.foeShoot(e.x, e.y, -Math.cos(a) * 6.5, -Math.sin(a) * 6.5, 9);
         }
       }
       if (e.mode === 0) {
@@ -956,7 +965,7 @@ export class EnjambreSim {
           e.mode = 1; e.t = 0; e.vx = ax; e.vy = ay;
           this.emit({ t: 'tele', x: e.x, y: e.y, x2: e.x + ax * 16, y2: e.y + ay * 16 });
           // Segunda fase: mientras toma carrera marca el piso bajo cada uno.
-          if (e.kind === 'null' && e.gen === 1) this.zoneAll(3, 1.1, e.dmg * 1.2);
+          if (e.kind === 'null' && e.gen === 1) this.sweep(p.x, p.y, ax, ay, e.dmg);
         }
         if (e.orbCd < -8 && this.enemyCount < MAX_ENEMIES - 14) {
           e.orbCd = 0;
@@ -969,13 +978,13 @@ export class EnjambreSim {
             if (!blocked(this.map, sx, sy, 0.5)) this.spawn(kind, sx, sy);
           }
         }
-        return e.speed * (rage ? 1.3 : 1);
+        return e.mode === 1 ? 0 : e.speed * (rage ? 1.3 : 1);
       }
       if (e.mode === 1) {
         if (e.t > 0.8) { e.mode = 2; e.t = 0; }
         return 0;
       }
-      if (e.t > 0.75) { e.mode = 0; e.t = 0; }
+      if (e.t > 0.75) { e.mode = 0; e.t = 0; return 0; }
       return 20;
     }
     if (e.kind === 'leak') {
@@ -990,29 +999,36 @@ export class EnjambreSim {
       e.aux -= dt;
       if (e.aux <= 0 && e.gen < 2) {
         e.aux = e.gen === 0 ? 4.5 : 5 + this.rng() * 2;
-        if (e.gen === 0) this.zoneAll(3.2, 1.2, e.dmg);
+        if (e.gen === 0) {
+          // Una gota por persona y un eco retrasado hacia el jefe.
+          for (const q of this.players) {
+            if (q.downed) continue;
+            const d = Math.hypot(e.x - q.x, e.y - q.y);
+            this.zone(q.x, q.y, 2.5, 1.25, e.dmg);
+            if (d > 5) this.zone(q.x + (e.x - q.x) * 4 / d, q.y + (e.y - q.y) * 4 / d, 2.2, 1.95, e.dmg, false);
+          }
+        }
         else if (dist < 12) this.zone(e.x, e.y, 3, 1, e.dmg);
       }
       return e.speed * (1 + e.gen * 0.45);
     }
     // Un nodo de la botnet: quieto, tira al que tiene más cerca.
-    let left = 0;
-    for (let i = 0; i < MAX_ENEMIES; i++) if (this.enemies[i].alive && this.enemies[i].kind === 'nodo') left++;
+    const left = e.shootCd <= 0 || (!e.shielded && e.aux <= dt) ? this.countOf('nodo') : 0;
     if (e.shootCd <= 0 && dist < 22) {
       // Cuantos menos nodos quedan, más rápido tiran.
       e.shootCd = e.gen >= 10 ? 2.6 : 1.2 + 0.2 * left;
       this.foeShoot(e.x, e.y, ax * 7.5, ay * 7.5, 9);
     }
-    // El nodo sin escudo coordina el ataque: un DDoS que marca el piso bajo cada uno.
+    // El nodo activo barre filas y columnas alternadas alrededor del equipo.
     if (!e.shielded && e.gen < 10) {
       e.aux -= dt;
       if (e.aux <= 0) {
         e.aux = left <= 2 ? 3.5 : 5.5;
-        this.zoneAll(2.8, 1.2, e.dmg);
+        e.mode = e.mode === 0 ? 3 : 0;
+        this.sweep(this.cx, this.cy, e.mode === 3 ? 1 : 0, e.mode === 3 ? 0 : 1, e.dmg);
         if (left <= 2) for (let k = 0; k < 8; k++) this.foeShoot(e.x, e.y, Math.cos(k * Math.PI / 4 + e.t) * 6, Math.sin(k * Math.PI / 4 + e.t) * 6, 9);
       }
     }
-    void p;
     return 0;
   }
 
@@ -1083,12 +1099,12 @@ export class EnjambreSim {
   }
 
   /** Marca el piso: avisa [delay] segundos y después lastima a quien siga adentro. */
-  zone(x: number, y: number, r: number, delay: number, dmg: number): void {
+  zone(x: number, y: number, r: number, delay: number, dmg: number, announce = true): void {
     for (let i = 0; i < MAX_HAZARDS; i++) {
       const h = this.hazards[i];
       if (h.alive) continue;
       h.alive = true; h.x = x; h.y = y; h.r = r; h.t = delay; h.total = delay; h.dmg = dmg;
-      this.emit({ t: 'warn', x, y, r, d: delay });
+      if (announce) this.emit({ t: 'warn', x, y, r, d: delay });
       return;
     }
   }
@@ -1125,7 +1141,15 @@ export class EnjambreSim {
     }
   }
 
+  private readonly firewallRadius = new Float64Array(MAX_PLAYERS);
+
   private moveFoeShots(dt: number): void {
+    // El radio se mantiene durante todo el paso, incluso si llegan 80 disparos.
+    for (let j = 0; j < this.players.length; j++) {
+      const p = this.players[j];
+      const wall = p.skills.find((s) => s.id === 'firewall' && s.evo);
+      this.firewallRadius[j] = wall ? 3.2 * p.area * (1 + 0.2 * Math.min(2, wall.lv / 2)) : 0;
+    }
     for (let i = 0; i < MAX_FOE_SHOTS; i++) {
       const f = this.foeShots[i];
       if (!f.alive) continue;
@@ -1134,10 +1158,10 @@ export class EnjambreSim {
       for (let j = 0; j < this.players.length; j++) {
         const p = this.players[j];
         if (p.downed) continue;
-        const d = Math.hypot(p.x - f.x, p.y - f.y);
-        const wall = p.skills.find((s) => s.id === 'firewall' && s.evo);
-        if (wall && d < 3.2 * p.area * (1 + 0.2 * Math.min(2, wall.lv / 2))) { f.alive = false; this.emit({ t: 'spark', x: f.x, y: f.y, c: 6 }); break; }
-        if (d < PLAYER_R + 0.3) { f.alive = false; this.hurt(p, f.dmg); break; }
+        const dx = p.x - f.x, dy = p.y - f.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < this.firewallRadius[j] ** 2) { f.alive = false; this.emit({ t: 'spark', x: f.x, y: f.y, c: 6 }); break; }
+        if (d2 < (PLAYER_R + 0.3) ** 2) { f.alive = false; this.hurt(p, f.dmg); break; }
       }
     }
   }
@@ -1276,7 +1300,11 @@ export class EnjambreSim {
     if (kind === 'nodo') {
       for (let i = 0; i < MAX_ENEMIES; i++) {
         const o = this.enemies[i];
-        if (o.alive && o.kind === 'nodo') { o.shielded = false; break; }
+        if (o.alive && o.kind === 'nodo') {
+          o.shielded = false;
+          o.aux = 2.5;
+          break;
+        }
       }
     }
     if (boss && !this.enemies.some((o) => o.alive && o.boss)) this.bossDown(x, y);

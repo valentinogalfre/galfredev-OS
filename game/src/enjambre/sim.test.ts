@@ -475,3 +475,55 @@ it('de a varios no hay respaldo: levanta el compañero', () => {
   sim.hurt(sim.players[0], 9999);
   assert.equal(sim.players[0].downed, true);
 });
+
+it('Memory Leak fija un eco hacia el jefe por cada jugador en pie', () => {
+  const sim = new EnjambreSim('normal', seeds(4), 7);
+  const p = sim.players[0];
+  sim.spawn('leak', p.x + 9, p.y);
+  sim.bossUp = true;
+  sim.players[3].downed = true;
+  sim.step(1 / 30);
+  const marks = sim.hazards.filter(h => h.alive);
+  assert.equal(marks.length, 6);
+  assert.ok(marks[1].total > marks[0].total);
+  assert.ok(marks[1].x > marks[0].x);
+  const x = marks[0].x;
+  p.x += 2;
+  sim.step(1 / 30);
+  assert.equal(marks[0].x, x);
+});
+
+it('el barrido de Botnet se anuncia una sola vez y deja más de un segundo para cruzar', () => {
+  const sim = new EnjambreSim('normal', seeds(2), 9);
+  const at = sim.map.boss[0];
+  for (const p of sim.players) { p.x = at.x; p.y = at.y; }
+  sim.spawn('nodo', at.x + 6, at.y);
+  sim.bossUp = true;
+  sim.step(1 / 30);
+  const marks = sim.hazards.filter(h => h.alive);
+  assert.equal(marks.length, 5);
+  assert.equal(sim.events.filter(e => e.t === 'warn').length, 1);
+  assert.ok(marks.every((h, i) => h.t > 1 && h.y === marks[0].y && (!i || h.t > marks[i - 1].t)));
+});
+
+it('Kernel deja un hueco de lado alternado sin embestir durante los anillos', () => {
+  const sim = new EnjambreSim('normal', seeds(1), 3);
+  const p = sim.players[0];
+  const boss = sim.spawn('kernel', p.x + 8, p.y)!;
+  boss.hp = boss.maxHp * 0.2;
+  sim.bossUp = true;
+  sim.step(1 / 30);
+  assert.equal(boss.gen, 2);
+  for (const side of [1, -1]) {
+    boss.aux = 0;
+    sim.step(1 / 30);
+    assert.equal(boss.mode, 0);
+    assert.equal(boss.vx, side);
+    const shots = sim.foeShots.filter(f => f.alive);
+    assert.ok(shots.length >= 10 && shots.length <= 15);
+    for (const f of shots) {
+      assert.ok((-f.vx - side * f.vy) / Math.SQRT2 < 5.5 * 0.8);
+      f.alive = false;
+    }
+  }
+});
