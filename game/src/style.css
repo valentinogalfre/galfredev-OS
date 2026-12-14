@@ -81,3 +81,14 @@ canvas { display: block; width: 100%; height: 100%; }
 
 /* El mapa de la pista, con cada auto por donde va. */
 #map { position: fixed; right: 3.5vh; bottom: 3.5vh; width: 22vh; height: 22vh; display: none; pointer-events: none; }
+
+/* Línea de largada */
+#lobby .join {
+  background-image: linear-gradient(150deg, #30271b, transparent 45%);
+  box-shadow: inset -.6em 0 var(--cinta);
+}
+#lobby .qr { box-shadow: 0 0 0 .6em var(--hueso), 0 0 0 .9em var(--cinta); }
+#hud header, #lobby header {
+  background-image: repeating-linear-gradient(115deg, transparent 0, transparent 1em, rgba(255,255,255,.04) 1em, rgba(255,255,255,.04) 2em);
+  box-shadow: inset 0 -.35em var(--cinta);
+}

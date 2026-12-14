@@ -36,6 +36,14 @@ let dashing = false;
 let ulting = false;
 let wasDown = false;
 let preview: Preview | null = null;
+let releaseControls = () => {};
+
+window.addEventListener('blur', () => releaseControls());
+window.addEventListener('pagehide', () => releaseControls());
+window.addEventListener('orientationchange', () => releaseControls());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) releaseControls();
+});
 
 const link = connect<FromRoom>(
   () => ({ t: 'join', room, name: myName || 'Jugador', key: myKey }),
@@ -54,7 +62,9 @@ const link = connect<FromRoom>(
     }
   },
   (up) => {
+    if (!up) releaseControls();
     online = up;
+    sentInput = '';
     render();
   },
 );
@@ -66,7 +76,7 @@ function cmd(d: Command): void {
 // Lo mismo que ya se mandó no se repite: con varios celulares, la sala recibe sólo los cambios y un latido.
 let sentInput = '', sentAt = 0;
 function sendInput(): void {
-  if (!shared || shared.phase !== 'play') return;
+  if (!online || !shared || shared.phase !== 'play') return;
   const x = Math.round(joyX * 100) / 100, y = Math.round(joyY * 100) / 100;
   const n = dashing ? 1 : 0, k = ulting ? 1 : 0;
   const text = `${x},${y},${n},${k}`, now = Date.now();
@@ -142,10 +152,18 @@ function render(): void {
     app.innerHTML = `<div class="screen"><div class="box"><span class="tag">Data Center 2.0</span><div class="title">Enjambre</div><div style="margin-top:8px;opacity:.75">${online ? 'Entrando a la sala…' : 'Buscando el proyector…'}</div></div></div>`;
     return;
   }
-  document.body.classList.toggle('playing', shared.phase === 'play');
   const seat = me();
+  const playing = shared.phase === 'play' && !!seat;
+  document.body.classList.toggle('playing', playing && !menuOpen);
+  if (!playing) {
+    releaseControls();
+    releaseControls = () => {};
+    menuOpen = false;
+    wasDown = false;
+  }
   const isLead = myId !== null && shared.lead === myId;
-  if (shared.phase === 'play' && seat) {
+  if (playing && seat) {
+    drawn = '';
     const want = menuOpen ? `play|${JSON.stringify(shared.settings)}|${seat.skills.length}|${seat.items.length}` : 'play';
     if (screen !== want) {
       screen = want;
@@ -309,7 +327,8 @@ function drawLobby(seat: SeatState | undefined, isLead: boolean): void {
 }
 
 function drawPad(seat: SeatState, isLead: boolean): void {
-  joyX = joyY = 0;
+  releaseControls();
+  const previousScroll = app.querySelector('.modal-card')?.scrollTop;
   app.innerHTML = `
     <div class="pad" id="pad">
       <div class="hud-bar">
@@ -345,7 +364,12 @@ function drawPad(seat: SeatState, isLead: boolean): void {
   const track = document.getElementById('track')!;
   const base = document.getElementById('stick-base')!;
   const knob = document.getElementById('stick-knob')!;
-  const reach = 56;
+  const pad = document.getElementById('pad')!;
+  if (menuOpen) pad.inert = true;
+  let reach = 56;
+  let trackLeft = 0;
+  let trackTop = 0;
+  const enabled = () => online && !menuOpen && !wasDown && !document.hidden;
   let pid: number | null = null;
   let ox = 0;
   let oy = 0;
@@ -361,18 +385,22 @@ function drawPad(seat: SeatState, isLead: boolean): void {
       dy = (dy / d) * reach;
       place();
     }
-    const dead = d < 6;
-    joyX = dead ? 0 : dx / reach;
-    joyY = dead ? 0 : dy / reach;
+    const dead = 6;
+    const gain = d > dead ? (Math.min(d, reach) - dead) / ((reach - dead) * Math.min(d, reach)) : 0;
+    joyX = dx * gain;
+    joyY = dy * gain;
     knob.style.transform = `translate(${dx}px,${dy}px)`;
   };
   const place = () => {
-    const r = track.getBoundingClientRect();
-    base.style.transform = `translate(${ox - r.left}px,${oy - r.top}px)`;
+    base.style.transform = `translate(${ox - trackLeft}px,${oy - trackTop}px)`;
   };
   track.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (pid !== null) return;
+    if (pid !== null || e.button !== 0 || !enabled()) return;
+    const bounds = track.getBoundingClientRect();
+    trackLeft = bounds.left;
+    trackTop = bounds.top;
+    reach = Math.max(28, Math.min(56, Math.min(bounds.width, bounds.height) * 0.3));
     pid = e.pointerId;
     track.setPointerCapture(e.pointerId);
     ox = e.clientX;
@@ -386,32 +414,84 @@ function drawPad(seat: SeatState, isLead: boolean): void {
     e.preventDefault();
     move(e);
   });
-  const end = (e: PointerEvent) => {
-    if (e.pointerId !== pid) return;
+  const releaseStick = () => {
+    const pointer = pid;
     pid = null;
+    if (pointer !== null && track.hasPointerCapture(pointer)) track.releasePointerCapture(pointer);
     joyX = joyY = 0;
     track.classList.remove('on');
+  };
+  const end = (e: PointerEvent) => {
+    if (e.pointerId !== pid) return;
+    releaseStick();
     sendInput();
   };
   track.addEventListener('pointerup', end);
   track.addEventListener('pointercancel', end);
+  track.addEventListener('lostpointercapture', end);
 
   const press = (id: string, set: (v: boolean) => void, ms: number) => {
     const b = document.getElementById(id)!;
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+    let pointer: number | null = null;
+    let timer: number | undefined;
+    const clear = () => {
+      window.clearTimeout(timer);
+      set(false);
+      b.classList.remove('on');
+    };
+    const release = () => {
+      const captured = pointer;
+      pointer = null;
+      if (captured !== null && b.hasPointerCapture(captured)) b.releasePointerCapture(captured);
+    };
+    const fire = () => {
+      window.clearTimeout(timer);
       set(true);
       b.classList.add('on');
       buzz(ms);
       sendInput();
-      setTimeout(() => {
-        set(false);
-        b.classList.remove('on');
+      // Un toque breve tiene que durar más de un paso de simulación en el proyector.
+      timer = window.setTimeout(() => {
+        clear();
+        sendInput();
       }, 120);
+    };
+    b.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || pointer !== null || !enabled()) return;
+      e.preventDefault();
+      pointer = e.pointerId;
+      b.setPointerCapture(pointer);
+      fire();
     });
+    b.addEventListener('pointerup', (e) => {
+      if (e.pointerId === pointer) release();
+    });
+    const cancel = (e: PointerEvent) => {
+      if (e.pointerId !== pointer) return;
+      release();
+      clear();
+      sendInput();
+    };
+    b.addEventListener('pointercancel', cancel);
+    b.addEventListener('lostpointercapture', cancel);
+    b.addEventListener('keydown', (e) => {
+      if ((e.key !== 'Enter' && e.key !== ' ') || !enabled()) return;
+      e.preventDefault();
+      if (!e.repeat) fire();
+    });
+    return () => { release(); clear(); };
   };
-  press('btn-dash', (v) => { dashing = v; }, 20);
-  press('btn-ult', (v) => { ulting = v; }, 40);
+  const releaseDash = press('btn-dash', (v) => { dashing = v; }, 20);
+  const releaseUlt = press('btn-ult', (v) => { ulting = v; }, 40);
+  releaseControls = () => {
+    releaseStick();
+    releaseDash();
+    releaseUlt();
+    sendInput();
+  };
+
+  const sheet = app.querySelector('.modal-card');
+  if (sheet && previousScroll !== undefined) sheet.scrollTop = previousScroll;
 
   const on = (id: string, fn: () => void) => {
     const node = document.getElementById(id);
@@ -445,7 +525,10 @@ function updatePad(seat: SeatState): void {
   }
   const pad = document.getElementById('pad');
   if (pad) pad.classList.toggle('down', seat.downed);
-  if (seat.downed && !wasDown) buzz(200);
+  if (seat.downed && !wasDown) {
+    releaseControls();
+    buzz(200);
+  }
   wasDown = seat.downed;
   const back = document.getElementById('caido-txt');
   if (back && seat.downed) back.textContent = seat.back ? `Un compañero te levanta, o volvés solo en ${seat.back} s` : 'Esperá a un compañero';

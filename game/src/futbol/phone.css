@@ -124,3 +124,8 @@ body.playing #app { display: none; }
 .paused .row button { display: none; }
 #pad.stopped .paused { display: flex; }
 #pad.stopped.lead .paused .row button { display: block; }
+@media (max-width: 375px) {
+  .pref { flex-wrap: wrap; }
+  .segs { flex-wrap: wrap; }
+  .seg { min-height: 44px; }
+}

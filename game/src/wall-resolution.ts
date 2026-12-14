@@ -37,7 +37,7 @@ export class FrameGovernor {
   tick(now: number): boolean {
     // Un hueco largo (pausa, pantalla tapada) no es lentitud: se empieza a medir de nuevo.
     if (!this.last || now - this.last > 400) {
-      this.last = this.from = now; this.frames = 0;
+      this.last = this.from = now; this.frames = 0; this.slow = 0;
       return false;
     }
     this.last = now; this.frames++;
@@ -91,5 +91,19 @@ export function fitArcade(canvas: HTMLCanvasElement, key = '', onResize?: () => 
     },
     rest() { governor.rest(); },
     fps() { return governor.fps; },
+  };
+}
+
+/** Solo limita el fondo de la sala. La simulación y las entradas siguen en cada cuadro. */
+export function lobbyRenderer() {
+  let last = -Infinity;
+  return (now: number, waiting: boolean): boolean => {
+    if (!waiting) {
+      last = -Infinity;
+      return true;
+    }
+    if (now - last < 1000 / 30 - 0.5) return false;
+    last = now;
+    return true;
   };
 }

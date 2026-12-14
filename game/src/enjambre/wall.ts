@@ -1,8 +1,10 @@
 /** La pared de Enjambre: corre la partida, la dibuja en 3D y atiende a los celulares de la sala. */
 import './wall.css';
+import '../arcade-wall.css';
 import * as THREE from 'three';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
+import { wallRenderer } from '../render/meter';
 import { isLegacyDevice } from '../wall-resolution';
 import { EnjambreSim, KINDS, REBOOT, MAX_ENEMIES, MAX_FOE_SHOTS, MAX_GEMS, MAX_HAZARDS, MAX_MINES, MAX_SHOTS, VIEW_HH, VIEW_HW, type EnemyKind, type Player, type PlayerSeed, type SimEvent } from './sim';
 import {
@@ -1042,6 +1044,7 @@ const showFps = query.has('fps');
 const autopilot = query.has('demo') && query.has('bot');
 let botTick = 0;
 
+const shouldDraw = wallRenderer(() => settings.fps && !showFps);
 function loop(now: number): void {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -1107,14 +1110,14 @@ function loop(now: number): void {
     bsodT -= dt;
     if (bsodT <= 0) bsod.classList.add('hidden');
   }
-  renderer.render(scene, camera);
+  if (shouldDraw(now, phase === 'lobby' && !showFps)) renderer.render(scene, camera);
 
   // Si el proyector no llega a 45 cuadros, se dibuja con menos puntos.
   frames++;
   if (now - since >= 2000) {
     const fps = (frames * 1000) / (now - since);
-    fpsBox.style.display = showFps || settings.fps ? '' : 'none';
-    if (showFps || settings.fps) fpsBox.textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)}k tri · x${scale}`;
+    fpsBox.style.display = showFps ? '' : 'none';
+    if (showFps) fpsBox.textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)}k tri · x${scale}`;
     slow = fps < 45 ? slow + 1 : 0;
     if (!query.has('px') && slow >= 2 && scale > 0.5) {
       scale = Math.max(0.5, scale - 0.15);

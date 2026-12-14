@@ -2,6 +2,7 @@ import { buildPads, padsOf } from './world/pads';
 import { anotar, soltar } from './historial/compartir';
 import { hex, tiempo, type Partida } from './historial/registro';
 import * as THREE from 'three';
+import { wallRenderer } from './render/meter';
 import { isLegacyDevice } from './wall-resolution';
 import './style.css';
 import { mountSound } from './audio';
@@ -795,9 +796,11 @@ async function start(): Promise<void> {
     }
     const gl = renderer.getContext(), pixel = new Uint8Array(4), wait = query.has('fin');
     let cpu = 0, gpu = 0;
+    const shouldDraw = wallRenderer(() => !meter);
     renderer.setAnimationLoop(() => {
       const now = performance.now();
-      frame(Math.min(0.1, (now - last) / 1000));
+      const idle = hosting && stage === 'lobby' && !meter && !wait;
+      frame(Math.min(0.1, (now - last) / 1000), shouldDraw(now, idle));
       last = now;
       const drawn = performance.now();
       if (wait) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);

@@ -266,7 +266,7 @@ export interface Settings {
   /** Mostrar los cuadros por segundo. */
   fps: boolean;
 }
-export const DEFAULT_SETTINGS: Settings = { vol: 7, shake: 2, nums: true, fps: false };
+export const DEFAULT_SETTINGS: Settings = { vol: 7, shake: 2, nums: true, fps: true };
 
 export interface Shared {
   phase: Phase;

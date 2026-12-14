@@ -93,3 +93,8 @@ h1 { font: 800 48px/1 'Archivo', sans-serif; letter-spacing: -.02em; margin-bott
   .banner small { font-size: 14px; padding: 6px 12px; }
   .podium-row { padding: 7px 12px; margin-bottom: 5px; font-size: 14px; }
 }
+
+:root {
+  --accent: 114, 222, 255;
+  --pattern: radial-gradient(circle, rgba(var(--accent), .18) 1px, transparent 2px);
+}

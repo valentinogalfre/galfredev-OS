@@ -66,13 +66,14 @@ export function embankment(track: Track, shoulder: THREE.Material, slope: THREE.
 }
 
 const basis = new THREE.Matrix4(), up = new THREE.Vector3();
+const tangent = new THREE.Vector3(), lateral = new THREE.Vector3();
 
 /** Lleva [out] al punto que está a [s] metros de la largada, corrido [off] metros a la izquierda. */
 export function place(t: Track, s: number, off: number, out: THREE.Object3D): void {
   const f = (((s / STEP) % t.n) + t.n) % t.n;
   const i = Math.floor(f), j = (i + 1) % t.n, k = f - i;
-  const tan = t.tan[i].clone().lerp(t.tan[j], k).normalize();
-  const left = t.left[i].clone().lerp(t.left[j], k).normalize();
+  const tan = tangent.copy(t.tan[i]).lerp(t.tan[j], k).normalize();
+  const left = lateral.copy(t.left[i]).lerp(t.left[j], k).normalize();
   out.position.copy(t.pos[i]).lerp(t.pos[j], k).addScaledVector(left, off);
   out.quaternion.setFromRotationMatrix(basis.makeBasis(left, up.crossVectors(tan, left), tan));
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FrameGovernor, SHARP_STEPS } from './wall-resolution.ts';
+import { lobbyRenderer, FrameGovernor, SHARP_STEPS } from './wall-resolution.ts';
 
 function run(g: FrameGovernor, from: number, seconds: number, fps: number): { now: number; drops: number } {
   let now = from, drops = 0;
@@ -37,4 +37,21 @@ test('un tirón corto o una pausa no bajan la nitidez', () => {
 test('40 cuadros sostenidos ya son pocos: baja un paso', () => {
   const g = new FrameGovernor();
   assert.equal(run(g, 1000, 4, 40).drops, 1);
+});
+
+test('la sala dibuja a 30 Hz y la partida responde desde el primer cuadro', () => {
+  const draw = lobbyRenderer();
+  for (const hz of [60, 120]) {
+    let frames = 0;
+    for (let i = 0; i < hz; i++) if (draw(i * 1000 / hz, true)) frames++;
+    assert.equal(frames, 30);
+    assert.ok(draw(999, false));
+    assert.ok(draw(1000, false));
+  }
+});
+
+test('una pausa separa las ventanas lentas aunque el juego siga abierto', () => {
+  const g = new FrameGovernor();
+  const before = run(g, 1000, 2.5, 20);
+  assert.equal(run(g, before.now + 5000, 2.5, 20).drops, 0);
 });

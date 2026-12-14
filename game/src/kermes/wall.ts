@@ -5,6 +5,7 @@
 import './wall.css';
 import * as THREE from 'three';
 import { connect } from '../net/link';
+import { wallRenderer } from '../render/meter';
 import { isLegacyDevice } from '../wall-resolution';
 import { avatarUrl } from './avatar.ts';
 import { Doll, Sparks, UNIFORMS, hexRgb, loadAssets, worldMaterial, type Models } from './gfx.ts';
@@ -152,12 +153,15 @@ function makeShared(): Shared {
 
 let lastAll = '';
 let lastAllAt = 0;
+// Medir cada intento por separado del último envío evita serializar una sala quieta a cada cuadro.
+let lastCheckAt = -Infinity;
 const lastMine = new Map<number, string>();
 function broadcast(force = false): void {
   const now = performance.now();
   if (leadGoneAt && now - leadGoneAt > LEAD_WAIT) passLead();
   const minGap = slots.size >= 5 ? 160 : 120;
-  if (!force && now - lastAllAt < minGap) return;
+  if (!force && now - lastCheckAt < minGap) return;
+  lastCheckAt = now;
   const sh = makeShared();
   const wire = toWire(sh);
   const text = JSON.stringify(wire);
@@ -199,7 +203,11 @@ const link = connect<FromRoom>(
       for (const id of Array.from(slots.keys())) if (!seen.has(id) && !(night && table.some((s) => s.id === id))) slots.delete(id);
       for (const e of roster) {
         const old = slots.get(e.id);
-        if (old) { old.on = e.on; continue; }
+        if (old) {
+          if (!old.on && e.on) lastMine.delete(e.id);
+          old.on = e.on;
+          continue;
+        }
         if (!e.on) continue;
         // La sala guarda a los que se fueron por si vuelven; si no hay lugar, el que llega ocupa el de uno que no está.
         if (slots.size >= MAX_PLAYERS) { const gone = Array.from(slots.values()).find((s) => !s.on && !table.includes(s)); if (gone) slots.delete(gone.id); }
@@ -735,6 +743,7 @@ if (showFps) ui.appendChild(fpsEl);
 const STEP = 1 / 60;
 const CONFETTI = [0xe4a32b, 0xc9482f, 0xf1ede6, 0x3f6f9c, 0x4fd97a, 0xff7eb6];
 
+const shouldDraw = wallRenderer(() => !showFps);
 function frame(now: number): void {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000;
@@ -869,7 +878,7 @@ function frame(now: number): void {
   lights.end(px);
   confetti.end(px);
 
-  renderer.render(scene, camera);
+  if (shouldDraw(now, phase === 'lobby' && !showFps)) renderer.render(scene, camera);
 
   // Los textos que flotan siguen a su lugar en el mundo.
   const sx = 1280;

@@ -7,6 +7,10 @@ import { MODELS, type Command, type FromRoom, type Mine, type Shared, type Wish 
 import { Tilt } from './tilt';
 import type { View } from './view';
 
+import { goFull, holdStill } from '../futbol/touch';
+
+holdStill();
+goFull();
 const params = new URLSearchParams(location.hash.slice(1));
 const room = params.get('r') ?? '';
 /** El pase de mando: lo trae solo quien entra desde el control del proyector siendo su dueño. */
@@ -201,7 +205,6 @@ function render(): void {
     input.addEventListener('keydown', (event) => { if (event.key === 'Enter') app.querySelector<HTMLElement>('#enter')!.click(); });
     app.querySelector('#enter')!.addEventListener('click', () => {
       if (!input.value.trim()) return;
-      void document.documentElement.requestFullscreen?.().catch(() => undefined);
       // En la página segura el volante es el celular mismo, salvo que alguien ya haya elegido los botones.
       if (isSecureContext && store('control') !== 'stick' && store('control') !== 'botones') void setTilt(true);
       join(input.value.trim());
@@ -316,8 +319,6 @@ function lobby(state: Shared): void {
   on('longer', () => command({ a: 'rounds', d: 1 }));
   on('again', () => command({ a: 'cup' }));
   on('start', () => {
-    // Pantalla completa y acostada, donde el navegador lo permita: tiene que salir de un toque.
-    if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => undefined);
     command(done ? { a: 'lobby' } : { a: 'start' });
   });
 }
@@ -480,27 +481,6 @@ setInterval(() => {
     link?.send({ t: 'ping', n: ++beat });
   }
 }, 33);
-
-/**
- * Safari no hace caso al pedido de no agrandar la página: el doble toque y el pellizco se frenan a mano.
- * Corriendo, ningún toque hace nada más que lo que hace el juego. En la sala el segundo toque rápido sigue
- * valiendo como toque (para pasar pinturas de a varias), pero no agranda.
- */
-let lastTap = 0;
-document.addEventListener('touchstart', (event) => {
-  const target = event.target as Element | null;
-  if (document.body.classList.contains('driving') && !target?.closest?.('.menu, .menu-btn')) event.preventDefault();
-  else if (event.touches.length > 1) event.preventDefault();
-}, { passive: false });
-document.addEventListener('touchend', (event) => {
-  const target = event.target as HTMLElement | null, now = performance.now(), quick = now - lastTap < 400;
-  lastTap = now;
-  if (!quick || !target || target.closest('input, a')) return;
-  event.preventDefault();
-  if (!document.body.classList.contains('driving') || target.closest('.menu, .menu-btn')) target.click();
-}, { passive: false });
-for (const type of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
-document.addEventListener('contextmenu', (event) => event.preventDefault());
 
 // Recargada la página, el iPhone pide de nuevo permiso para el sensor, y solo lo da desde un toque: se pide en el primero.
 if (isSecureContext && store('control') === 'inclinacion') {

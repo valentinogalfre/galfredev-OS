@@ -191,12 +191,15 @@ function merge(parts: { g: THREE.BufferGeometry; bone: number }[]): THREE.Buffer
   let count = 0;
   for (const p of parts) count += (p.g.index ? p.g.index.count : p.g.getAttribute('position').count);
   const pos = new Float32Array(count * 3);
+  const normals = new Float32Array(count * 3);
   const uv = new Float32Array(count * 2);
   const col = new Float32Array(count * 4);
   const bone = new Float32Array(count);
   let o = 0;
   for (const p of parts) {
     const P = p.g.getAttribute('position');
+    if (!p.g.hasAttribute('normal')) p.g.computeVertexNormals();
+    const N = p.g.getAttribute('normal');
     const U = p.g.getAttribute('uv');
     const C = p.g.getAttribute('aColor');
     const idx = p.g.index;
@@ -204,6 +207,7 @@ function merge(parts: { g: THREE.BufferGeometry; bone: number }[]): THREE.Buffer
     for (let k = 0; k < n; k++, o++) {
       const i = idx ? idx.getX(k) : k;
       pos[o * 3] = P.getX(i); pos[o * 3 + 1] = P.getY(i); pos[o * 3 + 2] = P.getZ(i);
+      normals[o * 3] = N.getX(i); normals[o * 3 + 1] = N.getY(i); normals[o * 3 + 2] = N.getZ(i);
       if (U) { uv[o * 2] = U.getX(i); uv[o * 2 + 1] = U.getY(i); }
       if (C) { col[o * 4] = C.getX(i); col[o * 4 + 1] = C.getY(i); col[o * 4 + 2] = C.getZ(i); col[o * 4 + 3] = C.getW(i); } else col.fill(1, o * 4, o * 4 + 4);
       bone[o] = p.bone;
@@ -211,6 +215,7 @@ function merge(parts: { g: THREE.BufferGeometry; bone: number }[]): THREE.Buffer
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('aColor', new THREE.BufferAttribute(col, 4));
   g.setAttribute('aBone', new THREE.BufferAttribute(bone, 1));
@@ -233,6 +238,7 @@ function dollMaterial(): THREE.ShaderMaterial {
       varying vec3 vColor;
       varying float vFace;
       varying float vDepth;
+      varying float vRim;
       void main() {
         vFace = step(5.5, aBone);
         int b = int(aBone > 5.5 ? 1.0 : aBone + 0.5);
@@ -243,12 +249,16 @@ function dollMaterial(): THREE.ShaderMaterial {
         if (b == 1) p *= 1.28;
         float c = cos(rot.x); float s = sin(rot.x);
         p = vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
+        vec3 n = vec3(normal.x, normal.y * c - normal.z * s, normal.y * s + normal.z * c);
         c = cos(rot.y); s = sin(rot.y);
+        n = normalize(normalMatrix * vec3(n.x * c - n.y * s, n.x * s + n.y * c, n.z));
         p = vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z) + pivot;
         vUv = uv;
         vColor = aColor.rgb * mix(uTeam, vec3(1.0), aColor.a);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vDepth = -mv.z;
+        float edge = 1.0 - abs(n.z);
+        vRim = edge * edge * (0.6 + 0.4 * n.y);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
@@ -262,6 +272,7 @@ function dollMaterial(): THREE.ShaderMaterial {
       varying vec3 vColor;
       varying float vFace;
       varying float vDepth;
+      varying float vRim;
       void main() {
         vec3 c;
         if (vFace > 0.5) {
@@ -270,6 +281,7 @@ function dollMaterial(): THREE.ShaderMaterial {
           c = f.rgb;
         } else {
           c = texture2D(uAtlas, vUv).rgb * (vColor * 1.45 + vec3(0.24, 0.21, 0.18)) + uFlash;
+          c += vec3(0.34, 0.20, 0.09) * vRim;
         }
         ${FOG}
       }`,
@@ -284,7 +296,7 @@ export class Doll {
   private readonly mat: THREE.ShaderMaterial;
   private readonly rot: THREE.Vector2[];
   private faceTex: THREE.CanvasTexture | null = null;
-  private key = '';
+  private look: Look | null = null;
   pose: Pose = 'quieto';
   mood: Mood = 'normal';
   /** Tiempo desde el último gesto corto (tirar, golpear, agarrar). */
@@ -307,10 +319,11 @@ export class Doll {
   }
 
   setLook(look: Look): void {
-    const key = JSON.stringify(look);
-    if (key === this.key) return;
-    const faceChanged = !this.key || (JSON.parse(this.key) as Look).cara !== look.cara;
-    this.key = key;
+    const before = this.look;
+    if (before && before.color === look.color && before.pelo === look.pelo && before.cara === look.cara
+      && before.gorro === look.gorro && before.extra === look.extra) return;
+    const faceChanged = before?.cara !== look.cara;
+    this.look = { ...look };
     const m = this.models;
     const parts = [
       { g: m.cuerpo, bone: 0 }, { g: m.cabeza, bone: 1 }, { g: m.brazo_i, bone: 2 }, { g: m.brazo_d, bone: 3 }, { g: m.pierna_i, bone: 4 }, { g: m.pierna_d, bone: 5 }, { g: m.cara, bone: 6 },

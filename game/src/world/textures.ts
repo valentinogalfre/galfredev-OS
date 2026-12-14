@@ -44,12 +44,16 @@ export function roadTexture(look: RoadLook, anisotropy: number): THREE.Texture {
     g.fillRect((u - 0.07) * W, 0, 0.14 * W, H);
   }
   const px = W / look.width;
-  g.fillStyle = css(look.edge, 0.92);
-  g.fillRect(0.35 * px, 0, 0.16 * px, H);
-  g.fillRect(W - 0.51 * px, 0, 0.16 * px, H);
+  // La franja oscura separa el borde pintado de los pianos claros en las curvas.
+  g.fillStyle = css(0x08090d, 0.58);
+  g.fillRect(0, 0, 0.72 * px, H);
+  g.fillRect(W - 0.72 * px, 0, 0.72 * px, H);
+  g.fillStyle = css(look.edge);
+  g.fillRect(0.26 * px, 0, 0.28 * px, H);
+  g.fillRect(W - 0.54 * px, 0, 0.28 * px, H);
   g.fillStyle = css(look.dash, 0.92);
   const dash = H / look.period;
-  for (let m = 0; m < look.period; m += 8) g.fillRect(W / 2 - 0.07 * px, m * dash, 0.14 * px, 3.2 * dash);
+  for (let m = 0; m < look.period; m += 8) g.fillRect(W / 2 - 0.115 * px, m * dash, 0.23 * px, 3.8 * dash);
   // Desgaste de la pintura.
   for (let i = 0; i < 5000; i++) {
     g.fillStyle = css(look.base, 0.5 * rand());

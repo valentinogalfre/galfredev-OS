@@ -1,3 +1,4 @@
+import { wallRenderer } from '../render/meter';
 import { FrameGovernor, SHARP_STEPS, isLegacyDevice, recallStep, rememberStep } from '../wall-resolution';
 import './wall.css';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
@@ -306,11 +307,21 @@ function drawField(): void {
   }
   const stripes = 10, sw = (f.w * 2) / stripes;
   for (let i = 0; i < stripes; i++) {
-    c.fillStyle = i % 2 ? '#2a7149' : '#276b45';
+    c.fillStyle = i % 2 ? '#276744' : '#225f3e';
     c.fillRect(-f.w + i * sw, -f.h, sw + 0.5, f.h * 2);
   }
-  c.strokeStyle = 'rgba(241,237,230,0.85)';
-  c.lineWidth = 3;
+  // El desgaste y las marcas se pintan sobre la misma capa cacheada del césped.
+  let seed = 43;
+  c.fillStyle = 'rgba(216,245,182,.09)';
+  for (let i = 0; i < 950; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const x = (seed / 4294967296 * 2 - 1) * (f.w - 4);
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const y = (seed / 4294967296 * 2 - 1) * (f.h - 4);
+    c.fillRect(x, y, 3, 1.5);
+  }
+  c.strokeStyle = '#dcead8';
+  c.lineWidth = 3.5;
   c.strokeRect(-f.w, -f.h, f.w * 2, f.h * 2);
   c.beginPath();
   c.moveTo(0, -f.h);
@@ -326,6 +337,15 @@ function drawField(): void {
   const box = f.goal + f.h * 0.3, deep = f.w * 0.22;
   for (const side of [-1, 1]) {
     c.strokeRect(side < 0 ? -f.w : f.w - deep, -box, deep, box * 2);
+    const inner = deep * 0.34, goalBox = f.goal * 0.77;
+    c.strokeRect(side < 0 ? -f.w : f.w - inner, -goalBox, inner, goalBox * 2);
+    c.beginPath();
+    for (const end of [-1, 1]) {
+      const angle = side < 0 ? (end < 0 ? 0 : -Math.PI / 2) : (end < 0 ? Math.PI / 2 : Math.PI);
+      c.moveTo(side * f.w + Math.cos(angle) * 12, end * f.h + Math.sin(angle) * 12);
+      c.arc(side * f.w, end * f.h, 12, angle, angle + Math.PI / 2);
+    }
+    c.stroke();
     c.beginPath();
     c.arc(side * (f.w - deep * 0.72), 0, 3, 0, Math.PI * 2);
     c.fill();
@@ -336,12 +356,16 @@ function drawField(): void {
     c.fillRect(side < 0 ? x - f.depth : x, -f.goal, f.depth, f.goal * 2);
     c.strokeStyle = 'rgba(241,237,230,0.22)';
     c.lineWidth = 1;
+    c.beginPath();
     for (let y = -f.goal + 8; y < f.goal; y += 8) {
-      c.beginPath();
       c.moveTo(x, y);
       c.lineTo(x + side * f.depth, y);
-      c.stroke();
     }
+    for (let dx = 8; dx < f.depth; dx += 8) {
+      c.moveTo(x + side * dx, -f.goal);
+      c.lineTo(x + side * dx, f.goal);
+    }
+    c.stroke();
     c.strokeStyle = hex(kit.color);
     c.lineWidth = 4;
     c.beginPath();
@@ -574,23 +598,28 @@ function render(a: number, dt: number): void {
       ctx.beginPath();
       ctx.arc(at.x, at.y, PLAYER.r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.lineWidth = p.input.kick ? 4 : 2.5;
-      ctx.strokeStyle = p.input.kick ? '#f1ede6' : '#111111';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#121a19';
       ctx.stroke();
+      if (p.input.kick) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#fff6d8';
+        ctx.stroke();
+      }
       ctx.fillStyle = hex(kit.ink);
       ctx.font = `800 ${PLAYER.r}px Archivo, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(person?.avatar ?? '', at.x, at.y + 1);
       if (person) {
-        ctx.font = '700 11px Archivo, sans-serif';
+        ctx.font = '800 12px Archivo, sans-serif';
         const label = person.name.length > 12 ? `${person.name.slice(0, 11)}…` : person.name;
         let tw = labelWidths.get(label);
         if (tw === undefined) {
           tw = ctx.measureText(label).width + 8;
           labelWidths.set(label, tw);
         }
-        ctx.fillStyle = 'rgba(17,17,17,0.55)';
+        ctx.fillStyle = '#162321';
         ctx.fillRect(at.x - tw / 2, at.y + PLAYER.r + 4, tw, 14);
         ctx.fillStyle = person.on ? '#f1ede6' : '#a19c92';
         ctx.fillText(label, at.x, at.y + PLAYER.r + 11.5);
@@ -605,8 +634,11 @@ function render(a: number, dt: number): void {
   ctx.beginPath();
   ctx.arc(ball.x, ball.y, BALL.r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#111111';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#101517';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.strokeStyle = '#fcfff4';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
   const roll = match ? (match.ball.x + match.ball.y) / BALL.r : 0;
   ctx.fillStyle = '#111111';
@@ -783,6 +815,7 @@ if ((document as unknown as { fonts?: { ready: Promise<unknown> } }).fonts) {
 }
 
 let then = performance.now(), acc = 0, shareAcc = 0;
+const shouldDraw = wallRenderer();
 function frame(now: number): void {
   const dt = Math.min(0.25, (now - then) / 1000);
   then = now;
@@ -800,7 +833,7 @@ function frame(now: number): void {
   }
   if (phase !== 'play' || paused) governor.rest();
   else if (governor.tick(now)) { rememberStep('futbol', governor.step); layout(); }
-  render(acc / TICK, dt);
+  if (shouldDraw(now, phase === 'lobby')) render(acc / TICK, dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -141,3 +141,8 @@ body.driving #app { display: none; }
 .pad.brake { right: 40px; bottom: 122px; width: 68px; height: 68px; }
 .pad.held { background: var(--hueso); color: var(--carbon); border-color: var(--hueso); }
 .pad.nitro.held { background: var(--cinta); border-color: var(--cinta); }
+body { height: var(--h, 100%); }
+@media (max-width: 375px) {
+  .garage { grid-template-columns: 1fr; gap: 4px; }
+  .garage .pick { background: rgba(17,17,17,.72); }
+}

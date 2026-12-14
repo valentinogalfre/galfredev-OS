@@ -60,11 +60,11 @@ varying vec2 vGround;
 void main() {
   vec3 n = normalize(vNormal);
   float sun = max(dot(n, normalize(vec3(-0.35, 0.8, 0.5))), 0.0);
-  vec3 sky = mix(vec3(0.16, 0.17, 0.24), vec3(0.5, 0.56, 0.7), n.y * 0.5 + 0.5);
+  vec3 sky = mix(vec3(0.24, 0.24, 0.32), vec3(0.57, 0.62, 0.78), n.y * 0.5 + 0.5);
   vec3 lit = vColor * (sky + sun * vec3(1.15, 1.05, 0.9));
   float d = distance(vGround, uFocus);
   float near = 1.0 - smoothstep(uReach * 0.45, uReach, d);
-  lit *= 0.16 + 0.84 * near;
+  lit *= 0.25 + 0.75 * near;
   vec3 col = mix(lit, vColor * 1.7 * (0.5 + 0.5 * near), vGlow);
   col = mix(col, vec3(1.0), vFlash) * uDim;
   gl_FragColor = vec4(col, 1.0);
@@ -268,8 +268,8 @@ export function flatMaterial(kind: 'bolt' | 'orb' | 'zone'): THREE.ShaderMateria
       float ty = clamp((vUv.y - 0.27) / 0.73, 0.0, 1.0);
       float tw = 0.62 * (1.0 - ty);
       float tail = step(0.27, vUv.y) * smoothstep(tw + 0.05, tw * 0.4, abs(q.x)) * pow(1.0 - ty, 1.5) * (1.0 - body);
-      float al = body * 0.82;
-      vec3 col = vColor * (body * 0.35 + rim * 0.9 + tail * 0.75) + vec3(1.0, 0.5, 0.58) * core * 0.9;`
+      float al = body * 0.97 + tail * 0.12;
+      vec3 col = vColor * (body * 0.30 + rim * 1.18 + tail * 0.64) + vec3(1.0, 0.5, 0.58) * core * 0.9;`
     : /* glsl */ `
       float d = length(vUv - 0.5) * 2.0;
       float rim = smoothstep(0.06, 0.0, abs(d - 0.95));
@@ -345,7 +345,7 @@ export function floorTexture(): THREE.Texture {
     for (let tx = 0; tx < 4; tx++) {
       const x = tx * 128;
       const y = ty * 128;
-      const shade = 40 + Math.floor(rnd() * 12);
+      const shade = 36 + Math.floor(rnd() * 7);
       ctx.fillStyle = `rgb(${shade},${shade + 1},${shade + 8})`;
       ctx.fillRect(x + 2, y + 2, 124, 124);
       ctx.fillStyle = 'rgba(255,255,255,.05)';
@@ -365,13 +365,13 @@ export function floorTexture(): THREE.Texture {
         ctx.fillStyle = 'rgba(0,0,0,.55)';
         for (let i = 0; i < 7; i++) ctx.fillRect(x + 28, y + 30 + i * 10, 72, 5);
       } else if (kind < 0.34) {
-        ctx.strokeStyle = 'rgba(228,163,43,.5)';
+        ctx.strokeStyle = 'rgba(228,163,43,.27)';
         ctx.lineWidth = 6;
         ctx.setLineDash([12, 10]);
         ctx.strokeRect(x + 22, y + 22, 84, 84);
         ctx.setLineDash([]);
       } else if (kind < 0.5) {
-        ctx.strokeStyle = 'rgba(56,232,255,.22)';
+        ctx.strokeStyle = 'rgba(56,232,255,.13)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(x + 2, y + 64);
@@ -395,7 +395,7 @@ export function floorTexture(): THREE.Texture {
 
 /**
  * El frente de las paredes, cuatro estilos apilados: rack de servidores, caños de refrigeración, paneles
- * de red y blindaje del kernel. El alfa marca los leds: el material los hace titilar.
+ * de red y blindaje del kernel. El alfa marca los leds para mantenerlos visibles en la sombra.
  */
 export function wallTexture(): THREE.Texture {
   const c = document.createElement('canvas');
@@ -527,7 +527,6 @@ export function stageMaterial(map: THREE.Texture, leds: boolean): THREE.ShaderMa
       uniform sampler2D uMap;
       uniform vec2 uFocus;
       uniform float uReach;
-      uniform float uTime;
       varying vec2 vUv;
       varying vec3 vTint;
       varying vec2 vGround;
@@ -539,19 +538,18 @@ export function stageMaterial(map: THREE.Texture, leds: boolean): THREE.ShaderMa
         float light = 0.16 + 0.84 * near;
         // Un charco de luz más cálida justo debajo del grupo.
         float pool = 1.0 - smoothstep(0.0, uReach * 0.5, d);
-        vec3 col = tex.rgb * vTint * light * (1.25 + 0.75 * vUp) + tex.rgb * vec3(0.5, 0.36, 0.16) * pool;
+        vec3 col = tex.rgb * vTint * light * (1.18 + 0.53 * vUp) + tex.rgb * vec3(0.5, 0.36, 0.16) * pool;
         ${leds ? `
         // La tapa de la pared: lisa, con un borde más claro.
         vec2 cell = abs(fract(vGround / 2.0) - 0.5);
         float rim = smoothstep(0.42, 0.5, max(cell.x, cell.y));
         col = mix(col, vTint * light * (vec3(0.03, 0.032, 0.04) + rim * 0.035), step(0.9, vUp));
         float isLed = (1.0 - step(0.5, tex.a)) * (1.0 - step(0.9, vUp));
-        float blink = 0.55 + 0.45 * sin(uTime * 3.0 + floor(vGround.x * 1.7) * 2.3 + floor(vUv.y * 40.0) * 1.3);
-        col = mix(col, tex.rgb * (1.2 + blink) * (0.35 + 0.65 * near), isLed);` : ''}
+        col = mix(col, tex.rgb * (0.55 + 0.48 * near), isLed);` : ''}
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
-    uniforms: { uMap: { value: map }, uFocus: UNIFORMS.uFocus, uReach: UNIFORMS.uReach, uTime: UNIFORMS.uTime },
+    uniforms: { uMap: { value: map }, uFocus: UNIFORMS.uFocus, uReach: UNIFORMS.uReach },
   });
 }
 

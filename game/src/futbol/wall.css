@@ -105,3 +105,12 @@ body.offline #fuera { display: block; }
   #sala { top: 11vh; bottom: 3vh; padding: 2.5vh 2.5vw; }
   .columna li { height: 4.5vh; }
 }
+
+#sala {
+  background: linear-gradient(105deg, #102e29, rgba(12,20,24,.96) 50%);
+  border-radius: 1vw;
+  box-shadow: inset 0 .4vh #73ebaf, 0 1vh 3vh rgba(0,0,0,.32);
+}
+#sala .entrar { border-color: rgba(115,235,175,.36); }
+#marcador .goles { border-radius: .45vw; box-shadow: 0 .45vh 0 #50c994; }
+#marcador .reloj { font-variant-numeric: tabular-nums; }

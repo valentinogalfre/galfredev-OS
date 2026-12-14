@@ -133,7 +133,6 @@ function render(): void {
     const input = app.querySelector('#name') as HTMLInputElement;
     const enter = () => {
       if (!input.value.trim()) return;
-      void document.documentElement.requestFullscreen?.().catch(() => undefined);
       join(input.value.trim());
     };
     (app.querySelector('#enter') as HTMLElement).addEventListener('click', enter);

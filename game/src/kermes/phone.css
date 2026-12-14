@@ -165,3 +165,17 @@ input[type="text"]:focus { border-color: var(--cinta); outline: 0; }
   .pie .box.espera { padding: 8px 12px; }
   .pie .btn.grande { height: 48px; }
 }
+@media (max-width: 375px) {
+  .tabs { flex-wrap: wrap; }
+  .btn.tab { padding: 0 8px; }
+  .screen > * { min-width: 0; }
+  .row { flex-wrap: wrap; }
+}
+@media (max-width: 400px) {
+  .cifras { flex-direction: column; }
+  .cifras div, .cifras div:first-child {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    padding: 4px 0; border-left: 0;
+  }
+  .cifras b { font-size: var(--f4); }
+}

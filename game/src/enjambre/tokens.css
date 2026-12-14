@@ -84,3 +84,9 @@
 
 /* Negrita solo donde una regla la pide con una letra que la trae. */
 b, strong, h1, h2, h3 { font-weight: inherit; }
+
+:root {
+  --accent: 102, 241, 185;
+  --pattern: linear-gradient(rgba(var(--accent), .065) 1px, transparent 1px),
+             linear-gradient(90deg, rgba(var(--accent), .065) 1px, transparent 1px);
+}

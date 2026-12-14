@@ -1,4 +1,6 @@
 import './wall.css';
+import '../arcade-wall.css';
+import { wallRenderer } from '../render/meter';
 import { fitArcade, isLegacyDevice } from '../wall-resolution';
 import { mascot } from './mascot';
 import { skyline } from './landscape';
@@ -250,6 +252,8 @@ function beginRound(): void {
   phase = 'count';
   countTimer = 2.4;
   countNum = 3;
+  banner.innerHTML = '3<small>Tocá tu celular para invertir</small>';
+  banner.classList.remove('hidden');
   sound.beep(false);
   renderOverlay();
   broadcast(true);
@@ -459,9 +463,24 @@ let lastHud = '';
 let bgTime = 0;
 let bgGradMap = '';
 let bgGrad: CanvasGradient | null = null;
+const trackGrid = new Path2D();
+for (let x = 0; x <= WORLD_W + 80; x += 80) {
+  trackGrid.moveTo(x, 0);
+  trackGrid.lineTo(x, WORLD_H);
+}
+for (let y = 80; y < WORLD_H; y += 80) {
+  trackGrid.moveTo(0, y);
+  trackGrid.lineTo(WORLD_W + 80, y);
+}
+const portalSegments = new Path2D();
+for (let k = 0; k < 4; k++) {
+  const angle = k * Math.PI / 2;
+  portalSegments.moveTo(Math.cos(angle), Math.sin(angle));
+  portalSegments.arc(0, 0, 1, angle, angle + 1.04);
+}
+
 function draw(dt: number): void {
   const pixelScale = canvas.width/1280; ctx.setTransform(pixelScale,0,0,pixelScale,0,0);
-  bgTime += dt;
   const theme = MAPS.find((m) => m.id === mapId) || MAPS[0];
 
   // Fondo degradado cacheado por mapa + grilla en paralaje liviana (sin shadowBlur).
@@ -521,21 +540,12 @@ function draw(dt: number): void {
     }
   }
 
-  // Capa 2: grilla tecnológica en paralaje medio.
-  ctx.strokeStyle = 'rgba(255,255,255,0.042)';
+  ctx.save();
+  ctx.translate(-(cam * 0.38) % 80, 0);
+  ctx.strokeStyle = 'rgba(255,255,255,0.055)';
   ctx.lineWidth = 1;
-  const stepX = 80;
-  const offX = -(cam * 0.38) % stepX;
-  ctx.beginPath();
-  for (let x = offX; x < WORLD_W; x += stepX) {
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, WORLD_H);
-  }
-  for (let y = 80; y < WORLD_H; y += 80) {
-    ctx.moveTo(0, y);
-    ctx.lineTo(WORLD_W, y);
-  }
-  ctx.stroke();
+  ctx.stroke(trackGrid);
+  ctx.restore();
 
   // Carteles de sponsors tech/IA en paralaje medio (livianos, sin costo de FPS).
   const sponsorSpan = 420;
@@ -579,7 +589,7 @@ function draw(dt: number): void {
       ctx.fillStyle = 'rgba(125, 255, 107, 0.075)';
       ctx.fillRect(z.x, z.y, z.w, z.h);
       ctx.strokeStyle = 'rgba(125, 255, 107, 0.34)';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 3;
       ctx.strokeRect(z.x, z.y, z.w, z.h);
       ctx.fillStyle = 'rgba(125, 255, 107, 0.42)';
       for (let m = 0; m < 7; m++) {
@@ -790,9 +800,13 @@ function draw(dt: number): void {
 
     // Nombre chico sobre el corredor.
     ctx.fillStyle = '#f2f6ff';
-    ctx.font = '600 13px Archivo, sans-serif';
+    ctx.font = '800 15px Archivo, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
+    ctx.strokeStyle = '#111821';
+    ctx.lineWidth = 4;
+    ctx.lineJoin = 'round';
+    ctx.strokeText(r.name, r.x, r.y - 22);
     ctx.fillText(r.name, r.x, r.y - 22);
     // Vidas: puntitos al lado del nombre.
     for (let l = 0; l < LIVES; l++) {
@@ -1010,29 +1024,27 @@ function drawGlyph(c: CanvasRenderingContext2D, kind: PowerKind, s: number, colo
 function drawPortal(x: number, y: number, r: number, color: string, spin: number): void {
   ctx.save();
   ctx.translate(x, y);
+  ctx.scale(r, r);
   ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(18, 6, 32, 0.85)';
+  ctx.arc(0, 0, 1, 0, Math.PI * 2);
+  ctx.fillStyle = '#190e2c';
   ctx.fill();
+  ctx.strokeStyle = '#090711';
+  ctx.lineWidth = 8 / r;
+  ctx.stroke();
+
   ctx.rotate(spin);
-  ctx.lineWidth = 4;
   ctx.strokeStyle = color;
-  if (legacy) {
-    for (let k = 0; k < 4; k++) {
-      ctx.beginPath();
-      ctx.arc(0, 0, r, k * Math.PI * 0.5, k * Math.PI * 0.5 + 0.95);
-      ctx.stroke();
-    }
-  } else {
-    ctx.setLineDash([10, 6]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
+  ctx.lineWidth = 5 / r;
+  ctx.stroke(portalSegments);
+
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.48, 0, Math.PI * 2);
+  ctx.arc(0, 0, 0.55, 0, Math.PI * 2);
+  ctx.strokeStyle = '#f3ddff';
+  ctx.lineWidth = 2 / r;
+  ctx.stroke();
   ctx.fillStyle = color;
-  ctx.globalAlpha = 0.35;
-  ctx.fill();
+  ctx.fillRect(-0.11, -0.11, 0.22, 0.22);
   ctx.restore();
 }
 
@@ -1040,6 +1052,7 @@ function drawPortal(x: number, y: number, r: number, color: string, spin: number
 let lastTs = performance.now();
 let acc = 0;
 
+const shouldDraw = wallRenderer();
 function loop(ts: number): void {
   const dt = Math.min(0.05, (ts - lastTs) / 1000);
   lastTs = ts;
@@ -1049,10 +1062,10 @@ function loop(ts: number): void {
     const n = Math.max(1, Math.ceil(countTimer / 0.8));
     if (n !== countNum) {
       countNum = n;
+      banner.firstChild!.textContent = String(n);
       sound.beep(false);
     }
-    banner.classList.remove('hidden');
-    banner.innerHTML = `${n}<small>Tocá tu celular para invertir</small>`;
+
     if (countTimer <= 0) {
       phase = 'play';
       sound.beep(true);
@@ -1127,7 +1140,8 @@ function loop(ts: number): void {
   }
 
   if (phase === 'play' && sim) arcade.tick(ts); else arcade.rest();
-  draw(dt);
+  bgTime += dt;
+  if (shouldDraw(ts, phase === 'lobby')) draw(dt);
   requestAnimationFrame(loop);
 }
 

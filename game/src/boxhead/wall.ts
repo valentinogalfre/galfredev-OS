@@ -1,4 +1,6 @@
 import './wall.css';
+import '../arcade-wall.css';
+import { wallRenderer } from '../render/meter';
 import { fitArcade, isLegacyDevice } from '../wall-resolution';
 import { finishFloor } from './arena-finish';
 import { capsule, drawDrop } from './drop-pod';
@@ -246,13 +248,6 @@ function bakeFloor(): void {
   floorCtx.stroke();
 
   finishFloor(floorCtx, arena);
-  // Puertas de spawn con franjas de peligro rojas/negras.
-  floorCtx.fillStyle = 'rgba(215, 40, 40, 0.28)';
-  floorCtx.fillRect(460, 0, 360, 22);
-  floorCtx.fillRect(460, PLAN_H - 22, 360, 22);
-  floorCtx.fillRect(0, 240, 22, 240);
-  floorCtx.fillRect(PLAN_W - 22, 240, 22, 240);
-
   floorCtx.setTransform(px/ARENA_SCALE,0,0,px/ARENA_SCALE,0,0);
   if (!sim) return;
   // Sombras proyectadas de las paredes (fijas en el piso).
@@ -304,6 +299,32 @@ function bakeFloor(): void {
       }
     }
   }
+  // Señalización interior pegada a las cuatro entradas.
+  for (const [x, y, angle] of [
+    [PLAN_W / 2, 29, 0], [PLAN_W / 2, PLAN_H - 29, Math.PI],
+    [29, PLAN_H / 2, -Math.PI / 2], [PLAN_W - 29, PLAN_H / 2, Math.PI / 2],
+  ]) {
+    floorCtx.save();
+    floorCtx.setTransform(px, 0, 0, px, 0, 0);
+    floorCtx.translate(x, y);
+    floorCtx.rotate(angle);
+    floorCtx.fillStyle = '#242327';
+    floorCtx.fillRect(-94, 0, 188, 15);
+    floorCtx.fillStyle = '#c47b35';
+    floorCtx.beginPath();
+    for (let stripe = -90; stripe <= 70; stripe += 20) {
+      floorCtx.moveTo(stripe, 15);
+      floorCtx.lineTo(stripe + 8, 0);
+      floorCtx.lineTo(stripe + 18, 0);
+      floorCtx.lineTo(stripe + 10, 15);
+      floorCtx.closePath();
+    }
+    floorCtx.fill();
+    floorCtx.fillStyle = '#ff6f4b';
+    floorCtx.fillRect(-105, 2, 7, 10);
+    floorCtx.fillRect(98, 2, 7, 10);
+    floorCtx.restore();
+  }
 }
 
 function stampShell(x: number, y: number): void {
@@ -315,10 +336,11 @@ function stampShell(x: number, y: number): void {
 
 function stampBlood(x: number, y: number, big: boolean, color: string): void {
   floorCtx.save(); floorCtx.translate(x,y); floorCtx.rotate(Math.random()*Math.PI*2);
+  floorCtx.globalAlpha = .55;
   if (big) {
     floorCtx.fillStyle = '#591723'; floorCtx.beginPath(); floorCtx.ellipse(0,0,21,12,0,0,Math.PI*2); floorCtx.fill();
   }
-  floorCtx.fillStyle = color; floorCtx.globalAlpha = .85;
+  floorCtx.fillStyle = color; floorCtx.globalAlpha = .56;
   for (let i=0; i<(big?13:5); i++) {
     const t=Math.random(), ox=t*t*(big?58:21)-8, oy=(Math.random()-.5)*(big?32:15);
     floorCtx.beginPath(); floorCtx.ellipse(ox,oy,2+(1-t)*8,1+(1-t)*4,0,0,Math.PI*2); floorCtx.fill();
@@ -971,12 +993,15 @@ function drawPlayer(p: Player): void {
     ctx.stroke();
   }
 
-  // Flecha sutil de mira para no perder tu dirección entre 6.
-  ctx.strokeStyle = col;
-  ctx.lineWidth = 2.5;
+  // Contorno oscuro para mantener visible la dirección de mira en cualquier piso.
+  ctx.strokeStyle = '#111519';
+  ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.moveTo(p.x + p.aimX * 18, p.y + p.aimY * 18);
-  ctx.lineTo(p.x + p.aimX * 32, p.y + p.aimY * 32);
+  ctx.lineTo(p.x + p.aimX * 34, p.y + p.aimY * 34);
+  ctx.stroke();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 3;
   ctx.stroke();
 
   const moving = Math.hypot(p.vx, p.vy) > 25;
@@ -1000,8 +1025,12 @@ function drawPlayer(p: Player): void {
 
   // Nombre corto + barrita de vida.
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 14px Archivo, sans-serif';
+  ctx.font = '800 15px Archivo, sans-serif';
   ctx.textAlign = 'center';
+  ctx.strokeStyle = '#111519';
+  ctx.lineWidth = 4;
+  ctx.lineJoin = 'round';
+  ctx.strokeText(p.name, p.x, p.y - 44);
   ctx.fillText(p.name, p.x, p.y - 44);
   ctx.fillStyle = '#111';
   ctx.fillRect(p.x - 16, p.y - 40, 32, 4);
@@ -1033,6 +1062,7 @@ function driveDemo(): void {
 let lastTs = performance.now();
 let acc = 0;
 
+const shouldDraw = wallRenderer();
 function loop(ts: number): void {
   const dt = Math.min(0.05, (ts - lastTs) / 1000);
   lastTs = ts;
@@ -1117,7 +1147,7 @@ function loop(ts: number): void {
   }
 
   if (phase === 'play' && sim) arcade.tick(ts); else arcade.rest();
-  draw(dt);
+  if (shouldDraw(ts, phase === 'lobby')) draw(dt);
   requestAnimationFrame(loop);
 }
 
