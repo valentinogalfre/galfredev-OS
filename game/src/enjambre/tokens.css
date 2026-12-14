@@ -34,7 +34,7 @@
   --peligro-fondo: #241213;
   --peligro-tenue: rgba(255, 68, 56, .35);
   --caido: #ff9f1c;
-  --bsod: #1747d1;
+  --bsod: rgba(23, 71, 209, .94);
 
   /* Rareza: el mismo color en la pared, en el celular y en el mundo. */
   --r0: #c9c4ba;
