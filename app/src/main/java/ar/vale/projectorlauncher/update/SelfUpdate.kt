@@ -50,18 +50,18 @@ object SelfUpdate {
         Resolver.resolve(asApp(context), Build.SUPPORTED_ABIS.toList(), Net)
 
     /**
-     * La consulta automática del inicio: como mucho cada seis horas y solo con red. Guarda la versión
-     * encontrada para que el inicio la muestre sin volver a preguntar. [found] se llama una sola vez
-     * por versión nueva, para avisar sin repetir el aviso en cada vuelta al inicio.
+     * La consulta automática del inicio: como mucho cada seis horas y solo con red. Si GitHub no
+     * contesta, vuelve a probar a la media hora. Guarda la versión encontrada para que el inicio la
+     * muestre sin volver a preguntar. [found] se llama una sola vez por versión nueva, para avisar sin
+     * repetir el aviso en cada vuelta al inicio.
      */
     fun checkInBackground(context: Context, found: (String) -> Unit) {
         val app = context.applicationContext
         val prefs = Prefs(app)
         val now = System.currentTimeMillis()
         if (!UpdatePlan.shouldAutoCheck(now, prefs.updateCheckedAt, Device.isOnline(app))) return
-        prefs.updateCheckedAt = now
         Thread {
-            val latest = runCatching { latest(app).version }.getOrNull() ?: return@Thread
+            val latest = UpdatePlan.autoCheck(now, { prefs.updateCheckedAt = it }) { latest(app).version } ?: return@Thread
             val previous = prefs.updateLatest
             prefs.updateLatest = latest
             if (latest != previous && UpdatePlan.isNewer(latest, installedVersion(app))) found(latest)

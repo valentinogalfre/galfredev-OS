@@ -72,9 +72,11 @@ class UpdateActivity : GdActivity() {
                 if (isDestroyed) return@runOnUiThread
                 release = result.getOrNull()
                 phase = if (release != null) UpdatePlan.Phase.DONE else UpdatePlan.Phase.FAILED
-                Prefs(this).apply {
-                    updateCheckedAt = System.currentTimeMillis()
-                    release?.version?.let { updateLatest = it }
+                release?.version?.let { version ->
+                    Prefs(this).apply {
+                        updateCheckedAt = System.currentTimeMillis()
+                        updateLatest = version
+                    }
                 }
                 render()
             }

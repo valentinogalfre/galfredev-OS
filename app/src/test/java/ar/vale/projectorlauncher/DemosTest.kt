@@ -29,7 +29,9 @@ import java.io.File
 import java.io.InputStream
 import java.nio.file.Files
 import java.util.Random
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -900,6 +902,35 @@ class DemosTest {
         two.join(5000)
         assertEquals(200, second!!.status)
         assertFalse(File(root, caro.id.toString()).exists())
+    }
+
+    @Test
+    fun `contrato - si dos archivos llegan juntos al último lugar de la fila, entra uno solo`() {
+        val narrow = Router(pairing, device, JuntadaRoutes(house, source, files, waitMs = 5000, maxWaiting = 1), access) { null }
+        val ana = seat("Ana")
+        val rivals = listOf(seat("Beto"), seat("Caro"))
+        // Se repite porque el cruce es de microsegundos: una sola vuelta puede salir bien de casualidad.
+        repeat(200) {
+            val started = CountDownLatch(1)
+            val gate = CountDownLatch(1)
+            val data = "lento".toByteArray()
+            val one = thread { narrow.handle(upload(ana.pass, ana.key, ana.id, "lento.pdf", Slow(started, gate, data), data.size.toLong())) }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            val together = CyclicBarrier(rivals.size)
+            val answers = ConcurrentLinkedQueue<Int>()
+            val racing = rivals.map { seat ->
+                thread {
+                    val request = upload(seat.pass, seat.key, seat.id, "junto.pdf", ByteArrayInputStream("ya".toByteArray()), 2)
+                    together.await()
+                    answers.add(narrow.handle(request).status)
+                }
+            }
+            // El primero sigue subiendo hasta que los otros dos ya esperan o ya se fueron.
+            racing.forEach { while (it.isAlive && it.state != Thread.State.TIMED_WAITING) Thread.yield() }
+            gate.countDown()
+            (racing + one).forEach { it.join(5000) }
+            assertEquals("uno espera su turno y al otro se le avisa que no hay lugar", listOf(200, 409), answers.sorted())
+        }
     }
 
     @Test
