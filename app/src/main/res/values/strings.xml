@@ -54,10 +54,10 @@
         <item quantity="other">%1$d apps</item>
     </plurals>
     <string name="home_apps_title">Lo que más usás, primero.</string>
-    <string name="home_cine_title">Tus películas, fotos y música.</string>
-    <string name="home_cine_body">Desde un USB, la memoria o el celular.</string>
+    <string name="home_cine_title">¿Qué vemos hoy?</string>
+    <string name="home_cine_body">Tus servicios, y lo que traigas en un USB o mandes desde el celular.</string>
     <string name="home_cine_left">Faltan %1$s</string>
-    <string name="home_cine_browse">Explorar archivos</string>
+    <string name="home_cine_browse">Archivos y más servicios</string>
     <string name="home_cine_services">Netflix, Prime Video y más</string>
     <string name="home_store_title">Apps que sirven en un proyector.</string>
     <string name="home_store_body">Elegidas por nosotros y bajadas de su fuente oficial.</string>
@@ -126,7 +126,18 @@
     <string name="streaming_free">Gratis</string>
     <string name="streaming_hidden">Fuera de la lista</string>
     <string name="streaming_body">No está en este equipo. Se baja de Google Play con Aurora Store. Puede verse en baja calidad, o no abrir: depende de cada servicio.</string>
-    <string name="streaming_body_installed">Si no abre o pide actualizarse, bajala de nuevo con Aurora Store. La versión de celular se maneja con el trackpad del celular.</string>
+    <string name="streaming_failed">Se cerró enseguida.</string>
+    <string name="streaming_why_factory">Es la que vino de fábrica y nunca se actualizó. Los servicios dejan de aceptar las versiones viejas: si no abre, empezá por actualizarla.</string>
+    <string name="streaming_why_stale">Hace meses que no se actualiza. Los servicios dejan de aceptar las versiones viejas: si no abre, empezá por actualizarla.</string>
+    <string name="streaming_why_other">Está al día. Si no abre, probá la otra versión.</string>
+    <string name="streaming_why_last">Está al día. Si no abre, el servicio no acepta este equipo. Queda probar en la web, o un Fire TV o un Google TV enchufado al HDMI.</string>
+    <string name="streaming_why_phone">Es la de celular: se maneja con el trackpad del celular.</string>
+    <string name="streaming_bounced">%1$s se cerró enseguida. Si no anda, mantené OK sobre él: están las salidas.</string>
+    <string name="streaming_web">Probar en la web</string>
+    <string name="streaming_web_install">Instalar TV Bro para verlo en la web</string>
+    <string name="streaming_help">Qué hacer si no abre</string>
+    <string name="app_entry_phone">Usar su pantalla de celular</string>
+    <string name="app_entry_tv">Usar su pantalla de TV</string>
     <string name="streaming_open">Abrir</string>
     <string name="streaming_update">Actualizarla con Aurora</string>
     <string name="streaming_get_tv">Bajar la versión para TV</string>
@@ -159,6 +170,7 @@
     <string name="files_full_access_missing">Este equipo no trae esa pantalla. Se puede dar por ADB.</string>
     <string name="files_full_access_adb">Por ADB: appops set %1$s MANAGE_EXTERNAL_STORAGE allow</string>
     <string name="files_empty_roots">No encontramos ningún origen de archivos.</string>
+    <string name="files_reading">Leyendo la carpeta…</string>
     <string name="files_empty_dir">Esta carpeta está vacía.</string>
     <string name="files_cant_open_here">Ese tipo de archivo no se abre desde acá</string>
 
@@ -193,6 +205,8 @@
     <string name="store_tv_adapted">Adaptada a TV</string>
     <string name="store_checking">Consultando la última versión…</string>
     <string name="store_no_network">No pudimos consultar la última versión.</string>
+    <string name="store_busy">GitHub nos pidió esperar: ya hubo muchas consultas desde esta red. Probá en un rato.</string>
+    <string name="store_no_match">No encontramos una versión para este equipo en la fuente oficial.</string>
     <string name="store_needs_android">Necesita una versión más nueva de Android (API %1$d).</string>
     <string name="store_versions">Tenés la %1$s · última %2$s</string>
     <string name="store_version">Última versión: %1$s</string>
@@ -200,6 +214,7 @@
     <string name="store_downloading">Bajando %1$s…</string>
     <string name="store_open">Abrir</string>
     <string name="store_update">Actualizar</string>
+    <string name="store_again">Bajar la última</string>
     <string name="store_install">Instalar</string>
     <string name="store_retry">Reintentar</string>
     <string name="store_err_network">Se cortó la descarga. Revisá la conexión y volvé a probar.</string>
@@ -506,6 +521,7 @@
     <!-- Instalador -->
     <string name="apk_title">Instalar APK</string>
     <string name="apk_empty_dir">No hay archivos .apk en esta carpeta.</string>
-    <string name="apk_need_unknown_sources">Permití instalar apps desconocidas y volvé a intentarlo</string>
+    <string name="apk_need_unknown_sources">Para instalar, primero permitile a galfredev OS instalar apps desconocidas.</string>
+    <string name="apk_unknown_sources_adb">Este equipo no trae la pantalla para dar ese permiso. Por ADB: appops set %1$s REQUEST_INSTALL_PACKAGES allow</string>
     <string name="apk_install_error">No pudimos abrir el instalador</string>
 </resources>

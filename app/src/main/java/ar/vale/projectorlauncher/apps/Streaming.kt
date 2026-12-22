@@ -19,6 +19,8 @@ object Streaming {
      * servicio para otra región: se abren si ya están, y nunca se buscan. [hosts] son los sitios
      * del servicio: un enlace de ahí se abre directo en su app.
      *
+     * [web] es el sitio donde se mira desde un navegador, para cuando la app no anda en este equipo.
+     *
      * [free] dice que se puede ver sin pagar, con publicidad. [tvCertified] dice que la versión de
      * TV solo anda en equipos certificados por el servicio: en un proyector se busca la de celular.
      */
@@ -29,6 +31,7 @@ object Streaming {
         val old: String? = null,
         val also: List<String> = emptyList(),
         val hosts: List<String> = emptyList(),
+        val web: String? = null,
         val free: Boolean = false,
         val tvCertified: Boolean = false
     ) {
@@ -43,21 +46,21 @@ object Streaming {
     enum class Form { TV, PHONE, ONLY }
 
     val ALL = listOf(
-        Service("Netflix", "com.netflix.mediaclient", "com.netflix.ninja", hosts = listOf("netflix.com"), tvCertified = true),
-        Service("YouTube", "com.google.android.youtube", "com.google.android.youtube.tv", hosts = listOf("youtube.com", "youtu.be"), free = true),
-        Service("Prime Video", "com.amazon.avod.thirdpartyclient", "com.amazon.amazonvideo.livingroom", hosts = listOf("primevideo.com")),
-        Service("Disney+", "com.disney.disneyplus", hosts = listOf("disneyplus.com")),
-        Service("HBO Max", "com.wbd.stream", old = "com.hbo.hbonow", hosts = listOf("max.com", "hbomax.com")),
+        Service("Netflix", "com.netflix.mediaclient", "com.netflix.ninja", hosts = listOf("netflix.com"), web = "https://www.netflix.com/browse", tvCertified = true),
+        Service("YouTube", "com.google.android.youtube", "com.google.android.youtube.tv", hosts = listOf("youtube.com", "youtu.be"), web = "https://www.youtube.com", free = true),
+        Service("Prime Video", "com.amazon.avod.thirdpartyclient", "com.amazon.amazonvideo.livingroom", hosts = listOf("primevideo.com"), web = "https://www.primevideo.com"),
+        Service("Disney+", "com.disney.disneyplus", hosts = listOf("disneyplus.com"), web = "https://www.disneyplus.com"),
+        Service("HBO Max", "com.wbd.stream", old = "com.hbo.hbonow", hosts = listOf("max.com", "hbomax.com"), web = "https://www.hbomax.com"),
         // Fuera de Estados Unidos, Paramount+ es un solo paquete para celular y para TV. Los otros
         // dos son los de allá: los traen algunos equipos de fábrica, y acá la tienda no los entrega.
-        Service("Paramount+", "com.cbs.ca", also = listOf("com.cbs.ott", "com.cbs.app"), hosts = listOf("paramountplus.com")),
-        Service("Pluto TV", "tv.pluto.android", hosts = listOf("pluto.tv"), free = true),
+        Service("Paramount+", "com.cbs.ca", also = listOf("com.cbs.ott", "com.cbs.app"), hosts = listOf("paramountplus.com"), web = "https://www.paramountplus.com"),
+        Service("Pluto TV", "tv.pluto.android", hosts = listOf("pluto.tv"), web = "https://pluto.tv", free = true),
         // Solo existe para TV: en el celular vive adentro de la app de Mercado Libre.
         Service("Mercado Play", "com.mercadolibre.android.mplay_tv", free = true),
-        Service("ViX", "com.univision.prendetv", hosts = listOf("vix.com"), free = true),
-        Service("Plex", "com.plexapp.android", free = true),
+        Service("ViX", "com.univision.prendetv", hosts = listOf("vix.com"), web = "https://vix.com", free = true),
+        Service("Plex", "com.plexapp.android", web = "https://app.plex.tv", free = true),
         Service("Canela.TV", "com.canela.ott", "com.canela.ott.tv", free = true),
-        Service("Spotify", "com.spotify.music", "com.spotify.tv.android", hosts = listOf("spotify.com"))
+        Service("Spotify", "com.spotify.music", "com.spotify.tv.android", hosts = listOf("spotify.com"), web = "https://open.spotify.com")
     )
 
     /** El servicio dueño de un sitio. Vale el dominio y sus subdominios, nunca uno que solo lo contenga. */
@@ -127,12 +130,49 @@ object Streaming {
         return listOfNotNull(current?.let { Choice(Action.OPEN, it) }) + others + fetch
     }
 
+    /** Lo que se sabe de la versión instalada de un servicio, sin abrirla. */
+    class Facts(val form: Form, val factory: Boolean, val updatedAt: Long)
+
+    /** Qué es lo más probable cuando un servicio no abre, y por dónde conviene empezar. */
+    enum class Advice { NEVER_UPDATED, STALE, TRY_OTHER, LAST }
+
+    /**
+     * Primero la edad: una app de fábrica que nunca se actualizó, o una de hace meses, es lo que los
+     * servicios rechazan con más frecuencia. Si está al día, se prueba la otra versión. Si no hay
+     * otra, el servicio no acepta el equipo, y quedan la web o un aparato en la entrada HDMI.
+     */
+    fun advice(facts: Facts, choices: List<Choice>, now: Long): Advice = when {
+        facts.factory -> Advice.NEVER_UPDATED
+        now - facts.updatedAt > STALE_MS -> Advice.STALE
+        choices.any { it.action != Action.OPEN && it.action != Action.UPDATE } -> Advice.TRY_OTHER
+        else -> Advice.LAST
+    }
+
+    /** El orden para quien ya vio que no abre: primero lo que lo puede arreglar, y abrirlo de nuevo al final. */
+    fun repair(choices: List<Choice>, advice: Advice): List<Choice> {
+        val old = advice == Advice.NEVER_UPDATED || advice == Advice.STALE
+        return choices.sortedBy { choice ->
+            when (choice.action) {
+                Action.OPEN -> 4
+                Action.UPDATE -> if (old) 0 else 3
+                Action.USE_TV, Action.USE_PHONE, Action.USE -> 1
+                Action.GET_TV, Action.GET_PHONE, Action.GET -> 2
+            }
+        }
+    }
+
+    /** Medio año sin actualizarse: lo que tardan estos servicios en empezar a exigir una versión nueva. */
+    private const val STALE_MS = 180L * 24 * 60 * 60 * 1000
+
     /**
      * Cómo queda la sección de Cine: a la vista, lo instalado que no se escondió; el resto, lo que
      * falta y lo escondido, detrás de «Más servicios». Así la lista muestra lo que anda.
      */
     fun split(hidden: Set<String>, isInstalled: (String) -> Boolean): Pair<List<Service>, List<Service>> =
         ALL.partition { it.name !in hidden && installed(it, isInstalled = isInstalled) != null }
+
+    /** Los del inicio: los que más se usan primero, y a igual uso, el orden de siempre. */
+    fun byUse(services: List<Service>, uses: (Service) -> Int): List<Service> = services.sortedByDescending(uses)
 
     /**
      * Lo que ve el celular: cada servicio una vez, con el paquete que corresponde abrir. [chosen]

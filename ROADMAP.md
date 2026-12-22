@@ -68,12 +68,21 @@ todavía en el Fika P8:
    variantes del castellano y dice qué falló, pero sigue sin saberse si ese navegador devuelve
    palabras: hay que probarlo ahí.
 
+## De la auditoría de diciembre, que falta ver en el equipo
+
+Se revisó el sistema entero. Lo que cambió está cubierto por tests, pero nada de esto se vio
+todavía en un proyector:
+
+1. Abrir Prime Video, Disney+ y HBO Max: ahora se entra por la pantalla de TV de cada una. Si se
+   cierran solas, ver que la segunda vez aparezcan las opciones, y anotar cuál sirvió.
+2. «Probar en la web» con TV Bro en cada servicio. Si alguno reproduce, decirlo en `docs/apps.md`.
+3. Una app de celular que pide vertical, con el control total activo: tiene que quedar apaisada.
+4. Encender con una app principal elegida: se abre sola una vez, y no de nuevo al tocar Inicio.
+5. Un PDF de muchas páginas y una carpeta con cientos de archivos en un pendrive lento.
+6. Mantener apretada una flecha en el celular, y entrar a un juego mientras sube un archivo.
+
 ## Después
 
-- Reproductor: el PDF se dibuja en el hilo de la pantalla, y los subtítulos y los datos del
-  video se leen ahí también. Con archivos grandes se nota.
-- Cine: listar una carpeta de un pendrive lento se hace en el hilo de la pantalla.
-- El tiempo fijo de la cinta al abrir algo (280 ms antes de arrancar) se puede acortar.
 - Juntada: una cola de música o de videos que arme la gente desde el celular.
 - Presentaciones: que quien presenta vea sus notas y la página que sigue en el celular.
 - Que Claude vea la imagen. En Android 11 en adelante un servicio de accesibilidad puede sacar

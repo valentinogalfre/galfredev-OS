@@ -130,34 +130,50 @@ class HttpResponse(
     /** Qué puede cargar la página. La del juego trae sus propios archivos de código; la otra no. */
     private val policy: String = PAGE_POLICY,
     /** El único otro origen al que la página puede hablarle, si hay alguno. */
-    private val reach: String? = null
+    private val reach: String? = null,
+    /** La versión comprimida de [bytes], para quien la acepte. Se pide recién si hace falta. */
+    private val gzip: (() -> ByteArray)? = null
 ) {
     /** La misma respuesta, pero dejando que la página consulte también ese origen. */
-    fun reaching(origin: String) = HttpResponse(status, type, bytes, stream, length, cacheSeconds, policy, origin)
+    fun reaching(origin: String) = HttpResponse(status, type, bytes, stream, length, cacheSeconds, policy, origin, gzip)
 
     /** La política con ese origen sumado a los que la página ya podía consultar, sin repetir la directiva. */
     private fun allowing(origin: String): String =
         if ("connect-src " in policy) policy.replaceFirst("connect-src ", "connect-src $origin ")
         else policy.replaceFirst("default-src 'self';", "default-src 'self'; connect-src 'self' $origin;")
 
-    fun write(out: OutputStream) {
+    /** [packed]: quien pidió entiende gzip. */
+    fun write(out: OutputStream, packed: Boolean = false) {
+        val small = if (packed) gzip?.invoke() else null
+        val size = small?.size?.toLong() ?: length
         val head = StringBuilder("HTTP/1.1 $status ${reason(status)}\r\n")
         head.append("Content-Type: $type\r\n")
-        if (length >= 0) head.append("Content-Length: $length\r\n")
+        if (small != null) head.append("Content-Encoding: gzip\r\n")
+        if (gzip != null) head.append("Vary: Accept-Encoding\r\n")
+        if (size >= 0) head.append("Content-Length: $size\r\n")
         head.append("Connection: close\r\n")
-        head.append("Cache-Control: ").append(if (cacheSeconds > 0) "public, max-age=$cacheSeconds" else "no-store").append("\r\n")
+        head.append("Cache-Control: ").append(
+            when {
+                cacheSeconds >= FOREVER -> "public, max-age=$cacheSeconds, immutable"
+                cacheSeconds > 0 -> "public, max-age=$cacheSeconds"
+                else -> "no-store"
+            }
+        ).append("\r\n")
         head.append("X-Content-Type-Options: nosniff\r\n")
         head.append("X-Frame-Options: DENY\r\n")
         head.append("Referrer-Policy: no-referrer\r\n")
         head.append("Content-Security-Policy: ").append(reach?.let(::allowing) ?: policy).append("\r\n")
         head.append("\r\n")
         out.write(head.toString().toByteArray(Charsets.ISO_8859_1))
-        if (bytes != null) out.write(bytes)
+        if (small != null) out.write(small) else if (bytes != null) out.write(bytes)
         stream?.use { it.copyTo(out) }
         out.flush()
     }
 
     companion object {
+        /** Un año: para los archivos que llevan su huella en el nombre. Si cambian, cambia el nombre. */
+        const val FOREVER = 31_536_000
+
         const val PAGE_POLICY =
             "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 

@@ -38,8 +38,12 @@ object SleepTimer {
 
     fun cancel(context: Context) {
         context.getSystemService(AlarmManager::class.java).cancel(pending(context))
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_AT).apply()
+        forget(context)
     }
+
+    /** Tras un apagado no hay alarma, y la hora anotada es de otro reloj: se borra. */
+    fun forget(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_AT).apply()
 
     /** Minutos que faltan, o null si no hay temporizador. */
     fun remainingMinutes(context: Context): Long? {
@@ -60,7 +64,7 @@ object SleepTimer {
 
     /** Se llama al vencer el tiempo. También lo puede pedir Claude. */
     fun fire(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_AT).apply()
+        forget(context)
         val audio = context.getSystemService(AudioManager::class.java)
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE))
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE))

@@ -7,12 +7,12 @@ import ar.vale.projectorlauncher.update.UpdatePlan
 import ar.vale.projectorlauncher.update.UpdatePlan.Action
 import ar.vale.projectorlauncher.update.UpdatePlan.Phase
 import ar.vale.projectorlauncher.update.UpdatePlan.Status
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class UpdateTest {
 
@@ -104,5 +104,13 @@ class UpdateTest {
     fun `contrato - las actualizaciones salen del repo publico del proyecto`() {
         val strings = File("src/main/res/values/strings.xml").readText()
         assertTrue(strings.contains("""<string name="update_repo" translatable="false">valentinogalfre/galfredev-OS</string>"""))
+    }
+
+    @Test
+    fun `contrato - si la consulta automatica falla se prueba de nuevo en media hora y no en seis`() {
+        val now = 100L * 60 * 60 * 1000
+        val mark = UpdatePlan.retrySoon(now)
+        assertFalse(UpdatePlan.shouldAutoCheck(now + 60_000, mark, online = true))
+        assertTrue(UpdatePlan.shouldAutoCheck(now + 31 * 60_000, mark, online = true))
     }
 }

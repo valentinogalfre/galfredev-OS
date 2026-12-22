@@ -59,14 +59,38 @@ En Cine, sobre un servicio, la tecla Menú (o mantener OK) abre sus opciones:
 | Opción | Cuándo aparece | Qué hace |
 |---|---|---|
 | Abrir | Está instalado | Lo abre |
+| Usar su pantalla de celular, o la de TV | La misma app trae las dos pantallas | Abre esa, y queda elegida |
 | Actualizarla con Aurora | Está instalado y hay Aurora Store | Abre su ficha en Aurora para bajar la versión nueva |
 | Bajar la versión para TV | El servicio tiene app de TV y el equipo se presenta como televisor | Abre esa ficha en Aurora |
 | Bajar la versión de celular | El servicio tiene las dos | Abre esa ficha en Aurora |
 | Usar la versión de celular, o la de TV | Están instaladas las dos | Abre esa, y desde ahí el servicio abre siempre esa |
 | Buscarla en Aurora Store | Falta, y tiene una sola versión | Abre su ficha en Aurora |
 | Instalar Aurora Store | Falta Aurora | Abre su ficha en la Tienda |
+| Probar en la web | El servicio se puede ver desde un navegador | Abre su sitio en TV Bro. Si falta, abre su ficha en la Tienda |
+| Entrada HDMI | El servicio se cerró enseguida y el equipo expone esa entrada | Pasa a lo que haya enchufado |
 | Conectar el celular | Siempre | Para manejar con el trackpad una app de celular |
-| Sacarlo de la lista | Está instalado | Lo saca de Cine. Queda en «Más servicios» y se puede volver a mostrar |
+| Sacarlo de la lista | Está instalado | Lo saca de Cine y del inicio. Queda en «Más servicios» y se puede volver a mostrar |
+
+Arriba de las opciones dice qué es lo más probable si no abre, según lo que se sabe de la app sin
+abrirla: si es la de fábrica y nunca se actualizó, si hace más de seis meses que no se actualiza,
+si está al día y queda otra versión para probar, o si no queda otra.
+
+**Si se cierra sola.** Un servicio que no acepta el equipo se cierra sin decir nada: se ve un
+parpadeo y otra vez el inicio. Si se vuelve antes de 12 segundos, el sistema lo cuenta como que no
+abrió. La primera vez avisa. La segunda muestra las opciones, con lo que puede arreglarlo primero.
+Con un servicio que ya anduvo más de dos minutos solo avisa, y recién a la segunda: lo más probable
+es que alguien haya entrado y salido.
+
+**Apps con dos pantallas.** Algunas apps traen la pantalla de TV y la de celular en el mismo
+paquete. Android, si se le pide «abrir la app», busca la de celular. En un equipo con control
+remoto ahora se abre la de TV, y si no la tiene, la de celular. Vale para todas las apps, desde el
+inicio, Apps, Cine, el celular y Claude. En Apps, mantener OK también deja cambiarla.
+
+**Apps de celular que piden vertical.** Con el control total activo, mientras hay una en pantalla
+se mantiene la imagen apaisada. Está hecho y sin ver en ningún equipo.
+
+**En la web.** Es la salida cuando la app no anda. Que reproduzca depende del navegador y del
+servicio: no está probado con ninguno pago, y por eso la opción dice «Probar».
 
 Con dos versiones instaladas se abre la última que pediste, por «Bajar la versión…» o por
 «Usar la versión…». Vale en Cine, desde el celular y cuando la abre Claude. Si nunca elegiste,

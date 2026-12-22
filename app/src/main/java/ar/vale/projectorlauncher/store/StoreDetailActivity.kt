@@ -4,15 +4,14 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import ar.vale.projectorlauncher.ApkInstaller
-import ar.vale.projectorlauncher.AppRepository
 import ar.vale.projectorlauncher.R
+import ar.vale.projectorlauncher.apps.AppLauncher
 import ar.vale.projectorlauncher.ui.GdActivity
 import ar.vale.projectorlauncher.ui.LineProgress
-import ar.vale.projectorlauncher.ui.Notice
 
 /** Ficha de una app: qué hace, qué limitaciones tiene y la instalación comprobada. */
 class StoreDetailActivity : GdActivity() {
@@ -23,8 +22,8 @@ class StoreDetailActivity : GdActivity() {
     private lateinit var actions: LinearLayout
     private var release: Release? = null
     private var phase = DetailPlan.Phase.CHECKING
-    private var working = false
-    @Volatile private var cancelled = false
+    private var lookupError = R.string.store_no_network
+    private lateinit var flow: InstallFlow
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,16 +51,28 @@ class StoreDetailActivity : GdActivity() {
             text = app.caveat
             visibility = if (app.caveat == null) View.GONE else View.VISIBLE
         }
+        flow = InstallFlow(
+            activity = this,
+            line = line,
+            fetch = { progress, cancelled -> Downloader.fetch(applicationContext, app, release!!, progress, cancelled) },
+            changed = { installing ->
+                render()
+                if (installing) status.text = getString(R.string.update_installing)
+            },
+            message = ::message
+        )
         lookup()
     }
 
     override fun onResume() {
         super.onResume()
-        if (::actions.isInitialized && !working) render()
+        if (!::flow.isInitialized) return
+        render()
+        flow.resumed()
     }
 
     override fun onDestroy() {
-        cancelled = true
+        if (::flow.isInitialized) flow.cancel()
         super.onDestroy()
     }
 
@@ -69,14 +80,17 @@ class StoreDetailActivity : GdActivity() {
         runCatching { packageManager.getPackageInfo(app.packageName, 0).versionName ?: "" }.getOrNull()
 
     /** Consulta la última versión sin bloquear: la ficha se puede leer sin internet. */
-    private fun lookup() {
+    private fun lookup(force: Boolean = false) {
         phase = DetailPlan.Phase.CHECKING
         render()
         Thread {
-            val result = runCatching { Resolver.resolve(app, Build.SUPPORTED_ABIS.toList(), Net) }
+            val result = runCatching {
+                Releases.latest(app, Build.SUPPORTED_ABIS.toList(), Net, SystemClock.elapsedRealtime(), force)
+            }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 release = result.getOrNull()
+                lookupError = lookupMessage(result.exceptionOrNull())
                 phase = if (release != null) DetailPlan.Phase.DONE else DetailPlan.Phase.FAILED
                 render()
             }
@@ -84,13 +98,18 @@ class StoreDetailActivity : GdActivity() {
     }
 
     private fun render() {
+        if (flow.working) {
+            actions.removeAllViews()
+            status.text = getString(R.string.store_downloading, app.name)
+            return
+        }
         val current = installedVersion()
         val latest = release
         val plan = DetailPlan.plan(Build.VERSION.SDK_INT, app.minSdk, current, phase, latest)
         status.text = when (plan.status) {
             DetailPlan.Status.NEEDS_ANDROID -> getString(R.string.store_needs_android, app.minSdk)
             DetailPlan.Status.CHECKING -> getString(R.string.store_checking)
-            DetailPlan.Status.NO_NETWORK -> getString(R.string.store_no_network)
+            DetailPlan.Status.NO_NETWORK -> getString(lookupError)
             DetailPlan.Status.VERSIONS -> getString(R.string.store_versions, current, latest?.version)
             DetailPlan.Status.VERSION -> getString(R.string.store_version, latest?.version)
             DetailPlan.Status.READY -> getString(R.string.store_ready)
@@ -100,10 +119,11 @@ class StoreDetailActivity : GdActivity() {
         plan.actions.forEach { act ->
             when (act) {
                 DetailPlan.Action.OPEN -> action(getString(R.string.store_open)) { openApp() }
-                DetailPlan.Action.UPDATE -> action(getString(R.string.store_update)) { install() }
+                DetailPlan.Action.UPDATE -> action(getString(R.string.store_update)) { flow.start() }
+                DetailPlan.Action.AGAIN -> action(getString(R.string.store_again)) { flow.start() }
                 DetailPlan.Action.UNINSTALL -> action(getString(R.string.uninstall)) { uninstall() }
-                DetailPlan.Action.INSTALL -> action(getString(R.string.store_install)) { install() }
-                DetailPlan.Action.RETRY -> action(getString(R.string.store_retry)) { lookup() }
+                DetailPlan.Action.INSTALL -> action(getString(R.string.store_install)) { flow.start() }
+                DetailPlan.Action.RETRY -> action(getString(R.string.store_retry)) { lookup(force = true) }
             }
         }
         if (keep || window.decorView.findFocus() == null) actions.getChildAt(0)?.requestFocusFromTouch()
@@ -117,46 +137,12 @@ class StoreDetailActivity : GdActivity() {
     }
 
     private fun openApp() {
-        val intent = AppRepository.launchIntent(packageManager, app.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (intent == null) Notice.show(this, getString(R.string.cant_open), Notice.Kind.ERROR)
-        else openExternal(intent, app.name)
+        AppLauncher.open(this, app.packageName, app.name)
     }
 
     private fun uninstall() {
         @Suppress("DEPRECATION")
         openExternal(Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:${app.packageName}")), null)
-    }
-
-    private fun install() {
-        val target = release ?: return
-        if (working) return
-        working = true
-        actions.removeAllViews()
-        line.value = 0f
-        line.visibility = View.VISIBLE
-        status.text = getString(R.string.store_downloading, app.name)
-        Thread {
-            val result = runCatching {
-                Downloader.fetch(applicationContext, app, target, ::onProgress) { cancelled }
-            }
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                working = false
-                line.visibility = View.INVISIBLE
-                result.onSuccess { ApkInstaller.install(this, it) }
-                    .onFailure { Notice.show(this, message(it), Notice.Kind.ERROR) }
-                render()
-            }
-        }.start()
-    }
-
-    private var lastShown = 0L
-
-    private fun onProgress(value: Float?) {
-        val now = System.currentTimeMillis()
-        if (now - lastShown < PROGRESS_MS) return
-        lastShown = now
-        runOnUiThread { if (value != null) line.value = value }
     }
 
     private fun message(error: Throwable): String = getString(
@@ -173,6 +159,12 @@ class StoreDetailActivity : GdActivity() {
 
     companion object {
         const val EXTRA_ID = "id"
-        private const val PROGRESS_MS = 120L
+
+        /** Por qué no se pudo saber la última versión. «Revisá la red» solo cuando es la red. */
+        fun lookupMessage(error: Throwable?): Int = when (error) {
+            is BusyException -> R.string.store_busy
+            is ResolveException -> R.string.store_no_match
+            else -> R.string.store_no_network
+        }
     }
 }

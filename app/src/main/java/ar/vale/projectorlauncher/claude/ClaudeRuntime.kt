@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import ar.vale.projectorlauncher.Prefs
 import java.io.File
 import java.lang.ref.WeakReference
@@ -24,6 +25,7 @@ object ClaudeRuntime {
     private var sessionKey: String? = null
     private var sessionModel: String? = null
     private var sessionSearch = true
+    private var askedAt = 0L
     private var tools: AndroidTools? = null
     private var appContext: Context? = null
 
@@ -104,13 +106,16 @@ object ClaudeRuntime {
         val model = prefs.claudeModel
         val search = prefs.claudeWebSearch
         // Las firmas del historial son de esta cuenta y este modelo: si cambian, se empieza de cero.
+        val now = SystemClock.elapsedRealtime()
         val current = session.takeIf { key == sessionKey && model == sessionModel && search == sessionSearch }
+            ?.takeUnless { it.spent(now - askedAt) }
             ?: Session(HttpTransport(key, endpoint(app)), Models.of(model), search, Prompt.SYSTEM, AndroidTools(app).also { tools = it }, Feed(generation)).also {
                 session = it
                 sessionKey = key
                 sessionModel = model
                 sessionSearch = search
             }
+        askedAt = now
         question = text
         answer = ""
         steps = emptyList()

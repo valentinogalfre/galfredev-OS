@@ -69,7 +69,9 @@ class ClaudeActivity : GdActivity(), ClaudeRuntime.Observer {
         sweep = findViewById(R.id.claude_sweep)
         setHead(getString(R.string.word_claude), ClaudeSettings.modelLabel(this))
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        consumeIntent()
+        // Solo la primera vez. Si Android mató el proceso con otra app delante, al volver entrega el
+        // pedido original: volver a preguntarlo lo cobraría de nuevo y repetiría lo que ya hizo.
+        if (savedInstanceState == null) consumeIntent()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

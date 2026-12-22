@@ -41,7 +41,7 @@
       "details": "Reemplaza a la app de celular de Twitch, que con flechas casi no se puede usar.",
       "caveat": "No es oficial de Twitch.",
       "replaces": ["tv.twitch.android.app"],
-      "source": {"type": "github", "repo": "fgl27/SmartTwitchTV", "asset": "^SmartTV_twitch_.*\\.apk$"}
+      "source": {"type": "github", "repo": "fgl27/SmartTwitchTV", "asset": "^SmartTV_twitch_.*\\.apk$", "versionPrefix": "3.0."}
     },
     {
       "id": "justplayer", "name": "Just Player", "package": "com.brouken.player", "category": "players", "tv": "adapted",

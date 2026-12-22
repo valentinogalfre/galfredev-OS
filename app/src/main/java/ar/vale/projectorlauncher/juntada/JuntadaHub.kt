@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import ar.vale.projectorlauncher.Prefs
 import ar.vale.projectorlauncher.claude.HttpTransport
 import ar.vale.projectorlauncher.claude.KeyVault
@@ -11,8 +12,10 @@ import ar.vale.projectorlauncher.claude.Models
 import ar.vale.projectorlauncher.remote.AccessHub
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.lang.ref.WeakReference
 import java.security.SecureRandom
+import java.util.concurrent.Executors
 
 /**
  * La juntada de este equipo: una sola, compartida por la pared, el servidor del celular y Claude.
@@ -27,8 +30,10 @@ object JuntadaHub {
     private const val FILE = "juntada.json"
     private val main = Handler(Looper.getMainLooper())
     private val random = SecureRandom()
+    /** Escribir en la memoria de estos equipos tarda, y los cambios llegan también desde la pantalla. */
+    private val disk = Executors.newSingleThreadExecutor()
     private var instance: Juntada? = null
-    private var saved: String? = null
+    @Volatile private var saved: String? = null
     private var watcher: WeakReference<Watcher>? = null
 
     @Synchronized
@@ -37,7 +42,9 @@ object JuntadaHub {
         val app = context.applicationContext
         val file = File(app.filesDir, FILE)
         val stored = runCatching { JSONObject(file.readText()) }.getOrNull()
-        val created = Juntada(stored)
+        // El reloj de los turnos no es la hora: estos equipos la corrigen al conectarse, y una pregunta
+        // de veinte segundos duraba años o se cerraba en el acto.
+        val created = Juntada(stored, SystemClock::elapsedRealtime)
         saved = stored?.toString()
         // Lo que quedó en el disco de una presentación que ya no está, o de una subida a medias, se va.
         val store = files(app)
@@ -47,7 +54,7 @@ object JuntadaHub {
         created.onDemosGone = { ids -> ids.forEach(store::drop) }
         created.onReset = { AccessHub.get(app).clearGuests() }
         created.onChange = {
-            save(created, file)
+            disk.execute { save(created, file) }
             main.post { watcher?.get()?.onJuntadaChanged() }
         }
         instance = created
@@ -71,13 +78,16 @@ object JuntadaHub {
     }
 
     /** Solo escribe si cambió algo de lo que se guarda: las respuestas de una trivia no tocan el disco. */
-    @Synchronized
     private fun save(juntada: Juntada, file: File) {
         val text = juntada.export().toString()
         if (text == saved) return
         runCatching {
             val partial = File(file.parentFile, "$FILE.part")
-            partial.writeText(text)
+            // Sin sincronizar, un corte de luz puede dejar el archivo nuevo con su nombre y vacío.
+            FileOutputStream(partial).use {
+                it.write(text.toByteArray())
+                it.fd.sync()
+            }
             check(partial.renameTo(file))
         }.onSuccess { saved = text }
     }

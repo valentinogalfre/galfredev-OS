@@ -2,13 +2,14 @@ package ar.vale.projectorlauncher.update
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import ar.vale.projectorlauncher.Prefs
 import ar.vale.projectorlauncher.R
 import ar.vale.projectorlauncher.store.CatalogApp
 import ar.vale.projectorlauncher.store.Downloader
 import ar.vale.projectorlauncher.store.Net
 import ar.vale.projectorlauncher.store.Release
-import ar.vale.projectorlauncher.store.Resolver
+import ar.vale.projectorlauncher.store.Releases
 import ar.vale.projectorlauncher.ui.Device
 
 /**
@@ -46,8 +47,8 @@ object SelfUpdate {
     )
 
     /** Consulta GitHub. Bloquea: va siempre en otro hilo. */
-    fun latest(context: Context): Release =
-        Resolver.resolve(asApp(context), Build.SUPPORTED_ABIS.toList(), Net)
+    fun latest(context: Context, force: Boolean = false): Release =
+        Releases.latest(asApp(context), Build.SUPPORTED_ABIS.toList(), Net, SystemClock.elapsedRealtime(), force)
 
     /**
      * La consulta automática del inicio: como mucho cada seis horas y solo con red. Guarda la versión
@@ -61,7 +62,12 @@ object SelfUpdate {
         if (!UpdatePlan.shouldAutoCheck(now, prefs.updateCheckedAt, Device.isOnline(app))) return
         prefs.updateCheckedAt = now
         Thread {
-            val latest = runCatching { latest(app).version }.getOrNull() ?: return@Thread
+            val latest = runCatching { latest(app).version }.getOrNull()
+            if (latest == null) {
+                // No contestó: seis horas de silencio son para cuando se supo la respuesta.
+                prefs.updateCheckedAt = UpdatePlan.retrySoon(now)
+                return@Thread
+            }
             val previous = prefs.updateLatest
             prefs.updateLatest = latest
             if (latest != previous && UpdatePlan.isNewer(latest, installedVersion(app))) found(latest)

@@ -10,6 +10,7 @@ import android.view.KeyEvent
 import ar.vale.projectorlauncher.FileKind
 import ar.vale.projectorlauncher.Installed
 import ar.vale.projectorlauncher.R
+import ar.vale.projectorlauncher.carrera.CarreraActivity
 import ar.vale.projectorlauncher.device.BlackoutActivity
 import ar.vale.projectorlauncher.device.Casting
 import ar.vale.projectorlauncher.device.Functions
@@ -72,7 +73,8 @@ class AndroidStage(private val context: Context, private val files: DemoFiles) :
      * control total. Antes de eso (el Fika P8 es Android 9) se puede siempre.
      */
     private fun canShow(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || GdActivity.current != null || RemoteAccessibility.instance != null
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || GdActivity.current != null || CarreraActivity.current != null ||
+            RemoteAccessibility.instance != null
 
     override fun key(id: Int, name: String): Boolean {
         val front = GdActivity.current

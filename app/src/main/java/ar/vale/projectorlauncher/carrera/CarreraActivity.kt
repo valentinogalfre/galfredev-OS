@@ -26,9 +26,11 @@ import ar.vale.projectorlauncher.Prefs
 import ar.vale.projectorlauncher.R
 import ar.vale.projectorlauncher.remote.HttpResponse
 import ar.vale.projectorlauncher.remote.Qr
+import ar.vale.projectorlauncher.remote.RemoteAccessibility
 import ar.vale.projectorlauncher.remote.RemoteService
 import ar.vale.projectorlauncher.remote.RemoteState
 import java.io.ByteArrayInputStream
+import java.lang.ref.WeakReference
 
 /**
  * La carrera en la pared. La pantalla es una página que viene dentro del APK: dibuja el 3D, corre
@@ -52,6 +54,7 @@ open class CarreraActivity : Activity() {
     private lateinit var frame: FrameLayout
     private var web: WebView? = null
     private var waiting = false
+    private var room: Carrera.Room? = null
     private val host = Host { runOnUiThread { if (!isFinishing) finish() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -111,6 +114,9 @@ open class CarreraActivity : Activity() {
         }
         val files = CarreraFiles(this)
         view.setBackgroundColor(getColor(R.color.carbon))
+        // Con el control total prendido, Android le pide a la página que describa todo lo que dibuja, y eso
+        // le saca tiempo al juego. Acá no hay nada que leer: las teclas del celular entran por otro lado.
+        view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         view.settings.javaScriptEnabled = true
         view.settings.allowFileAccess = false
         view.settings.allowContentAccess = false
@@ -158,7 +164,7 @@ open class CarreraActivity : Activity() {
             view.loadUrl("${ORIGIN}$wallPage")
             return
         }
-        val room = CarreraHub.carrera.open(phonePage)
+        val room = CarreraHub.carrera.open(phonePage).also { this.room = it }
         val join = RemoteState.address(this)?.let { "http://$it:${RemoteState.port}/carrera/$phonePage#r=${room.code}" + (if (RemoteState.publicPort > 0) "&p=${RemoteState.publicPort}" else "") }
         view.loadUrl("${ORIGIN}$wallPage#s=${room.hostSecret}&tls=${RemoteState.securePort}&qr=${join?.let(::qr).orEmpty()}")
     }
@@ -216,10 +222,13 @@ open class CarreraActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        front = WeakReference(this)
+        RemoteAccessibility.instance?.holdLandscape(false)
         web?.onResume()
     }
 
     override fun onPause() {
+        if (current === this) front = null
         web?.onPause()
         super.onPause()
     }
@@ -228,7 +237,7 @@ open class CarreraActivity : Activity() {
         handler.removeCallbacksAndMessages(null)
         host.close()
         // Al salir se cierra la sala: el código del QR deja de servir.
-        if (web != null) CarreraHub.carrera.close()
+        room?.let(CarreraHub.carrera::close)
         web?.let {
             frame.removeView(it)
             it.destroy()
@@ -238,6 +247,11 @@ open class CarreraActivity : Activity() {
     }
 
     companion object {
+        @Volatile private var front: WeakReference<CarreraActivity>? = null
+
+        /** El juego que está en la pared, o null si hay otra cosa delante. */
+        val current: CarreraActivity? get() = front?.get()
+
         /** Un origen que no existe en ninguna red: sirve solo para que la página tenga uno, y seguro. */
         private const val ORIGIN = "https://carrera.invalid/"
         private const val LOOPBACK = "127.0.0.1"

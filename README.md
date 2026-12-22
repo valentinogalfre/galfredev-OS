@@ -15,7 +15,7 @@ Claude adentro.
   <img src="docs/media/picadito.gif" width="420" alt="El picadito: arriba la cancha en la pared, abajo el celular con el trackpad y el botón de patear">
 </p>
 
-No es una ROM y no toca el firmware. Es un solo APK de unos 4 MB que reemplaza la pantalla
+No es una ROM y no toca el firmware. Es un solo APK de unos 10 MB que reemplaza la pantalla
 de inicio del fabricante. Si algo falla, el inicio original sigue en el equipo.
 
 **Es open source y está abierto a que le sumes cosas**: un juego nuevo, una pantalla, un arreglo,
@@ -213,7 +213,7 @@ juegos, además, Node 20 o más nuevo.
 
 ```sh
 ./gradlew assembleDebug        # el APK queda en app/build/outputs/apk/debug/
-./gradlew testDebugUnitTest    # 490 tests de contrato
+./gradlew testDebugUnitTest    # 518 tests de contrato
 ./gradlew lintDebug            # los errores frenan la compilación
 
 cd game

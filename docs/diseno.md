@@ -82,7 +82,7 @@ en los pedidos. También se puede usar un PIN de 6 dígitos que se ve en el proy
 | Alguien en la red prueba rutas | Todas piden el token, en una cabecera. Nunca en una cookie |
 | Otra página usa tu navegador | Se comprueba el origen y el tipo de contenido |
 | Adivinar el PIN | Cinco intentos y traba creciente, **por dirección**: quien insiste no le saca el PIN al dueño |
-| Ocupar todas las conexiones | Plazo total por pedido, seis conexiones por dirección, doce en total |
+| Ocupar todas las conexiones | Plazo total por pedido, ocho conexiones por dirección, 32 en total |
 | Llenar el disco | Se resta del espacio libre, sin sumar lo que declara el cliente, y hay una subida por vez |
 | **Instalar algo desde el celular** | **El instalador del sistema no acepta teclas que vengan del celular** |
 | Salir de la carpeta con un nombre | `Uploads.safeName` deja solo el nombre, sin rutas ni ocultos |

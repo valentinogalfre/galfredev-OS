@@ -1,7 +1,9 @@
 package ar.vale.projectorlauncher.store
 
 import org.json.JSONObject
+import java.io.IOException
 import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
 
 /** La última versión publicada: de dónde bajarla y cómo comprobar que llegó entera. */
 data class Release(val version: String?, val url: String, val sha256: String?, val size: Long?)
@@ -11,6 +13,27 @@ class ResolveException(message: String) : Exception(message)
 /** Red mínima que necesita el resolutor, para poder probarlo sin internet. */
 fun interface Fetch {
     fun text(url: String): String
+}
+
+/** GitHub deja 60 consultas por hora a cada conexión, y las comparten todos los equipos de la casa. */
+class BusyException : IOException("límite de consultas")
+
+/** Lo último que contestó cada fuente. Entrar y salir de una ficha no gasta una consulta cada vez. */
+object Releases {
+
+    private const val FRESH_MS = 60L * 60 * 1000
+    private val seen = ConcurrentHashMap<String, Pair<Long, Release>>()
+
+    /** [now] es un reloj que no se atrasa. Con [force] pregunta siempre: lo pidió alguien. */
+    fun latest(app: CatalogApp, abis: List<String>, fetch: Fetch, now: Long, force: Boolean = false): Release {
+        val before = seen[app.id]
+        if (!force && before != null && now - before.first < FRESH_MS) return before.second
+        return try {
+            Resolver.resolve(app, abis, fetch).also { seen[app.id] = now to it }
+        } catch (e: BusyException) {
+            before?.second ?: throw e
+        }
+    }
 }
 
 /**
@@ -49,7 +72,7 @@ object Resolver {
         if (hits.size != 1) throw ResolveException("se esperaba un archivo y hay ${hits.size}")
         val asset = hits.single()
         return Release(
-            version = version,
+            version = source.versionPrefix + version,
             url = asset.getString("browser_download_url"),
             // Sin digest, en Android optString devuelve la palabra "null": se pide el prefijo.
             sha256 = asset.optString("digest").takeIf { it.startsWith(SHA256_PREFIX) }?.removePrefix(SHA256_PREFIX)?.ifEmpty { null },

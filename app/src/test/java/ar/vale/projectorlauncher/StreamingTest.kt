@@ -1,12 +1,12 @@
 package ar.vale.projectorlauncher
 
 import ar.vale.projectorlauncher.apps.Streaming
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class StreamingTest {
 
@@ -297,5 +297,58 @@ class StreamingTest {
         assertFalse(page.contains("innerHTML"))
         assertFalse(page.contains("insertAdjacentHTML"))
         assertFalse(page.contains("document.write"))
+    }
+
+    private val day = 24L * 60 * 60 * 1000
+
+    private fun facts(factory: Boolean = false, age: Long = day) =
+        Streaming.Facts(Streaming.Form.TV, factory, updatedAt = 1_000 * day - age)
+
+    private fun advice(facts: Streaming.Facts, choices: List<Streaming.Choice>) = Streaming.advice(facts, choices, now = 1_000 * day)
+
+    @Test
+    fun `contrato - si la app es la de fabrica o es vieja, lo primero es actualizarla`() {
+        val choices = Streaming.choices(prime, tvDevice = true) { it == prime.tv.first() }
+        assertEquals(Streaming.Advice.NEVER_UPDATED, advice(facts(factory = true), choices))
+        assertEquals(Streaming.Advice.STALE, advice(facts(age = 400 * day), choices))
+        for (why in listOf(Streaming.Advice.NEVER_UPDATED, Streaming.Advice.STALE)) {
+            assertEquals(Streaming.Action.UPDATE, Streaming.repair(choices, why).first().action)
+        }
+    }
+
+    @Test
+    fun `contrato - si la app esta al dia se propone la otra version, y abrirla de nuevo va al final`() {
+        val choices = Streaming.choices(prime, tvDevice = true) { it == prime.tv.first() }
+        val why = advice(facts(), choices)
+        assertEquals(Streaming.Advice.TRY_OTHER, why)
+        val order = Streaming.repair(choices, why).map { it.action }
+        assertEquals(listOf(Streaming.Action.GET_PHONE, Streaming.Action.UPDATE, Streaming.Action.OPEN), order)
+        // La que ya está bajada se prueba antes que bajar otra.
+        val both = Streaming.repair(Streaming.choices(prime, tvDevice = true) { true }, why)
+        assertEquals(Streaming.Action.USE_PHONE, both.first().action)
+    }
+
+    @Test
+    fun `contrato - sin otra version que probar no se promete ninguna`() {
+        val disney = Streaming.ALL.first { it.name == "Disney+" }
+        assertEquals(Streaming.Advice.LAST, advice(facts(), Streaming.choices(disney, tvDevice = true) { it == disney.play }))
+    }
+
+    @Test
+    fun `contrato - la version web de un servicio es de su propio sitio y va cifrada`() {
+        val withWeb = Streaming.ALL.filter { it.web != null }
+        assertTrue(withWeb.map { it.name }.containsAll(listOf("YouTube", "Netflix", "Prime Video", "Disney+", "HBO Max")))
+        for (service in withWeb.filter { it.hosts.isNotEmpty() }) {
+            val uri = java.net.URI(service.web!!)
+            assertEquals(service.name, "https", uri.scheme)
+            assertEquals(service.name, service, Streaming.byHost(uri.host))
+        }
+    }
+
+    @Test
+    fun `contrato - en el inicio van primero los servicios que mas se usan`() {
+        val two = listOf(netflix, prime)
+        assertEquals(listOf(prime, netflix), Streaming.byUse(two) { if (it == prime) 5 else 1 })
+        assertEquals(two, Streaming.byUse(two) { 0 })
     }
 }

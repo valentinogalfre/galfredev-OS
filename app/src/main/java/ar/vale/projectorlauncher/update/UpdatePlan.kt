@@ -16,6 +16,12 @@ object UpdatePlan {
     /** Cada cuánto se consulta sola, sin que nadie lo pida. GitHub deja 60 consultas por hora por red. */
     const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000
 
+    /** Y si no contestó, cuánto se espera para volver a probar. */
+    private const val RETRY_MS = 30L * 60 * 1000
+
+    /** La marca de «consultado» que hace que [shouldAutoCheck] vuelva a decir que sí dentro de [RETRY_MS]. */
+    fun retrySoon(now: Long): Long = now - AUTO_CHECK_MS + RETRY_MS
+
     fun source(repo: String) = Source.GitHub(repo, emptyMap(), ASSET)
 
     enum class Phase { CHECKING, DONE, FAILED }

@@ -32,7 +32,6 @@ object Casting {
 
     /** Le pregunta al sistema. Tarda: se pide por [Installed.receivers], que lo guarda. */
     fun detect(context: Context): List<Receiver> {
-        val pm = context.packageManager
         val apps = AppRepository.names(context)
         val names = apps.associate { (name, pkg) -> pkg to name }
         // La de fábrica puede ser una pantalla suelta del sistema, que no figura entre las apps.
@@ -40,7 +39,7 @@ object Casting {
             .firstOrNull { it.kind == Functions.Kind.MIRROR && !it.broadcast }
             ?.let { fn -> (fn.intent.component?.packageName ?: fn.intent.`package`)?.let { it to fn.intent } }
         return order(factory?.first, apps).mapNotNull { pkg ->
-            val entry = if (pkg == factory?.first) factory.second else AppRepository.launchIntent(pm, pkg)
+            val entry = if (pkg == factory?.first) factory.second else AppRepository.launchIntent(context, pkg)
             entry?.let { Receiver(names[pkg] ?: context.getString(R.string.fn_mirror), pkg, it) }
         }
     }

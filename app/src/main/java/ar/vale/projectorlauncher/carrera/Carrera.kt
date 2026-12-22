@@ -52,7 +52,12 @@ class Carrera(private val random: SecureRandom = SecureRandom(), private val now
         return Room(secret(CODE_BYTES), secret(SECRET_BYTES), secret(SECRET_BYTES), page).also { room = it }
     }
 
-    fun close() {
+    /**
+     * Cierra la sala. Con [mine], solo si sigue siendo esa: al pasar de un juego a otro, la pantalla
+     * del primero se termina de cerrar cuando la del segundo ya abrió la suya.
+     */
+    fun close(mine: Room? = null) {
+        if (mine != null && room !== mine) return
         val gone = synchronized(this) {
             room = null
             lastForAll = null
@@ -104,6 +109,7 @@ class Carrera(private val random: SecureRandom = SecureRandom(), private val now
                         to?.send(JSONObject().put("t", "you").put("d", data).toString())
                     }
                     "drop" -> drop(message.optInt("id"))
+                    "ping" -> channel.send(JSONObject().put("t", "pong").put("n", message.optLong("n")).toString())
                 }
             }
         } finally {

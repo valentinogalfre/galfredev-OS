@@ -12,6 +12,7 @@ import android.widget.TextView
 import ar.vale.projectorlauncher.Prefs
 import ar.vale.projectorlauncher.R
 import ar.vale.projectorlauncher.claude.ClaudeHud
+import ar.vale.projectorlauncher.remote.RemoteAccessibility
 import java.lang.ref.WeakReference
 
 /**
@@ -103,6 +104,7 @@ abstract class GdActivity : Activity() {
         resumed = true
         foreground = WeakReference(this)
         ClaudeHud.clear()
+        RemoteAccessibility.instance?.holdLandscape(false)
         if (Screen.themeChanged(this)) {
             recreate()
             return

@@ -30,7 +30,6 @@ class StoreActivity : GdActivity() {
         adapter = RowAdapter(this)
         findViewById<ListView>(R.id.screen_list).bindRows(adapter)
         setHead(getString(R.string.word_tienda), getString(R.string.store_data, catalog.apps.size, catalog.reviewed))
-        Thread { Downloader.clean(applicationContext) }.start()
     }
 
     override fun onResume() {
