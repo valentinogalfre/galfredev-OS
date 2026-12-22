@@ -80,15 +80,18 @@ Son pocas y existen por algo:
 Esto lo hace quien mantiene el repo:
 
 1. Subí `versionName` en `app/build.gradle.kts` (el `versionCode` sale solo de ahí) y commiteá a `main`.
-2. Pusheá el tag con la misma versión:
+2. Pusheá el tag con la misma versión, sobre un commit que ya esté en `main`:
 
    ```sh
    git tag v1.5.0 && git push origin v1.5.0
    ```
 
-3. El workflow [`release.yml`](.github/workflows/release.yml) corre los tests, arma el APK de release
-   firmado con la clave oficial, comprueba la huella del certificado y publica la release con
-   `galfredev-os-1.5.0.apk`. Desde ese momento cada proyector la ve en «Buscar actualizaciones».
+3. El workflow [`release.yml`](.github/workflows/release.yml) revisa el tag y se queda esperando.
+   Abrí la corrida en la pestaña Actions y aprobala desde «Review deployments». Si no la vas a
+   publicar, rechazala ahí mismo: la versión siguiente no arranca mientras haya otra esperando.
+4. Con la aprobación, corre los tests, arma el APK de release firmado con la clave oficial, comprueba
+   la huella del certificado y publica la release con `galfredev-os-1.5.0.apk`. Desde ese momento
+   cada proyector la ve en «Buscar actualizaciones».
 
 La clave de firma está solo en los secretos del repo (`GDOS_KEYSTORE_BASE64`,
 `GDOS_KEYSTORE_PASSWORD`, `GDOS_KEY_ALIAS`). Si se pierde, los equipos que ya la tienen no se
@@ -96,7 +99,8 @@ pueden actualizar más sin desinstalar.
 
 **Si mantenés un fork** con sus propias versiones: cambiá `update_repo` en
 `app/src/main/res/values/strings.xml` por tu repo y cargá tu clave en esos tres secretos. El
-control de la huella (`CERT_SHA256`) solo corre en el repo oficial.
+control de la huella (`CERT_SHA256`) solo corre en el repo oficial. Para que tus versiones también
+esperen una aprobación, agregate como revisor del environment `release` en la configuración del repo.
 
 ## Si encontrás un problema de seguridad
 
