@@ -1462,12 +1462,12 @@ async function watchParty() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { watchParty(); watchClaude(); watchPass(); watchAsks(); watchRace(); if (isOwner && !stateRead) start(); } });
 
-// --- Carrera ---
-// Quien ya está conectado al proyector entra a la carrera desde acá, sin escanear el código de la pared.
+// --- Los juegos ---
+// Quien ya está conectado al proyector entra a los juegos desde acá, sin escanear el código de la pared.
 // El dueño lleva además el pase de mando: maneja la sala aunque no haya entrado primero.
 const RACE_PAGE = 'volante.html';
 const GAMES = {
-  [RACE_PAGE]: 'la carrera',
+  [RACE_PAGE]: 'el Gran Premio',
   'jugador.html': 'el fútbol',
   'patas-celu.html': 'Patas para arriba',
   'corte-celu.html': 'Corte de luz',
@@ -1485,7 +1485,7 @@ async function watchRace() {
   const open = raceDoor && raceDoor.open;
   // Abrirla en la pared es manejar el proyector: lo hace quien tiene el control. Entrar, cualquiera de la juntada.
   button.hidden = !open && !hasControl();
-  button.textContent = !open ? 'Correr una carrera' : ('Entrar a ' + (GAMES[raceDoor.page] || 'jugar')).replace(' a el ', ' al ');
+  button.textContent = !open ? 'Jugar Gran Premio' : ('Entrar a ' + (GAMES[raceDoor.page] || 'jugar')).replace(' a el ', ' al ');
   // Si sos quien maneja el proyector y se acaba de abrir un juego nuevo, entrá directo en esta misma pestaña.
   // Con un archivo en camino no: cambiar de página lo cortaría. Queda el botón.
   if (open && hasControl() && !sendingFiles && !uploading && raceDoor.code && sessionStorage.getItem('gd.seenGame') !== raceDoor.code) {

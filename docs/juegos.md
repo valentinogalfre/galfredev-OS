@@ -9,7 +9,7 @@ Conviene copiar el que más se parezca al tuyo:
 
 | Juego | Pared | Celular | Código |
 |---|---|---|---|
-| La carrera | `game/index.html` | `game/volante.html` | `game/src/main.ts`, `host/`, `phone/`, `sim/`, `render/` |
+| Gran Premio | `game/index.html` | `game/volante.html` | `game/src/premio/` |
 | El picadito | `game/futbol.html` | `game/jugador.html` | `game/src/futbol/` |
 | Data Center 2.0: Enjambre | `game/enjambre.html` | `game/enjambre-celu.html` | `game/src/enjambre/` |
 | Noche de Kermés | `game/kermes.html` | `game/kermes-celu.html` | `game/src/kermes/` |
@@ -23,6 +23,10 @@ script de Blender (`blender -b -P tools/enjambre/modelos.py -- src/assets/enjamb
 Noche de Kermés es el que hay que mirar para una colección de minijuegos con hasta ocho celulares: `kermes/night.ts`
 lleva la noche (ruleta, apuestas, fichas, premios y podio) y `kermes/puestos/` tiene cada juego en dos archivos, la
 partida y cómo se ve. Está contado entero en [kermes.md](kermes.md).
+
+Gran Premio es el que hay que mirar para un juego en 3D donde el celular también dibuja: la pared corre la partida y manda
+treinta veces por segundo un instante en letras (`Sala.cuadro`), y cada celular lo dibuja con el mismo código, desde su lugar.
+Está contado entero en [gran-premio.md](gran-premio.md).
 
 Patas para arriba es el que hay que mirar para un juego de un solo botón. `patas/cuartos.ts` arma cada edificio con una
 semilla: qué cuartos tocan, dónde van los agujeros, las paredes y los premios, siempre con aire para pasar.
@@ -48,7 +52,7 @@ Los juegos nuevos comparten tres carpetas. Lo que está ahí no hay que volver a
 | Carpeta | Qué resuelve |
 |---|---|
 | `game/src/lienzo/` | El motor 2D. Todos los dibujos se hacen una vez con trazos en una lámina (`Atlas`) y después viajan a la placa de video como cuadraditos recortados: un cuadro entero de Corte de luz son 14 llamadas. También el bucle a paso fijo (`andar`), las letras y los vecinos en piyama (`vecino.ts`) |
-| `game/src/mando/` | El celular entero salvo lo propio del juego: entrar con nombre, color y cara, la sala, los ajustes (zurdo, vibración, sensibilidad), volver si se corta y las piezas del mando (`palanca`, `boton`, `deslizar`). Cada juego completa la interfaz `Juego` de `cel.ts` |
+| `game/src/mando/` | El celular entero salvo lo propio del juego: entrar con nombre, color y cara, la sala, los ajustes (zurdo, vibración, sensibilidad), volver si se corta y las piezas del mando (`palanca`, `boton`, `deslizar`, `Volante`). Cada juego completa la interfaz `Juego` de `cel.ts` |
 | `game/src/pared/` | La sala del lado de la pared: quién está, quién manda, los colores sin repetir, el QR, contarles a todos cómo va (`Sala`), los vecinos que completan (`bots.ts`) y un título para cada uno al final (`premios.ts`) |
 
 Topes que se controlan con tests (`dibujo.test.ts` de cada juego): hasta 40 llamadas a la placa por cuadro. El
@@ -136,7 +140,7 @@ arma solo con Gradle, sin Node.
 
 ### 4. La pantalla en Android
 
-Una pantalla por juego, heredando la de la carrera. Así queda `FutbolActivity.kt`:
+Una pantalla por juego, heredando la de Gran Premio. Así queda `FutbolActivity.kt`:
 
 ```kotlin
 class FutbolActivity : CarreraActivity() {
@@ -200,7 +204,7 @@ scripts/juegos-en-la-compu.sh
 
 Imprime cuatro direcciones:
 
-- `PARED` y `VOLANTE`, para la carrera.
+- `PARED` y `VOLANTE`, para Gran Premio.
 - `FUTBOL` y `JUGADOR`, para el picadito.
 
 Abrí la pared en una pestaña y el celular en otras. Las herramientas de desarrollo del navegador

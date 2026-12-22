@@ -44,7 +44,7 @@ export interface Palanca { x: number; y: number; tocada: boolean }
  * Una palanca que aparece donde se apoya el dedo y lo sigue si se va lejos: nunca hay que mirar el celular para
  * encontrarla. [alMover] avisa cada cambio; [alSoltar], cuánto duró el toque y si se movió.
  */
-export function palanca(zona: HTMLElement, o: { alcance?: number; alMover?: (p: Palanca) => void; alSoltar?: (ms: number, movio: boolean) => void } = {}): Palanca {
+export function palanca(zona: HTMLElement, o: { alcance?: number; /** Solo de lado a lado: que el pulgar suba o baje no cambia nada. */ derecha?: boolean; alMover?: (p: Palanca) => void; alSoltar?: (ms: number, movio: boolean) => void } = {}): Palanca {
   const p: Palanca = { x: 0, y: 0, tocada: false }, alcance = o.alcance ?? 56;
   zona.insertAdjacentHTML('beforeend', '<div class="gm-aro"><i></i></div>');
   const aro = zona.querySelector('.gm-aro') as HTMLElement, bola = aro.querySelector('i') as HTMLElement;
@@ -57,6 +57,7 @@ export function palanca(zona: HTMLElement, o: { alcance?: number; alMover?: (p: 
   const mover = (e: PointerEvent) => {
     const at = punto(e);
     let dx = at.x - ox, dy = at.y - oy;
+    if (o.derecha) { oy = at.y; dy = 0; }
     const lejos = Math.hypot(dx, dy);
     if (lejos > 8) movio = true;
     if (lejos > alcance * 1.35) {

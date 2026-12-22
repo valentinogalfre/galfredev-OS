@@ -7,7 +7,7 @@
 export type GameId = 'carrera' | 'futbol' | 'corte' | 'patas' | 'gravedad' | 'horda' | 'enjambre' | 'kermes';
 
 export const JUEGOS: Record<GameId, string> = {
-  carrera: 'Carrera',
+  carrera: 'Gran Premio',
   futbol: 'Picadito',
   corte: 'Corte de luz',
   patas: 'Patas para arriba',

@@ -7,7 +7,7 @@
  * todo lo demás.
  */
 export type Span = readonly [from: number, length: number];
-export interface Loop { level(value: number, glide?: number): void; stop(fade?: number): void }
+export interface Loop { level(value: number, glide?: number): void; pitch(value: number, glide?: number): void; stop(fade?: number): void }
 
 interface Voice { gain: GainNode; until: number; prio: number; node: AudioScheduledSourceNode | null }
 
@@ -152,6 +152,7 @@ export class Mixer {
     src.start(0, span[0]);
     return {
       level: (value, glide = 0.3) => gain.gain.setTargetAtTime(value, ctx.currentTime, glide),
+      pitch: (value, glide = 0.1) => src.playbackRate.setTargetAtTime(value, ctx.currentTime, glide),
       stop: (out = 1) => {
         gain.gain.setTargetAtTime(0, ctx.currentTime, out / 3);
         try { src.stop(ctx.currentTime + out * 1.5); } catch { /* ya estaba parada */ }

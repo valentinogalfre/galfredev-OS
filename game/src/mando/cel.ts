@@ -34,6 +34,8 @@ export interface Juego<E extends Comun> {
   /** Llegó el estado de todos, o algo solo para este celular. */
   ver(e: E): void;
   tuyo(d: Record<string, unknown>): void;
+  /** Un instante de la partida, si el juego los manda: llegan muchos por segundo y no rehacen la pantalla. */
+  cuadro?(texto: string): void;
   fin(e: E): string;
   /** Un botón propio que se resuelve en el celular. Devuelve si era suyo; si no, el pedido va a la pared. */
   accion?(a: string, v: string): boolean;
@@ -84,6 +86,7 @@ export function celular<E extends Comun>(armar: (cel: Cel<E>) => Juego<E>): void
     const clave = () => (guarda.get('gd.sala') === room ? guarda.get('gd.llave') : '');
     const lead = datosCel.get('l');
     link = connect<{ t: string } & Record<string, unknown>>(() => ({ t: 'join', room, name: yo.n, key: clave(), ...(lead ? { lead } : {}) }), (m) => {
+      if (m.t === 'st') { juego.cuadro?.(m.d as string); return; }
       if (m.t === 'joined') {
         cel.id = m.id as number;
         guarda.set('gd.sala', room);

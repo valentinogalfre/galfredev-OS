@@ -1,4 +1,3 @@
-import type { FromRoom } from './protocol';
 import { DEAD_MS, pulse } from './pulse';
 
 export interface Link {
@@ -8,9 +7,9 @@ export interface Link {
 
 /**
  * La conexión con la sala. Si se corta, vuelve a intentar sola y se presenta de nuevo con [hello]:
- * así un celular que perdió el Wi-Fi un segundo vuelve a su mismo auto.
+ * así un celular que perdió el Wi-Fi un segundo vuelve a su mismo lugar.
  */
-export function connect<M = FromRoom>(hello: () => object, onMessage: (message: M) => void, onLine: (up: boolean) => void): Link {
+export function connect<M>(hello: () => object, onMessage: (message: M) => void, onLine: (up: boolean) => void): Link {
   const host = (window as unknown as { CarreraHost?: Bridge }).CarreraHost;
   return host ? overBridge(host, hello, onMessage, onLine) : overSocket(hello, onMessage, onLine);
 }
@@ -21,7 +20,7 @@ interface Bridge {
   send(text: string): void;
   /** Los mensajes pendientes como una lista JSON, o `null` si el canal se cerró. */
   poll(): string | null;
-  /** Cierra la pantalla de la carrera y vuelve al inicio del proyector. */
+  /** Cierra el juego y vuelve al inicio del proyector. */
   exit?(): void;
 }
 

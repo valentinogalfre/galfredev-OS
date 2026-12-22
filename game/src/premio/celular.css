@@ -1,0 +1,84 @@
+/* El celular es el parabrisas: la pista ocupa todo y los mandos van arriba, grandes y en las puntas. */
+.vo-mando { position: absolute; inset: 0; overflow: hidden; background: #1b1a1f; color: #f1ede6; touch-action: none; --borde: max(18px, env(safe-area-inset-left)); --borde2: max(18px, env(safe-area-inset-right)); }
+.vo-mando canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vo-dobla { left: 0; top: 0; bottom: 0; width: 56%; }
+.vo-dobla .gm-aro { left: 34%; top: 70%; width: 172px; height: 76px; margin: -38px 0 0 -86px; border-radius: 38px; background: rgba(27, 26, 31, .42); border: 0; }
+.vo-dobla .gm-aro::before, .vo-dobla .gm-aro::after { content: '‹'; position: absolute; left: 14px; top: 50%; margin-top: -21px; font: 800 38px/38px var(--titulo); opacity: .75; }
+.vo-dobla .gm-aro::after { content: '›'; left: auto; right: 14px; }
+.vo-dobla .gm-aro i { width: 64px; height: 64px; margin: -32px 0 0 -32px; background: var(--c); border: 4px solid #f1ede6; }
+.vo-dobla .gm-on { background: rgba(27, 26, 31, .6); }
+.vo-centro { display: none; position: absolute; left: 0; bottom: 0; width: 46%; height: 62%; border: 0; background: transparent; color: #f1ede6; }
+.vo-sensor .vo-centro { display: block; }
+.vo-sensor .vo-dobla { display: none; }
+.vo-rueda { position: absolute; left: calc(var(--borde) + 6px); bottom: 34px; width: 96px; height: 96px; border-radius: 50%; border: 13px solid #1b1a1f; background: linear-gradient(#1b1a1f, #1b1a1f) 50% 50% / 100% 14px no-repeat, linear-gradient(#1b1a1f, #1b1a1f) 50% 100% / 14px 50% no-repeat; box-shadow: 0 0 0 3px #f1ede6, inset 0 0 0 3px #f1ede6; }
+.vo-centro span { position: absolute; left: calc(var(--borde) + 118px); bottom: 56px; width: 92px; text-align: left; font: 700 13px/1.2 var(--titulo); text-shadow: 0 1px 0 #1b1a1f; }
+
+.vo-boton { position: absolute; right: calc(var(--borde2) + 4px); bottom: 20px; width: min(44vmin, 178px); height: min(44vmin, 178px); border: 0; border-radius: 50%; padding: 0; color: #1b1a1f; background: conic-gradient(var(--t, #fff) calc(var(--k, 0) * 1%), rgba(27, 26, 31, .55) 0); touch-action: none; transition: transform .08s; }
+.vo-boton i { position: absolute; inset: 13px; border-radius: 50%; background: #f1ede6; }
+.vo-boton p { position: absolute; left: 18px; right: 18px; top: 50%; transform: translateY(-50%); font: 700 14px/1.15 var(--titulo); pointer-events: none; }
+.vo-boton p b { display: block; font: 800 22px/1.05 var(--titulo); }
+.vo-boton.gm-on { transform: scale(.94); }
+.vo-boton[data-n="1"] { --t: #fff; }
+.vo-boton[data-n="2"] { --t: #ffd257; }
+.vo-boton[data-n="2"] i { background: #ffd257; }
+.vo-boton[data-n="3"] { --t: #ff5a3c; }
+.vo-boton[data-n="3"] i { background: #ff5a3c; }
+.vo-boton[data-n="3"] p { color: #fff; }
+.vo-turbo .vo-boton i { background: #ffd257; }
+
+.vo-puesto { position: absolute; left: calc(var(--borde) + 2px); top: 12px; pointer-events: none; text-shadow: 3px 3px 0 #1b1a1f; }
+.vo-puesto b { font: 800 60px/.9 var(--titulo); letter-spacing: -.04em; }
+.vo-puesto small { margin-left: 4px; font-size: 26px; letter-spacing: 0; }
+.vo-puesto span { display: block; width: max-content; margin-top: 6px; padding: 4px 9px 5px; background: #1b1a1f; font: 800 15px/1.1 var(--titulo); text-shadow: none; }
+.vo-numero { position: absolute; inset: 0 0 24%; display: grid; place-items: center; pointer-events: none; }
+.vo-numero b { font: 800 min(46vmin, 190px)/1 var(--titulo); letter-spacing: -.05em; text-shadow: 7px 7px 0 #1b1a1f; }
+.vo-anuncio { position: absolute; left: 50%; top: 54px; padding: 9px 18px 11px; background: #f1ede6; color: #1b1a1f; white-space: nowrap; text-align: center; pointer-events: none; transform: translateX(-50%) rotate(-1.6deg) scale(0); transition: transform .16s cubic-bezier(.3, 1.4, .5, 1); }
+.vo-anuncio.on { transform: translateX(-50%) rotate(-1.6deg); }
+.vo-anuncio b { display: block; font: 800 25px/1.05 var(--titulo); }
+.vo-anuncio span { display: block; margin-top: 3px; font: 700 14px/1.2 var(--titulo); }
+.vo-anuncio.vo-ojo { background: #ffd257; }
+.vo-anuncio.vo-bien { background: #1f7a4d; color: #fff; }
+
+/* Ya llegaste, o viniste a mirar: la carrera sigue, y te podés meter. */
+.vo-tribuna { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: min(62%, 470px); padding: 14px 16px 12px var(--borde); background: #1b1a1f; overflow: auto; touch-action: pan-y; }
+.vo-mira .vo-tribuna { display: block; }
+.vo-mira .vo-boton, .vo-mira .vo-dobla, .vo-mira .vo-centro { display: none; }
+.vo-tribuna h2 { font: 800 28px/1.05 var(--titulo); }
+.vo-tribuna p { margin: 4px 0 8px; font-size: 15px; }
+.vo-tribuna ul { list-style: none; display: grid; gap: 6px; }
+.vo-tribuna li { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; }
+.vo-tribuna button { min-height: 46px; border: 0; border-radius: 10px; padding: 0 12px; background: #35333b; color: #f1ede6; font: 700 15px/1.1 var(--titulo); }
+.vo-tribuna button:first-child { text-align: left; background: transparent; border-left: 8px solid var(--c); border-radius: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vo-tribuna .on button:first-child { background: var(--c); color: #fff; }
+.vo-tribuna button:disabled { opacity: .35; }
+
+.vo-tapa { display: none; position: absolute; inset: 0; background: var(--c); color: #fff; place-content: center; justify-items: center; gap: 8px; text-align: center; padding: 20px; }
+.vo-espera .vo-tapa { display: grid; }
+.vo-tapa b { font: 800 60px/1 var(--titulo); letter-spacing: -.03em; }
+.vo-tapa span { font: 700 18px/1.3 var(--titulo); }
+.vo-tapa .btn { min-width: 220px; height: 56px; margin-top: 10px; border-radius: 14px; background: #f1ede6; color: #1b1a1f; border: 0; font: 800 18px/1 var(--titulo); }
+
+.gm-zurdo .vo-dobla { left: auto; right: 0; }
+.gm-zurdo .vo-dobla .gm-aro { left: 66%; }
+.gm-zurdo .vo-boton { right: auto; left: calc(var(--borde) + 4px); }
+.gm-zurdo .vo-puesto span { margin-left: auto; }
+.gm-zurdo .vo-puesto { left: auto; right: calc(var(--borde2) + 2px); text-align: right; }
+.gm-zurdo .vo-centro { left: auto; right: 0; }
+
+/* La sala */
+.vo-garaje { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vo-garaje button { position: relative; border: 0; border-radius: 16px; padding: 0 0 12px; overflow: hidden; background: var(--carbon2); color: var(--hueso); text-align: left; }
+.vo-garaje img, .vo-garaje i { display: block; width: 100%; aspect-ratio: 440 / 250; margin-bottom: 10px; background: var(--carbon3); }
+.vo-garaje b { display: block; padding: 0 12px; font: 800 17px/1.1 var(--titulo); }
+.vo-garaje small { display: block; padding: 3px 12px 0; font: 500 14px/1.2 var(--texto); color: var(--tenue); }
+.vo-garaje .on { background: var(--hueso); color: var(--carbon); box-shadow: 0 0 0 3px var(--hueso); }
+.vo-garaje .on small { color: rgba(17, 17, 17, .7); }
+.vo-dice { margin-top: 10px; font-size: 15px; line-height: 1.35; color: var(--tenue); }
+.vo-lugares { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vo-lugares button { border: 0; border-radius: 16px; padding: 0 0 11px; overflow: hidden; background: var(--carbon2); color: var(--hueso); text-align: left; }
+.vo-lugares i { position: relative; display: block; height: 74px; margin-bottom: 9px; overflow: hidden; background: linear-gradient(var(--a) 38%, var(--b) 0 66%, var(--s) 0); }
+.vo-lugares i::before { content: ''; position: absolute; left: 62%; top: 12px; width: 34px; height: 34px; border-radius: 50%; background: var(--o); }
+.vo-lugares i::after { content: ''; position: absolute; left: 20%; bottom: 0; width: 60%; height: 34%; background: var(--r); clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); }
+.vo-lugares b { display: block; padding: 0 12px; font: 800 16px/1.1 var(--titulo); }
+.vo-lugares .on { background: var(--hueso); color: var(--carbon); box-shadow: 0 0 0 3px var(--hueso); }
+@media (min-width: 620px) { .vo-garaje, .vo-lugares { grid-template-columns: repeat(4, 1fr); } }

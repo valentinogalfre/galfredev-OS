@@ -33,6 +33,6 @@ class Squeeze(private val limit: Int = LIMIT) {
 
         /** Los sonidos y las fotos quedan como están: unos son pocos pedidos y otras ya vienen comprimidas. */
         fun worth(name: String, bytes: Int): Boolean =
-            bytes in 1024..(2 * 1024 * 1024) && name.substringAfterLast('.') in setOf("html", "js", "css", "svg", "glb", "ttf")
+            bytes in 1024..(2 * 1024 * 1024) && name.substringAfterLast('.') in setOf("html", "js", "css", "svg", "glb", "bin", "ttf")
     }
 }

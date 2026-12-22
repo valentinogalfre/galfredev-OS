@@ -11,7 +11,7 @@ entero con el control remoto, convierte la pared en una consola para jugar con a
 Claude adentro.
 
 <p align="center">
-  <img src="docs/media/carrera.gif" width="420" alt="La carrera: arriba la pared con la transmisión, abajo un celular manejando su auto">
+  <img src="docs/media/gran-premio.gif" width="420" alt="Gran Premio en la pared: un colectivo, una mudanza, un remís y una moto corriendo por la Puna, la Costanera, la Selva y el Fin del Mundo">
   <img src="docs/media/picadito.gif" width="420" alt="El picadito: arriba la cancha en la pared, abajo el celular con el trackpad y el botón de patear">
 </p>
 
@@ -72,17 +72,18 @@ Cualquiera escanea el QR de la pared con el celular, pone su nombre y ya está j
 bajar ninguna app ni crearse una cuenta: solo hace falta estar en el mismo wifi que el proyector.
 Juegan hasta ocho a la vez.
 
-<p align="center"><img src="docs/media/escanear.jpg" width="480" alt="Las salas de espera de la carrera y del picadito, con el QR para entrar"></p>
+<p align="center"><img src="docs/media/gran-premio.jpg" width="640" alt="Gran Premio: la sala con el QR, la vista desde el celular y el podio"></p>
 
-**La carrera.** La pared es como la transmisión de la tele, con cámaras que van cambiando y la tabla
-de posiciones. En el celular cada uno ve la carrera en 3D desde su auto y maneja inclinando el
-teléfono o con la palanca, con nitro, freno y derrape. Tiene rebufo, saltos, tres autos para elegir,
-autos automáticos para completar la grilla, campeonato con puntos y récords por pista.
+**Gran Premio.** Un remís, un colectivo, una mudanza y una moto por cuatro lugares de la Argentina, con
+un tren, llamas, un aguacero o un viento bárbaro en el medio. La pared es la transmisión de la tele, con
+cámaras que van a buscar la pelea más pareja; en el celular cada uno ve la carrera en 3D desde atrás de su
+auto y maneja con un pulgar, o girando el teléfono, y un solo botón. Está contado en
+[`docs/gran-premio.md`](docs/gran-premio.md).
 
 **El picadito.** Fútbol de arriba, al estilo HaxBall. El celular es un trackpad que nace donde
 apoyás el dedo, más un botón para patear. Los detalles están en [La juntada](#la-juntada).
 
-Los dos son páginas web dentro del APK (TypeScript, three.js y Vite, en [`game/`](game)), y la sala
+Todos los juegos son páginas web dentro del APK (TypeScript, three.js y Vite, en [`game/`](game)), y la sala
 que los conecta corre en el launcher. **Hacer un juego nuevo es, casi entero, escribir dos páginas**:
 el paso a paso está en [`docs/juegos.md`](docs/juegos.md). Para probarlos sin proyector, en el
 navegador de tu compu:
@@ -264,7 +265,7 @@ un estado, y arriba de la cinta solo va carbón.
 | `device/` | Lo del equipo: funciones del fabricante, temporizador, calibración |
 | `claude/` | Protocolo de la API, sesión, herramientas, clave, lectura y manejo de otras apps |
 | `juntada/` | Presentaciones, trivia, votación y cuentas; la pantalla de la pared y el banco de preguntas |
-| `carrera/` | La sala de los juegos y sus pantallas: la carrera y el picadito |
+| `carrera/` | La sala de los juegos y sus pantallas |
 | `remote/` | Servidor HTTP y HTTPS, emparejado, invitados, control por accesibilidad |
 | `game/` (fuera de `app/`) | Los juegos: TypeScript, three.js y Vite |
 
@@ -305,9 +306,8 @@ arreglar un texto. Lo que queda por hacer está en [`ROADMAP.md`](ROADMAP.md) y 
 ## Licencia
 
 [MIT](LICENSE): podés usarlo, cambiarlo y redistribuirlo, también en un producto, siempre que quede
-el aviso de copyright. Las tipografías (OFL), los modelos 3D y los sonidos (CC BY 4.0 y CC0) tienen
-su propia licencia, anotada en [`game/CREDITS.md`](game/CREDITS.md) y en
-`app/src/main/assets/licenses/`.
+el aviso de copyright. Las tipografías (OFL) y los logos de terceros tienen su propia licencia o son de
+sus titulares: está anotado en [`game/CREDITS.md`](game/CREDITS.md) y en `app/src/main/assets/licenses/`.
 
 ## In English
 

@@ -87,6 +87,9 @@ export class Sala<E extends Comun> {
     this.link.send({ t: 'all', d });
   }
 
+  /** Un instante de la partida, ya en letras, para los celulares que la dibujan. No se guarda: al que entra tarde le llega el siguiente. */
+  cuadro(texto: string): void { this.link.send({ t: 'st', d: texto }); }
+
   /** Algo para un solo celular. */
   decir(id: number, d: object): void { this.link.send({ t: 'to', id, d }); }
 
