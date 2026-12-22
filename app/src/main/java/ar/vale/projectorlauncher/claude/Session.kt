@@ -39,6 +39,17 @@ class Session(
 
     val turns: Int get() = history.size
 
+    /** Cuántas letras viajan con cada pregunta. */
+    @Volatile private var weight = 0
+    @Volatile private var full = false
+
+    /**
+     * True si conviene empezar otra charla: el historial viaja entero en cada pregunta, así que uno
+     * largo la hace más lenta y más cara hasta que deja de entrar. No se le recorta el principio,
+     * porque los bloques de pensamiento se validan contra lo que venía antes.
+     */
+    fun spent(idleMs: Long): Boolean = full || weight > MAX_WEIGHT || idleMs > MAX_IDLE_MS
+
     fun cancel() {
         cancelled = true
         transport.cancel()
@@ -55,6 +66,7 @@ class Session(
         if (result != End.DONE) {
             while (history.size > mark) history.removeAt(history.size - 1)
         }
+        weight = history.sumOf { it.toString().length }
         val error = end.exceptionOrNull()
         listener.onEnd(result ?: if (cancelled) End.CANCELLED else End.FAILED, error.takeUnless { cancelled })
     }
@@ -84,7 +96,14 @@ class Session(
                 }
                 "refusal" -> return End.REFUSED
                 "max_tokens" -> return End.TRUNCATED
-                else -> throw IOException("El stream terminó sin motivo: ${acc.stopReason}")
+                // La charla ya no entra en el modelo: [spent] hace que la próxima pregunta empiece otra.
+                "model_context_window_exceeded" -> {
+                    full = true
+                    return End.TOO_LONG
+                }
+                null -> throw IOException("El stream terminó sin motivo")
+                // Un motivo que no conocemos no es un problema de la red, y decirlo manda a mirar el Wi-Fi.
+                else -> throw IllegalStateException("Motivo desconocido: ${acc.stopReason}")
             }
         }
     }
@@ -151,5 +170,11 @@ class Session(
         /** Buscar una película y darle reproducir son unos diez pasos: cada toque es un pedido. */
         const val MAX_STEPS = 30
         const val MAX_PAUSES = 5
+
+        /** Unas cien mil fichas. Cada pantalla que lee para tocar algo suma varios miles de letras. */
+        const val MAX_WEIGHT = 350_000
+
+        /** Quien pregunta a la noche no sigue la charla de la mañana. */
+        const val MAX_IDLE_MS = 3L * 60 * 60 * 1000
     }
 }

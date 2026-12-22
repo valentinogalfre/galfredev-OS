@@ -7,10 +7,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import ar.vale.projectorlauncher.AppInfo
 import ar.vale.projectorlauncher.AppRepository
 import ar.vale.projectorlauncher.Prefs
 import ar.vale.projectorlauncher.R
+import ar.vale.projectorlauncher.apps.AppLauncher
 import ar.vale.projectorlauncher.apps.Streaming
 import ar.vale.projectorlauncher.apps.StreamingLauncher
 import ar.vale.projectorlauncher.device.CalibrationActivity
@@ -82,7 +82,7 @@ class AndroidTools(private val context: Context) : ToolRunner {
         "tecla" -> screen.key(input.getString("nombre"))
         "deslizar" -> screen.swipe(input.getString("direccion"))
         "esperar" -> screen.wait(input.getInt("segundos"))
-        "listar_apps" -> ToolOutcome(apps().joinToString("\n") { it.label })
+        "listar_apps" -> ToolOutcome(apps().joinToString("\n") { it.first })
         "abrir_app" -> openApp(input.getString("nombre"))
         "abrir_enlace" -> openLink(input.getString("url"))
         "estado_equipo" -> ToolOutcome(status().toString())
@@ -99,18 +99,21 @@ class AndroidTools(private val context: Context) : ToolRunner {
         else -> ToolOutcome("No existe la herramienta $name.", isError = true)
     }
 
-    private fun apps(): List<AppInfo> = AppRepository.loadApps(context)
+    /** Nombre y paquete. Sin íconos: cargarlos todos para leer un nombre ocupa memoria que acá no sobra. */
+    private fun apps(): List<Pair<String, String>> = AppRepository.names(context)
 
     private fun openApp(name: String): ToolOutcome {
         val apps = apps()
-        val index = AppMatch.best(name, apps.map { it.label })
+        val index = AppMatch.best(name, apps.map { it.first })
             ?: return ToolOutcome("No hay ninguna app instalada con ese nombre.", isError = true)
-        val app = apps[index]
-        val intent = AppRepository.launchIntent(context.packageManager, app.packageName)
-            ?: return ToolOutcome("${app.label} está instalada pero no se puede abrir.", isError = true)
-        prefs.incrementUsage(app.packageName)
-        openExternal(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), app.label)
-        return ToolOutcome("${app.label} abierta.")
+        val (label, found) = apps[index]
+        // Un servicio con dos versiones instaladas se abre por la que se eligió en este equipo.
+        val pkg = Streaming.byPackage(found)?.let { StreamingLauncher.current(context, it) } ?: found
+        val intent = AppRepository.launchIntent(context, pkg)
+            ?: return ToolOutcome("$label está instalada pero no se puede abrir.", isError = true)
+        AppLauncher.opening(context, pkg)
+        openExternal(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), label)
+        return ToolOutcome("$label abierta.")
     }
 
     private fun openLink(url: String): ToolOutcome {
@@ -143,7 +146,6 @@ class AndroidTools(private val context: Context) : ToolRunner {
         return null
     }
 
-    /** Lo que Claude quiere abrir puede venir de una página: lo aprueba alguien frente a la pantalla. */
     /** La pregunta que está en pantalla, para cerrarla si detienen la respuesta. */
     private var asking: Sheet? = null
 
@@ -152,6 +154,7 @@ class AndroidTools(private val context: Context) : ToolRunner {
         main.post { asking?.dismiss() }
     }
 
+    /** Lo que Claude quiere abrir puede venir de una página: lo aprueba alguien frente a la pantalla. */
     private fun confirm(url: String): Boolean {
         val activity = GdActivity.current ?: return false
         val latch = CountDownLatch(1)
@@ -170,7 +173,11 @@ class AndroidTools(private val context: Context) : ToolRunner {
                 main.post { latch.countDown() }
             }
         }
-        latch.await(CONFIRM_SECONDS, TimeUnit.SECONDS)
+        // Sin respuesta la pregunta se va: si quedara, decirle que sí ya no abriría nada.
+        if (!latch.await(CONFIRM_SECONDS, TimeUnit.SECONDS)) {
+            release()
+            return false
+        }
         return accepted
     }
 

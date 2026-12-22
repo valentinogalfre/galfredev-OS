@@ -11,17 +11,23 @@ celulares simulados y con un Claude de mentira. Está instalada en el Fika P8 de
 2026-11-12: la página nueva responde por HTTP y por HTTPS, y Control total quedó activo.
 **Falta verla andar en el equipo.**
 
-La última publicada es la 1.16.3, del 2026-12-14. Desde la 1.4.0 cada versión sale firmada con la
-clave oficial y el proyector la encuentra en «Buscar actualizaciones». Después de esa se sumaron
-cuatro juegos (Horda y Gravedad en la 1.5.0, Enjambre en la 1.8.0 y Noche de Kermés en la 1.11.0) y
-el historial de partidas (1.14.0). La carrera se midió y se ajustó en el Fika P8. De los otros
-juegos no hay mediciones anotadas.
+Desde la 1.4.0 cada versión sale firmada con la clave oficial y el proyector la encuentra en «Buscar
+actualizaciones». La 1.17.0 rehace cuatro juegos: la carrera pasa a ser Gran Premio, Horda pasa a ser
+Corte de luz, Gravedad pasa a ser Patas para arriba, y Noche de Kermés tiene más puestos. El picadito y
+Enjambre quedan como estaban. De ninguno de los seis hay mediciones anotadas en el Fika P8.
 
-## De los juegos, lo que falta medir en el equipo
+## De los juegos, lo que falta ver en el equipo
 
-1. Cuántos cuadros por segundo dan Enjambre y Noche de Kermés, que son en 3D, y en qué nitidez
-   terminan. Se ajustan solos según lo que miden, pero el resultado en el Fika P8 no está anotado.
-2. Cada juego con todos sus lugares ocupados y celulares de verdad: si el mando responde y si se
+Se jugaron en salas reales con celulares simulados y se midió el código con la CPU cuatro veces más
+lenta. Lo que tarda la placa de video del proyector no se puede medir desde acá:
+
+1. Correr **Ajustes, Prueba de los juegos** y guardar el resultado (sale en un código QR). Dice los
+   cuadros por segundo de cada juego, qué WebView trae y qué placa de video tiene. Con 30 parejos alcanza.
+2. Gran Premio con dos celulares de verdad: si la vista del celular va pareja con el Wi-Fi de la casa, y
+   si doblar girando el teléfono se siente bien.
+3. Corte de luz con el cuarto a oscuras: si se distinguen los rincones sin luz en la pared.
+4. Noche de Kermés: tirar de la soga y quedarse quieto con el teléfono en la mano.
+5. Cada juego con todos sus lugares ocupados y celulares de verdad: si el mando responde y si se
    corta alguna conexión.
 
 ## Lo de la 1.3.0, que falta ver en el equipo
@@ -81,12 +87,21 @@ todavía en el Fika P8:
    variantes del castellano y dice qué falló, pero sigue sin saberse si ese navegador devuelve
    palabras: hay que probarlo ahí.
 
+## De la auditoría de diciembre, que falta ver en el equipo
+
+Se revisó el sistema entero. Lo que cambió está cubierto por tests, pero nada de esto se vio
+todavía en un proyector:
+
+1. Abrir Prime Video, Disney+ y HBO Max: ahora se entra por la pantalla de TV de cada una. Si se
+   cierran solas, ver que la segunda vez aparezcan las opciones, y anotar cuál sirvió.
+2. «Probar en la web» con TV Bro en cada servicio. Si alguno reproduce, decirlo en `docs/apps.md`.
+3. Una app de celular que pide vertical, con el control total activo: tiene que quedar apaisada.
+4. Encender con una app principal elegida: se abre sola una vez, y no de nuevo al tocar Inicio.
+5. Un PDF de muchas páginas y una carpeta con cientos de archivos en un pendrive lento.
+6. Mantener apretada una flecha en el celular, y entrar a un juego mientras sube un archivo.
+
 ## Después
 
-- Reproductor: el PDF se dibuja en el hilo de la pantalla, y los subtítulos y los datos del
-  video se leen ahí también. Con archivos grandes se nota.
-- Cine: listar una carpeta de un pendrive lento se hace en el hilo de la pantalla.
-- El tiempo fijo de la cinta al abrir algo (280 ms antes de arrancar) se puede acortar.
 - Juntada: una cola de música o de videos que arme la gente desde el celular.
 - Presentaciones: que quien presenta vea sus notas y la página que sigue en el celular.
 - Que Claude vea la imagen. En Android 11 en adelante un servicio de accesibilidad puede sacar

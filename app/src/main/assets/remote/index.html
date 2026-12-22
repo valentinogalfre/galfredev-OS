@@ -35,6 +35,7 @@ input:focus,textarea:focus{border-color:var(--hueso)}
 textarea{min-height:120px;resize:none}
 .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .two{grid-template-columns:repeat(2,1fr)}
+button.hold{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:auto 0}
 .pad button{aspect-ratio:1;min-height:0}
 .pad .blank{visibility:hidden}
@@ -514,17 +515,23 @@ const ERRORS = {
 
 function showPair() { $('#pair').className = 'on'; $('#pin').focus(); }
 
-async function post(path, body, quiet) {
+async function post(path, body, quiet, limitMs) {
   let response;
+  // Sin un tope, un pedido que quedó colgado en un Wi-Fi flojo frena a los que esperan detrás.
+  const stop = limitMs && window.AbortController ? new AbortController() : null;
+  const timer = stop && setTimeout(() => stop.abort(), limitMs);
   try {
     response = await fetch('/api/' + path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: bearer() },
       body: JSON.stringify(body),
+      signal: stop ? stop.signal : undefined,
     });
   } catch (e) {
     if (!quiet) note('No encontramos el proyector. Revisá que estén en la misma red.', true);
     return null;
+  } finally {
+    clearTimeout(timer);
   }
   if (response.status === 401) { denied(); return null; }
   const data = await response.json().catch(() => ({}));
@@ -558,6 +565,7 @@ function denied() {
 let securePort = 0;
 let plainPort = 0;
 let hasKey = true;
+let stateRead = false;
 async function loadState() {
   if (!hasControl()) return;
   const response = await fetch('/api/state', { headers: { Authorization: bearer() } }).catch(() => null);
@@ -570,6 +578,11 @@ async function loadState() {
   plainPort = state.port || 0;
   tellZone(state.zone);
   hasKey = state.claude_key !== false;
+  stateRead = true;
+}
+// Si la primera vez no contestó (el Wi-Fi recién volvía), se prueba de nuevo al volver a la página.
+function start() {
+  loadState().then(() => { micSetup(); probeSecure(); });
 }
 
 // --- La versión segura ---
@@ -750,11 +763,44 @@ $('#report-copy').onclick = async () => {
   note(done ? 'Informe copiado.' : 'No se pudo copiar.', !done);
 };
 
+// Las teclas salen de a una y en el orden en que se tocaron: cada una es un pedido aparte, y sueltos
+// podían llegar cambiados. Si el proyector tarda, no se junta una fila que después se mueva sola.
+const KEYS_WAITING = 4;
+const KEY_MS = 2500;
+let keyLine = Promise.resolve();
+let keysWaiting = 0;
+function press(name) {
+  if (keysWaiting >= KEYS_WAITING) return;
+  keysWaiting++;
+  keyLine = keyLine.then(() => post('key', { name }, false, KEY_MS)).then(() => { keysWaiting--; }, () => { keysWaiting--; });
+}
+// Las flechas y el volumen responden al apoyar el dedo y se repiten mientras se los mantiene, como en
+// un control. El resto espera a que se levante: un «Atrás» sin querer cuesta más caro.
+const REPEATS = ['up', 'down', 'left', 'right', 'voldown', 'volup'];
+const HOLD_MS = 380;
+const REPEAT_MS = 130;
 $$('[data-key]').forEach(button => {
-  button.onclick = () => {
+  const name = button.dataset.key;
+  const go = () => {
     if (navigator.vibrate) navigator.vibrate(8);
-    post('key', { name: button.dataset.key });
+    press(name);
   };
+  if (!REPEATS.includes(name) || !window.PointerEvent) { button.onclick = go; return; }
+  button.classList.add('hold');
+  let timer = 0;
+  const release = () => { clearTimeout(timer); timer = 0; };
+  button.onpointerdown = e => {
+    if (e.button) return;
+    go();
+    release();
+    const again = () => { press(name); timer = setTimeout(again, REPEAT_MS); };
+    timer = setTimeout(again, HOLD_MS);
+  };
+  button.onpointerup = button.onpointercancel = button.onpointerleave = button.onlostpointercapture = release;
+  button.oncontextmenu = e => e.preventDefault();
+  document.addEventListener('visibilitychange', release);
+  // Con un teclado o un lector de pantalla no hay dedo: ahí llega solo el clic.
+  button.onclick = e => { if (e.detail === 0) go(); };
 });
 
 let typing = 0;
@@ -1414,15 +1460,20 @@ async function watchParty() {
   const moving = data && (data.demos.live || data.demos.thanks !== null || uploading || (data.poll && data.poll.open && data.poll.of_ms));
   if (!document.hidden) partyTimer = setTimeout(watchParty, asking ? 700 : moving ? 1100 : 1500);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { watchParty(); watchClaude(); watchPass(); watchAsks(); watchRace(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { watchParty(); watchClaude(); watchPass(); watchAsks(); watchRace(); if (isOwner && !stateRead) start(); } });
 
-// --- Carrera ---
-// Quien ya está conectado al proyector entra a la carrera desde acá, sin escanear el código de la pared.
+// --- Los juegos ---
+// Quien ya está conectado al proyector entra a los juegos desde acá, sin escanear el código de la pared.
 // El dueño lleva además el pase de mando: maneja la sala aunque no haya entrado primero.
 const RACE_PAGE = 'volante.html';
-const SOCCER_PAGE = 'jugador.html';
-const GRAVITY_PAGE = 'gravedad-celu.html';
-const BOXHEAD_PAGE = 'boxhead-celu.html';
+const GAMES = {
+  [RACE_PAGE]: 'el Gran Premio',
+  'jugador.html': 'el fútbol',
+  'patas-celu.html': 'Patas para arriba',
+  'corte-celu.html': 'Corte de luz',
+  'enjambre-celu.html': 'Enjambre',
+  'kermes-celu.html': 'la Kermés',
+};
 let raceDoor = null;
 let raceTimer = 0;
 async function watchRace() {
@@ -1434,13 +1485,10 @@ async function watchRace() {
   const open = raceDoor && raceDoor.open;
   // Abrirla en la pared es manejar el proyector: lo hace quien tiene el control. Entrar, cualquiera de la juntada.
   button.hidden = !open && !hasControl();
-  button.textContent = !open ? 'Correr una carrera'
-    : raceDoor.page === SOCCER_PAGE ? 'Entrar al fútbol'
-    : raceDoor.page === GRAVITY_PAGE ? 'Entrar a Gravedad'
-    : raceDoor.page === BOXHEAD_PAGE ? 'Entrar a Boxhead'
-    : 'Entrar a la carrera';
+  button.textContent = !open ? 'Jugar Gran Premio' : ('Entrar a ' + (GAMES[raceDoor.page] || 'jugar')).replace(' a el ', ' al ');
   // Si sos quien maneja el proyector y se acaba de abrir un juego nuevo, entrá directo en esta misma pestaña.
-  if (open && hasControl() && raceDoor.code && sessionStorage.getItem('gd.seenGame') !== raceDoor.code) {
+  // Con un archivo en camino no: cambiar de página lo cortaría. Queda el botón.
+  if (open && hasControl() && !sendingFiles && !uploading && raceDoor.code && sessionStorage.getItem('gd.seenGame') !== raceDoor.code) {
     sessionStorage.setItem('gd.seenGame', raceDoor.code);
     enterRace();
     return;
@@ -2103,7 +2151,7 @@ drawChat();
 if (isOwner) {
   showTab(wanted || load('gd.tab') || 'control');
   // Con el estado se sabe si hay conexión segura: recién ahí se arma el micrófono.
-  loadState().then(() => { micSetup(); probeSecure(); });
+  start();
   watchAsks();
 } else if (pass || code) {
   if (!pass) $('#j-hint').textContent = 'Poné tu nombre, como te van a ver en la pared. Entrás cuando el dueño del proyector te deje pasar.';

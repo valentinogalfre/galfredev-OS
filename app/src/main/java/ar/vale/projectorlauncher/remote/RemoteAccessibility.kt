@@ -2,11 +2,14 @@ package ar.vale.projectorlauncher.remote
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.pm.ActivityInfo
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
@@ -31,6 +34,7 @@ class RemoteAccessibility : AccessibilityService() {
     private var spot: AccessibilityNodeInfo? = null
     private var cursor: View? = null
     private var status: TextView? = null
+    private var level: View? = null
 
     override fun onServiceConnected() {
         service = WeakReference(this)
@@ -42,6 +46,7 @@ class RemoteAccessibility : AccessibilityService() {
     override fun onDestroy() {
         hideCursor()
         showStatus(null)
+        holdLandscape(false)
         service = null
         super.onDestroy()
     }
@@ -241,6 +246,39 @@ class RemoteAccessibility : AccessibilityService() {
     }
 
     /**
+     * Mantiene la imagen apaisada mientras hay una app de celular delante. Varias piden vertical
+     * para el ingreso, y en un proyector eso es la pantalla girada sobre la pared. Android le hace
+     * caso a la ventana de más arriba que pide una orientación: esta mide un punto, no se ve y deja
+     * pasar los toques. Se suelta en cuanto vuelve una pantalla nuestra.
+     */
+    fun holdLandscape(on: Boolean) {
+        // La pide también el servidor del celular, que atiende en otro hilo.
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Handler(Looper.getMainLooper()).post { holdLandscape(on) }
+            return
+        }
+        val windows = getSystemService(WindowManager::class.java)
+        if (!on) {
+            level?.let { view -> runCatching { windows.removeView(view) } }
+            level = null
+            return
+        }
+        if (level != null) return
+        val view = View(this)
+        val params = WindowManager.LayoutParams(
+            1,
+            1,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
+        runCatching { windows.addView(view, params) }.onSuccess { level = view }
+    }
+
+    /**
      * Un renglón abajo a la izquierda, sobre cualquier app: lo que Claude está haciendo o lo que
      * respondió. Va en carbón y hueso, sin cinta: la cinta de esa pantalla es el puntero. Con null
      * se saca. Se llama desde el hilo principal.
@@ -288,13 +326,19 @@ class RemoteAccessibility : AccessibilityService() {
         runCatching { windows.addView(view, params) }.onSuccess { status = view }
     }
 
-    fun setText(text: String): Boolean {
+    /** Escribe en el campo que tiene el foco. Con [submit], además aprieta la tecla de buscar del teclado. */
+    fun setText(text: String, submit: Boolean = false): Boolean {
         val focused = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
         if (!focused.isEditable) return false
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
-        return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        if (!focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return false
+        // Antes de Android 11 no hay forma de apretar esa tecla desde afuera: se confirma con el control.
+        if (submit && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            focused.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+        }
+        return true
     }
 
     /** Una vista de lo que esté delante, tal como la ve accesibilidad. */

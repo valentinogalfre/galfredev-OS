@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.widget.ListView
+import ar.vale.projectorlauncher.carrera.PruebaActivity
 import ar.vale.projectorlauncher.claude.ClaudeSettings
 import ar.vale.projectorlauncher.device.BlackoutActivity
 import ar.vale.projectorlauncher.device.CalibrationActivity
@@ -93,30 +94,23 @@ class SettingsActivity : GdActivity() {
 
     private fun system(rows: MutableList<Row>) {
         rows.add(Row.header(getString(R.string.set_system)))
-        system(rows, R.string.set_wifi, R.drawable.ic_wifi, SystemScreens.wifi(this))
-        system(rows, R.string.set_bluetooth, R.drawable.ic_bluetooth, SystemScreens.bluetooth(this))
-        rows.add(Row(
-            getString(R.string.set_volume),
-            subtitle = getString(R.string.set_volume_sub),
-            value = "${volumePercent()}%",
-            icon = R.drawable.ic_sound
-        ) { adjustVolume(1) })
-        system(rows, R.string.set_display, R.drawable.ic_display, SystemScreens.display(this))
-        system(rows, R.string.set_date, R.drawable.ic_time, SystemScreens.date(this))
-        system(rows, R.string.set_language, R.drawable.ic_globe, SystemScreens.language(this))
-        system(rows, R.string.set_storage, R.drawable.ic_storage, SystemScreens.storage(this))
-        system(rows, R.string.set_apps, R.drawable.ic_apps, SystemScreens.apps(this))
-        system(rows, R.string.set_all, R.drawable.ic_system, SystemScreens.all(this))
-        system(rows, R.string.set_sys_about, R.drawable.ic_info, SystemScreens.about(this))
-        system(rows, R.string.set_sys_dev, R.drawable.ic_shield, SystemScreens.developer(this), R.string.set_sys_dev_sub)
+        val (first, rest) = SystemScreens.forSettings(this)
+        first.forEach { rows.add(systemRow(it)) }
+        rows.add(volumeRow())
+        rest.forEach { rows.add(systemRow(it)) }
     }
 
-    private fun system(rows: MutableList<Row>, label: Int, icon: Int, intent: Intent?, subtitle: Int? = null) {
-        if (intent == null) return
-        rows.add(Row(getString(label), subtitle = subtitle?.let(::getString), icon = icon) {
-            openExternal(intent, getString(label))
-        })
-    }
+    private fun systemRow(screen: SystemScreens.Screen) =
+        Row(getString(screen.label), subtitle = screen.subtitle?.let(::getString), icon = screen.icon) {
+            openExternal(Intent(screen.intent), getString(screen.label))
+        }
+
+    private fun volumeRow() = Row(
+        getString(R.string.set_volume),
+        subtitle = getString(R.string.set_volume_sub),
+        value = "${volumePercent()}%",
+        icon = R.drawable.ic_sound
+    ) { adjustVolume(1) }
 
     private fun os(rows: MutableList<Row>) {
         rows.add(Row.header(getString(R.string.set_home_section)))
@@ -189,6 +183,9 @@ class SettingsActivity : GdActivity() {
         if (measured > 0f) {
             rows.add(Row(getString(R.string.set_measured), value = getString(R.string.set_ms, measured), icon = R.drawable.ic_time) {})
         }
+        rows.add(Row(getString(R.string.set_prueba), subtitle = getString(R.string.set_prueba_sub), icon = R.drawable.ic_target) {
+            openScreen(Intent(this, PruebaActivity::class.java), getString(R.string.set_prueba))
+        })
         val free = filesDir.usableSpace
         rows.add(Row(getString(R.string.set_free), value = Time.size(free), icon = R.drawable.ic_storage) {})
         rows.add(Row(getString(R.string.set_licenses), icon = R.drawable.ic_file) { showLicenses() })
@@ -221,7 +218,9 @@ class SettingsActivity : GdActivity() {
             if (direction > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
             0
         )
-        render()
+        // Con la tecla apretada esto corre muchas veces por segundo: cambia esa fila y ninguna más.
+        val title = getString(R.string.set_volume)
+        adapter.submit(adapter.rows.map { if (it.title == title) volumeRow() else it })
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -252,7 +251,7 @@ class SettingsActivity : GdActivity() {
 
     private fun pickPrimary() {
         Thread {
-            val apps = AppRepository.loadApps(applicationContext)
+            val apps = AppRepository.names(applicationContext)
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 val options = ArrayList<Sheet.Option>()
@@ -260,9 +259,9 @@ class SettingsActivity : GdActivity() {
                     prefs.primaryPkg = null
                     render()
                 })
-                apps.forEach { app ->
-                    options.add(Sheet.Option(app.label) {
-                        prefs.primaryPkg = app.packageName
+                apps.forEach { (label, pkg) ->
+                    options.add(Sheet.Option(label) {
+                        prefs.primaryPkg = pkg
                         render()
                     })
                 }

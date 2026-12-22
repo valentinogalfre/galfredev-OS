@@ -7,7 +7,13 @@ import org.json.JSONObject
 /** De dónde sale cada APK. Solo fuentes oficiales de cada proyecto. */
 sealed interface Source {
     /** [assets] es el patrón del archivo por ABI; [universal], el que sirve para todos. */
-    data class GitHub(val repo: String, val assets: Map<String, String>, val universal: String?) : Source
+    data class GitHub(
+        val repo: String,
+        val assets: Map<String, String>,
+        val universal: String?,
+        /** Lo que le falta a la etiqueta para ser la versión que declara la app instalada: `379` es la `3.0.379`. */
+        val versionPrefix: String = ""
+    ) : Source
 
     /** Una página o carpeta donde se busca el archivo de la última versión. */
     data class Listing(
@@ -90,7 +96,12 @@ data class Catalog(
         )
 
         private fun source(o: JSONObject): Source = when (val type = o.getString("type")) {
-            "github" -> Source.GitHub(o.getString("repo"), o.stringMap("assets"), o.optString("asset").ifEmpty { null })
+            "github" -> Source.GitHub(
+                repo = o.getString("repo"),
+                assets = o.stringMap("assets"),
+                universal = o.optString("asset").ifEmpty { null },
+                versionPrefix = o.optString("versionPrefix")
+            )
             "listing" -> Source.Listing(
                 url = o.getString("url"),
                 urls = o.stringMap("urls"),

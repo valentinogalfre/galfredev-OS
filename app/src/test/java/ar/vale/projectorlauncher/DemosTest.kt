@@ -441,8 +441,12 @@ class DemosTest {
         j.demoOpen(false)
         j.startDemo(live)
 
-        val back = juntada(JSONObject(j.export().toString()))
+        val stored = JSONObject(j.export().toString())
+        // El reloj cuenta desde que se prende el equipo: recién encendido, nadie está aplaudiendo.
+        clock = 5_000L
+        val back = juntada(stored)
         val demos = back.demos(beto.key)
+        assertTrue(demos.isNull("thanks"))
         assertEquals(listOf("done", "waiting", "waiting"), demos.entries().map { it.getString("state") })
         assertTrue(demos.isNull("live"))
         assertFalse(back.staged)

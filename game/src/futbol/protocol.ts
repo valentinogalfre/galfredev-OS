@@ -72,7 +72,7 @@ export type Wish = { a: 'team'; team: Team } | { a: 'avatar'; v: string };
 
 export type FromRoom =
   | { t: 'joined'; id: number; key: string; name: string }
-  | { t: 'error'; code: 'room' | 'name' | 'full' | 'moved' }
+  | { t: 'error'; code: 'room' | 'name' | 'full' | 'moved' | 'out' }
   | { t: 'all'; d: Shared }
   | { t: 'host'; on: boolean }
   | { t: 'pong'; n: number }

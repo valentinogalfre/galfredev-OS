@@ -89,6 +89,15 @@ class WebSocket(private val input: InputStream, private val output: OutputStream
         fail(REPLACED)
     }
 
+    /**
+     * Espera a que salga lo que falta, con un tope. Va antes de cerrar la conexión: si no, el aviso de
+     * por qué se rechaza a un celular se perdía, y el celular volvía a intentar sin decir nada.
+     */
+    fun finish() {
+        end()
+        runCatching { writer.join(FINISH_MS) }
+    }
+
     private fun queue(frame: ByteArray): Boolean = open && outbox.offer(frame)
 
     private fun fail(code: Int): String? {
@@ -149,6 +158,7 @@ class WebSocket(private val input: InputStream, private val output: OutputStream
         /** Un mensaje del volante entra en cien bytes. Esto deja lugar para un nombre y nada más. */
         const val MAX_MESSAGE = 2048
         private const val OUTBOX = 96
+        private const val FINISH_MS = 500L
         private const val CONTINUATION = 0x0
         private const val TEXT = 0x1
         private const val CLOSE = 0x8

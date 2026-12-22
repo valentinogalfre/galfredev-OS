@@ -11,13 +11,6 @@ import ar.vale.projectorlauncher.remote.Qr
 import ar.vale.projectorlauncher.remote.RemoteServer
 import ar.vale.projectorlauncher.remote.Router
 import ar.vale.projectorlauncher.remote.WebSocket
-import org.json.JSONObject
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -26,6 +19,13 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 /** Una punta de conexión de mentira: lo que el test manda entra por [say], lo que la sala contesta sale por [heard]. */
 private class FakeChannel : Channel {
@@ -525,5 +525,36 @@ class CarreraTest {
             val bit = (Character.digit(hex[at / 4], 16) shr (3 - at % 4)) and 1
             assertEquals(matrix[x, y], bit == 1)
         }
+    }
+
+    @Test
+    fun `sala - cerrar la pantalla de un juego no cierra la sala del que se abrio despues`() {
+        val first = carrera.open()
+        val second = carrera.open()
+        carrera.close(first)
+        assertEquals(second, carrera.room)
+        carrera.close(second)
+        assertNull(carrera.room)
+    }
+
+    @Test
+    fun `sala - la pared tambien puede preguntar si la conexion sigue viva`() {
+        val wall = wall(carrera.open())
+        wall.say(JSONObject().put("t", "ping").put("n", 4))
+        assertEquals(4, wall.next("pong").getInt("n"))
+    }
+
+    @Test
+    fun `websocket - antes de soltar la conexion se espera a que salga el aviso`() {
+        val slow = object : ByteArrayOutputStream() {
+            override fun write(bytes: ByteArray) {
+                Thread.sleep(120)
+                super.write(bytes)
+            }
+        }
+        val socket = WebSocket(ByteArrayInputStream(ByteArray(0)), slow)
+        socket.send("no entra")
+        socket.finish()
+        assertTrue(String(slow.toByteArray()).contains("no entra"))
     }
 }

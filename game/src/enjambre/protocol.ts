@@ -317,4 +317,4 @@ export type FromRoom =
   | { t: 'joined'; id: number; key: string; name: string }
   | { t: 'all'; d: Shared }
   | { t: 'you'; d: { buzz?: number } }
-  | { t: 'error'; code: string };
+  | { t: 'error'; code: 'room' | 'name' | 'full' | 'moved' | 'out' };

@@ -9,38 +9,54 @@ Hoy hay seis juegos, y conviene copiar el que más se parezca al tuyo:
 
 | Juego | Pared | Celular | Código |
 |---|---|---|---|
-| La carrera | `game/index.html` | `game/volante.html` | `game/src/main.ts`, `host/`, `phone/`, `sim/`, `render/` |
+| Gran Premio | `game/index.html` | `game/volante.html` | `game/src/premio/` |
 | El picadito | `game/futbol.html` | `game/jugador.html` | `game/src/futbol/` |
 | Data Center 2.0: Enjambre | `game/enjambre.html` | `game/enjambre-celu.html` | `game/src/enjambre/` |
 | Noche de Kermés | `game/kermes.html` | `game/kermes-celu.html` | `game/src/kermes/` |
-| Gravedad | `game/gravedad.html` | `game/gravedad-celu.html` | `game/src/gravedad/` |
-| Horda | `game/boxhead.html` | `game/boxhead-celu.html` | `game/src/boxhead/` |
+| Patas para arriba | `game/patas.html` | `game/patas-celu.html` | `game/src/patas/` |
+| Corte de luz | `game/corte.html` | `game/corte-celu.html` | `game/src/corte/` |
 
 Enjambre es el que hay que mirar para un juego en 3D con muchos enemigos: `enjambre/sim.ts` es la partida,
 `enjambre/wall.ts` la dibuja con Three.js y los modelos salen de `game/tools/enjambre/modelos.py`, un
 script de Blender (`blender -b -P tools/enjambre/modelos.py -- src/assets/enjambre.glb`).
 
 Noche de Kermés es el que hay que mirar para una colección de minijuegos con hasta ocho celulares: `kermes/night.ts`
-lleva la noche (ruleta, apuestas, fichas, premios y podio), `kermes/games.ts` tiene los seis puestos y
-`kermes/stands.ts` los dibuja. Está contado entero en [kermes.md](kermes.md).
+lleva la noche (ruleta, apuestas, fichas, premios y podio) y `kermes/puestos/` tiene cada juego en dos archivos, la
+partida y cómo se ve. Está contado entero en [kermes.md](kermes.md).
 
-Gravedad es el que hay que mirar para un juego de un solo botón en 2D sobre canvas. La pista se arma con
-piezas (`gravedad/sim.ts`, `extendTrack`) separadas por un tramo de piso y techo enteros, y cada mapa tiene su
-rango de dificultad en `DIFFICULTY`. Cada corredor tiene tres vidas por ronda; se puntúa 1 por cada 1 % de pista,
-1 por chispa y un extra por orden de llegada (`ARRIVE_BONUS`). `node tools/gravedad/balance.ts 20` corre partidas
-de cuatro bots por mapa y muestra cuántos llegan, cuánto duran y cuántas veces se caen;
-`node tools/gravedad/balance.ts 20 1 1` usa un bot que nunca falla y con una sola vida, y sirve para comprobar
-que una pieza nueva se puede pasar. `gravedad.html?demo=caos` larga una partida de bots sin celulares.
+Gran Premio es el que hay que mirar para un juego en 3D donde el celular también dibuja: la pared corre la partida y manda
+treinta veces por segundo un instante en letras (`Sala.cuadro`), y cada celular lo dibuja con el mismo código, desde su lugar.
+Está contado entero en [gran-premio.md](gran-premio.md).
 
-Horda es el que hay que mirar para un juego de disparos visto de arriba en 2D. Las armas se dibujan una vez
-con trazos en `boxhead/armory.ts` (un lienzo por arma, cuatro veces más denso que la pantalla) y después solo se
-estampan giradas; ahí también están el fogonazo y los proyectiles. Los seis personajes están en `CHARACTERS`
-(`boxhead/protocol.ts`: piel, pelo, barba y contextura) y los dibuja `boxhead/fighter.ts`, que usan la pared y el
-selector del celular. `boxhead.html?demo=6` larga una partida sin celulares y `boxhead.html?demo=6&pose` los
-forma en fila girando en el lugar, para mirar armas y personajes de cerca.
+Patas para arriba es el que hay que mirar para un juego de un solo botón. `patas/cuartos.ts` arma cada edificio con una
+semilla: qué cuartos tocan, dónde van los agujeros, las paredes y los premios, siempre con aire para pasar.
+`patas/sim.ts` es la carrera sin dibujar nada, con la gente y los muebles sueltos cayendo para donde tira la gravedad de
+cada cuarto. `patas/bots.ts` imagina seis maneras de tocar y elige la mejor, con la misma cuenta que mueve a las
+personas; por eso sirve también para comprobar que un cuarto nuevo se puede pasar: `node tools/patas/balance.ts 5 1 1`
+corre cinco carreras con bots que no se equivocan, que casi nunca tienen que caerse. `patas.html?demo&n=6&pisos=1` larga
+una carrera sin celulares.
+
+Corte de luz es el que hay que mirar para un juego nuevo: está hecho con la base común (abajo). `corte/pisos.ts`
+tiene los cinco pisos escritos como mapas de letras, `corte/sim.ts` la partida entera sin dibujar nada, `corte/luz.ts`
+los rayos de las linternas, `corte/bots.ts` los vecinos que juegan solos, `corte/dibujo.ts` lo que se ve y
+`corte/pared.ts` junta todo. `corte.html?demo&n=5&piso=3` larga una partida sin celulares, y
+`node tools/corte/balance.ts 6 1` corre seis partidas de bots por cantidad de gente y dice cuántas se ganan.
 
 El picadito es el más corto de leer: `futbol/wall.ts` es la pared, `futbol/phone.ts` el celular,
 `futbol/sim.ts` la física y `futbol/protocol.ts` lo que se dicen entre ellos.
+
+## La base común
+
+Los juegos nuevos comparten tres carpetas. Lo que está ahí no hay que volver a escribirlo:
+
+| Carpeta | Qué resuelve |
+|---|---|
+| `game/src/lienzo/` | El motor 2D. Todos los dibujos se hacen una vez con trazos en una lámina (`Atlas`) y después viajan a la placa de video como cuadraditos recortados: un cuadro entero de Corte de luz son 14 llamadas. También el bucle a paso fijo (`andar`), las letras y los vecinos en piyama (`vecino.ts`) |
+| `game/src/mando/` | El celular entero salvo lo propio del juego: entrar con nombre, color y cara, la sala, los ajustes (zurdo, vibración, sensibilidad), volver si se corta y las piezas del mando (`palanca`, `boton`, `deslizar`, `Volante`). Cada juego completa la interfaz `Juego` de `cel.ts` |
+| `game/src/pared/` | La sala del lado de la pared: quién está, quién manda, los colores sin repetir, el QR, contarles a todos cómo va (`Sala`), los vecinos que completan (`bots.ts`) y un título para cada uno al final (`premios.ts`) |
+
+Topes que se controlan con tests (`dibujo.test.ts` de cada juego): hasta 40 llamadas a la placa por cuadro. El
+proyector tiene la placa de un televisor, y ahí lo caro es cada llamada, no lo que lleva adentro.
 
 ## Cómo viajan los mensajes
 
@@ -84,8 +100,8 @@ cambiando su página, y si un celular se cae, el juego sigue.
 ### 1. Las páginas
 
 1. Creá `game/<tujuego>.html` para la pared y `game/<tujuego>-celu.html` para el celular. Copiá
-   `futbol.html` y `jugador.html` y cambiales el script.
-2. Poné el código en `game/src/<tujuego>/`: como mínimo `wall.ts`, `phone.ts` y `protocol.ts`.
+   `corte.html` y `corte-celu.html` y cambiales el script.
+2. Poné el código en `game/src/<tujuego>/`: como mínimo la pared, el celular y lo que se dicen entre ellos.
 3. Sumá las dos páginas a `rollupOptions.input` en `game/vite.config.ts`.
 4. Probalo en la compu (ver abajo) hasta que ande.
 
@@ -124,7 +140,7 @@ arma solo con Gradle, sin Node.
 
 ### 4. La pantalla en Android
 
-Una pantalla por juego, heredando la de la carrera. Así queda `FutbolActivity.kt`:
+Una pantalla por juego, heredando la de Gran Premio. Así queda `FutbolActivity.kt`:
 
 ```kotlin
 class FutbolActivity : CarreraActivity() {
@@ -177,6 +193,23 @@ por el nombre, sin mayúsculas ni espacios de más, y los bots no cuentan.
 La pantalla «Historial y récords» del launcher es `historial.html`; con `?demo` muestra partidas de
 ejemplo.
 
+## Cuánto le pide al proyector
+
+**Ajustes, Prueba de los juegos** abre `prueba.html`: corre cinco juegos solos, doce segundos cada uno, y dice cuántos
+cuadros por segundo hizo cada uno en ese equipo. El resultado sale también en un código QR con todo en letras, para
+pegarlo en un issue:
+
+```
+Gran 43/32 js0.8 800
+```
+
+Eso es: 43 cuadros por segundo, 32 en los peores momentos, 0,8 ms de código por cuadro y 800 puntos de ancho, porque los
+juegos achican el dibujo solos cuando no llegan. Si el código tarda poco y los cuadros no alcanzan, lo que falta es placa
+de video: hay que dibujar menos cosas encimadas.
+
+Para sumar tu juego, agregá una línea en `ESCENAS`, en `game/src/prueba/pared.ts`. Hace falta que con `?demo` arranque
+una partida sola.
+
 ## Probar en la compu
 
 No hace falta un proyector. Este script levanta la misma sala del launcher en tu computadora:
@@ -188,9 +221,9 @@ scripts/juegos-en-la-compu.sh
 
 Imprime dos direcciones por juego, la de la pared y la del celular:
 
-- `PARED` y `VOLANTE`, para la carrera.
+- `PARED` y `VOLANTE`, para Gran Premio.
 - `FUTBOL` y `JUGADOR`, para el picadito.
-- `GRAVEDAD`, `BOXHEAD` (Horda), `ENJAMBRE` y `KERMES`, cada una con su `_CELU`.
+- `PATAS`, `CORTE`, `ENJAMBRE` y `KERMES`, cada una con su `_CELU`.
 
 Abrí la pared en una pestaña y el celular en otras. Las herramientas de desarrollo del navegador
 simulan un teléfono acostado. La sala deja dos jugadores por dirección, así que para probar con más

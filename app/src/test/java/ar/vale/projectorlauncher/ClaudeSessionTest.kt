@@ -7,6 +7,9 @@ import ar.vale.projectorlauncher.claude.Session
 import ar.vale.projectorlauncher.claude.ToolOutcome
 import ar.vale.projectorlauncher.claude.ToolRunner
 import ar.vale.projectorlauncher.claude.Transport
+import java.io.ByteArrayOutputStream
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,9 +17,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.Timeout
-import java.io.ByteArrayOutputStream
-import java.net.ServerSocket
-import kotlin.concurrent.thread
 
 /** Respuestas guionadas, como las mandaría la API. */
 private class Script(private vararg val replies: List<Pair<String, String>>) : Transport {
@@ -414,5 +414,29 @@ class ClaudeSessionTest {
         assertEquals(Session.End.FAILED, r.end)
         assertEquals("hola", r.text.toString())
         assertEquals(1, fake.requests.size)
+    }
+
+    @Test
+    fun `contrato - un motivo de cierre que no conocemos no se confunde con la red`() {
+        val r = Recorder()
+        session(Script(text("a") + stop("algo_nuevo")), r).ask("che")
+        assertEquals(Session.End.FAILED, r.end)
+        assertFalse(r.error is java.io.IOException)
+    }
+
+    @Test
+    fun `contrato - una charla que ya no entra o quedo vieja deja lugar a otra`() {
+        val s = session(Script(text("hola") + stop("end_turn")), Recorder())
+        s.ask("che")
+        assertFalse(s.spent(idleMs = 60_000))
+        assertTrue(s.spent(idleMs = 8L * 60 * 60 * 1000))
+        val r = Recorder()
+        val full = session(Script(text("a") + stop("model_context_window_exceeded")), r)
+        full.ask("che")
+        assertEquals(Session.End.TOO_LONG, r.end)
+        assertTrue(full.spent(idleMs = 0))
+        val heavy = session(Script(text("x".repeat(400_000)) + stop("end_turn")), Recorder())
+        heavy.ask("che")
+        assertTrue(heavy.spent(idleMs = 0))
     }
 }

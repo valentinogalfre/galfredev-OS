@@ -1,0 +1,28 @@
+/* La prueba del proyector. Todo en vw: la pared siempre es 16:9. */
+@import '../enjambre/tokens.css';
+
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--carbon); color: var(--hueso); font: 500 1.9vw/1.4 'Instrument Sans', sans-serif; }
+#marco iframe { position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
+#ui { position: relative; z-index: 2; }
+
+.hoja { position: fixed; top: 0; left: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 5vw 6vw 0; }
+.hoja h1 { margin: 0; font: 800 5.4vw/1.05 'Archivo', sans-serif; letter-spacing: -.02em; }
+.hoja p { margin: 1.2vw 0 0; max-width: 62vw; }
+.hoja .ojo { color: var(--cinta); }
+.boton { position: absolute; left: 6vw; bottom: 6.4vw; padding: 1.1vw 2vw; background: var(--cinta); color: var(--carbon); font: 700 1.7vw/1 'Archivo', sans-serif; }
+.ficha { position: absolute; left: 6vw; right: 6vw; bottom: 3vw; font-size: 1.25vw; line-height: 1.3; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.cuerpo { display: flex; align-items: flex-start; justify-content: space-between; margin-top: 1.6vw; }
+table { border-collapse: collapse; width: 62vw; }
+th { padding: 0 0 .5vw; text-align: right; font: 500 1.25vw/1.2 'Instrument Sans', sans-serif; color: var(--tenue); }
+td { padding: .75vw 0; border-top: 1px solid var(--linea); text-align: right; font-size: 1.9vw; line-height: 1.2; }
+td:first-child { text-align: left; font: 700 2vw/1.2 'Archivo', sans-serif; }
+td b { font: 800 2.7vw/1 'Archivo', sans-serif; }
+td:last-child { width: 12vw; }
+.flojo td:last-child, .flojo b { color: var(--cinta); }
+.qr { width: 19vw; text-align: center; }
+.qr svg { display: block; width: 19vw; height: 19vw; }
+.qr span { display: block; margin-top: .8vw; font-size: 1.3vw; line-height: 1.3; }
+
+.tira { position: fixed; left: 2.2vw; bottom: 2.2vw; background: var(--carbon); padding: .9vw 1.3vw; font: 700 1.6vw/1 'Archivo', sans-serif; }
+.tira b { color: var(--cinta); margin-right: 1vw; }

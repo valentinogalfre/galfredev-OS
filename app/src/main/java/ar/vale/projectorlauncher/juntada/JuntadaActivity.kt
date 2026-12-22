@@ -80,9 +80,12 @@ class JuntadaActivity : GdActivity(), JuntadaHub.Watcher {
     private val tick = object : Runnable {
         override fun run() {
             render()
-            lines.postDelayed(this, TICK_MS)
+            lines.postDelayed(this, if (moving) TICK_MS else IDLE_MS)
         }
     }
+
+    /** Si hay un reloj corriendo en la pared. Si no, se mira de a poco: los cambios avisan solos. */
+    private var moving = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -179,7 +182,10 @@ class JuntadaActivity : GdActivity(), JuntadaHub.Watcher {
         findViewById<TextView>(R.id.screen_data).text =
             resources.getQuantityString(R.plurals.juntada_people, people.length(), people.length())
 
-        val showing = if (phase != "idle") Tab.TRIVIA else tab
+        // Mientras se juega la pared es de la trivia. Con el resultado a la vista ya se puede pasar a otra cosa.
+        val playing = phase != "idle" && phase != "final"
+        val showing = if (playing) Tab.TRIVIA else tab
+        moving = playing || !demos.isNull("live") || poll?.optLong("left_ms", 0L) ?: 0L > 0
         val board = when (showing) {
             Tab.TRIVIA -> triviaBoard(trivia, people.length())
             Tab.POLL -> pollBoard(poll, people.length())
@@ -197,7 +203,7 @@ class JuntadaActivity : GdActivity(), JuntadaHub.Watcher {
             shown = signature
             draw(board)
         }
-        buildActions(running, showing, phase, poll, demos)
+        buildActions(running, showing, playing, poll, demos)
         if (running) prompt.check()
     }
 
@@ -545,13 +551,13 @@ class JuntadaActivity : GdActivity(), JuntadaHub.Watcher {
      * Primero, lo que se puede hacer con lo que se está viendo; después, las otras tres cosas de la
      * juntada; al final, empezar de cero. Así entran en un renglón aunque haya cuatro tableros.
      */
-    private fun buildActions(running: Boolean, showing: Tab, phase: String, poll: JSONObject?, demos: JSONObject) {
+    private fun buildActions(running: Boolean, showing: Tab, playing: Boolean, poll: JSONObject?, demos: JSONObject) {
         val open = poll?.optBoolean("open") == true
         val tied = poll != null && !open && poll.isNull("picked") && (poll.optJSONArray("tied")?.length() ?: 0) > 1
         val live = !demos.isNull("live")
         val list = demos.getJSONArray("list")
         val waiting = (0 until list.length()).any { list.getJSONObject(it).getString("state") == "waiting" }
-        val signature = "$running/$showing/${phase != "idle"}/$open/$tied/$live/$waiting"
+        val signature = "$running/$showing/$playing/$open/$tied/$live/$waiting"
         if (signature == shownActions) return
         shownActions = signature
         val keep = actions.focusedChild != null || currentFocus == null
@@ -565,8 +571,8 @@ class JuntadaActivity : GdActivity(), JuntadaHub.Watcher {
         } else {
             when (showing) {
                 Tab.TRIVIA ->
-                    if (phase == "idle") action(getString(R.string.juntada_trivia_start)) { pickTopic() }
-                    else action(getString(R.string.juntada_trivia_stop)) { juntada.stopTrivia() }
+                    if (playing) action(getString(R.string.juntada_trivia_stop)) { juntada.stopTrivia() }
+                    else action(getString(R.string.juntada_trivia_start)) { pickTopic() }
                 Tab.POLL ->
                     if (open) action(getString(R.string.juntada_poll_close)) { runCatching { juntada.closePoll(null, owner = true) } }
                     else if (tied) action(getString(R.string.juntada_poll_tiebreak)) { runCatching { juntada.breakTie(null, owner = true) } }
@@ -575,10 +581,11 @@ class JuntadaActivity : GdActivity(), JuntadaHub.Watcher {
                     else if (waiting) action(getString(R.string.juntada_demo_start)) { startDemo() }
                 Tab.ACCOUNTS -> Unit
             }
+            // Durante la trivia estos botones no hacían nada: el tablero vuelve solo a la pregunta.
             if (showing != Tab.TRIVIA) action(getString(R.string.juntada_trivia)) { show(Tab.TRIVIA) }
-            if (showing != Tab.POLL) action(getString(R.string.juntada_poll_show)) { show(Tab.POLL) }
-            if (showing != Tab.ACCOUNTS) action(getString(R.string.juntada_accounts)) { show(Tab.ACCOUNTS) }
-            if (showing != Tab.DEMOS) action(getString(R.string.juntada_demos_show)) { show(Tab.DEMOS) }
+            if (showing != Tab.POLL && !playing) action(getString(R.string.juntada_poll_show)) { show(Tab.POLL) }
+            if (showing != Tab.ACCOUNTS && !playing) action(getString(R.string.juntada_accounts)) { show(Tab.ACCOUNTS) }
+            if (showing != Tab.DEMOS && !playing) action(getString(R.string.juntada_demos_show)) { show(Tab.DEMOS) }
             action(getString(R.string.juntada_reset)) {
                 Sheet.confirm(this, getString(R.string.juntada_reset), getString(R.string.juntada_reset_body), getString(R.string.juntada_reset_yes)) {
                     juntada.reset()
@@ -639,6 +646,7 @@ class JuntadaActivity : GdActivity(), JuntadaHub.Watcher {
         const val TAB_TRIVIA = "TRIVIA"
         const val TAB_DEMOS = "DEMOS"
         private const val TICK_MS = 250L
+        private const val IDLE_MS = 1_500L
         private const val DEFAULT_QUESTIONS = 8
         private const val LONG_TITLE = 70
         private const val BIG_TITLE = 32f

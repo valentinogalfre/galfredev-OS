@@ -73,7 +73,7 @@
             android:launchMode="singleTask"
             android:stateNotNeeded="true"
             android:excludeFromRecents="true"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode">
+            android:configChanges="keyboard|keyboardHidden|navigation|touchscreen|orientation|screenLayout|screenSize|smallestScreenSize|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
@@ -92,57 +92,65 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".apps.AppsActivity" android:exported="false" />
-        <activity android:name=".media.CineActivity" android:exported="false" />
-        <activity android:name=".media.PlayerActivity" android:exported="false" />
-        <activity android:name=".store.StoreActivity" android:exported="false" />
-        <activity android:name=".store.StoreDetailActivity" android:exported="false" />
-        <activity android:name=".update.UpdateActivity" android:exported="false" />
-        <activity android:name=".SettingsActivity" android:exported="false" />
-        <activity android:name=".wall.WallActivity" android:exported="false" />
-        <activity android:name=".remote.RemoteActivity" android:exported="false" />
-        <activity android:name=".juntada.JuntadaActivity" android:exported="false" />
+        <!-- Un control Bluetooth que se reconecta cambia la configuración: sin configChanges, Android
+             rehace la pantalla, y con ella se cortan la película o la descarga que estaban en curso. -->
+        <activity android:name=".apps.AppsActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|navigation|touchscreen" />
+        <activity android:name=".media.CineActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|navigation|touchscreen" />
+        <activity android:name=".media.PlayerActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|navigation|touchscreen" />
+        <activity android:name=".store.StoreActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|navigation|touchscreen" />
+        <activity android:name=".store.StoreDetailActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|navigation|touchscreen" />
+        <activity android:name=".update.UpdateActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|navigation|touchscreen" />
+        <activity android:name=".SettingsActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|navigation|touchscreen" />
+        <activity android:name=".wall.WallActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|navigation|touchscreen" />
+        <activity android:name=".remote.RemoteActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|navigation|touchscreen" />
+        <activity android:name=".juntada.JuntadaActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|navigation|touchscreen" />
         <activity
             android:name=".carrera.CarreraActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
+            android:configChanges="keyboard|keyboardHidden|navigation|touchscreen|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="false"
             android:hardwareAccelerated="true" />
         <activity
             android:name=".carrera.FutbolActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
+            android:configChanges="keyboard|keyboardHidden|navigation|touchscreen|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="false"
             android:hardwareAccelerated="true" />
         <activity
-            android:name=".carrera.GravedadActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
+            android:name=".carrera.PatasActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|touchscreen|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="false"
             android:hardwareAccelerated="true" />
         <activity
-            android:name=".carrera.BoxheadActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
+            android:name=".carrera.CorteActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|touchscreen|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="false"
             android:hardwareAccelerated="true" />
         <activity
             android:name=".carrera.EnjambreActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
+            android:configChanges="keyboard|keyboardHidden|navigation|touchscreen|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="false"
             android:hardwareAccelerated="true" />
         <activity
             android:name=".carrera.HistorialActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
+            android:configChanges="keyboard|keyboardHidden|navigation|touchscreen|orientation|screenLayout|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:hardwareAccelerated="true" />
+        <activity
+            android:name=".carrera.PruebaActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|touchscreen|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="false"
             android:hardwareAccelerated="true" />
         <activity
             android:name=".carrera.KermesActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize"
+            android:configChanges="keyboard|keyboardHidden|navigation|touchscreen|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="false"
             android:hardwareAccelerated="true" />
         <activity
             android:name=".claude.ClaudeActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|touchscreen"
             android:exported="false"
             android:launchMode="singleTop" />
-        <activity android:name=".device.CalibrationActivity" android:exported="false" />
-        <activity android:name=".device.BlackoutActivity" android:exported="false" />
+        <activity android:name=".device.CalibrationActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|navigation|touchscreen" />
+        <activity android:name=".device.BlackoutActivity" android:exported="false" android:configChanges="keyboard|keyboardHidden|navigation|touchscreen" />
 
         <!-- Sirve .apk al instalador del sistema por content:// (solo lectura, no exportado). -->
         <provider

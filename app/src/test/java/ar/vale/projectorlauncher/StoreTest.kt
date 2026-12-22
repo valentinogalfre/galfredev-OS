@@ -1,22 +1,26 @@
 package ar.vale.projectorlauncher
 
 import ar.vale.projectorlauncher.store.Abi
+import ar.vale.projectorlauncher.store.BusyException
 import ar.vale.projectorlauncher.store.Catalog
+import ar.vale.projectorlauncher.store.CatalogApp
 import ar.vale.projectorlauncher.store.DetailPlan
 import ar.vale.projectorlauncher.store.Fetch
+import ar.vale.projectorlauncher.store.Net
 import ar.vale.projectorlauncher.store.Recommendations
 import ar.vale.projectorlauncher.store.Release
+import ar.vale.projectorlauncher.store.Releases
 import ar.vale.projectorlauncher.store.ResolveException
 import ar.vale.projectorlauncher.store.Resolver
 import ar.vale.projectorlauncher.store.Source
 import ar.vale.projectorlauncher.store.Versions
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class StoreTest {
 
@@ -269,5 +273,64 @@ class StoreTest {
     fun `contrato - lo que no se puede instalar lo dice, y Claude esta en la lista`() {
         assertTrue(catalog.notOffered.any { it.name == "Netflix" })
         assertTrue(catalog.notOffered.any { it.name == "Claude" })
+    }
+
+    private fun entry(id: String, source: Source = this.source) = CatalogApp(
+        id = id, name = id, packageName = "x.$id", category = "tools", tvFirst = true, license = "MIT", minSdk = 21,
+        summary = "", details = "", caveat = null, replaces = emptyList(), legacy = emptyList(), legacyReason = null,
+        signers = emptySet(), source = source
+    )
+
+    @Test
+    fun `contrato - una etiqueta corta se compara como la version que declara la app`() {
+        val json = """{"tag_name":"379","assets":[{"name":"SmartTV_twitch_3_0_379.apk","browser_download_url":"https://g/t.apk","size":10}]}"""
+        val twitch = Catalog.parse(java.io.File("src/main/assets/catalog.json").readText()).apps.first { it.id == "twitch" }
+        val version = Resolver.fromGitHub(json, twitch.source as Source.GitHub, listOf("armeabi-v7a")).version!!
+        assertEquals("3.0.379", version)
+        assertFalse(Versions.isNewer(version, "3.0.379"))
+        assertTrue(Versions.isNewer(version, "3.0.378"))
+    }
+
+    @Test
+    fun `contrato - volver a entrar a una ficha no gasta otra consulta, y reintentar si`() {
+        var asked = 0
+        val fetch = Fetch { asked++; github }
+        val app = entry("una-sola")
+        val abis = listOf("armeabi-v7a")
+        val minute = 60_000L
+        Releases.latest(app, abis, fetch, now = 0)
+        Releases.latest(app, abis, fetch, now = 30 * minute)
+        assertEquals(1, asked)
+        Releases.latest(app, abis, fetch, now = 30 * minute, force = true)
+        Releases.latest(app, abis, fetch, now = 200 * minute)
+        assertEquals(3, asked)
+    }
+
+    @Test
+    fun `contrato - si GitHub pide esperar se usa lo que ya se sabia, y si no se sabia nada se dice`() {
+        val busy = Fetch { throw BusyException() }
+        val app = entry("ocupado")
+        val abis = listOf("armeabi-v7a")
+        assertThrows(BusyException::class.java) { Releases.latest(app, abis, busy, now = 0) }
+        Releases.latest(app, abis, { github }, now = 0)
+        assertEquals("1.18.2", Releases.latest(app, abis, busy, now = 0, force = true).version)
+    }
+
+    @Test
+    fun `contrato - quedarse sin consultas no es lo mismo que no tener permiso ni red`() {
+        assertTrue(Net.limited(403, "0"))
+        assertTrue(Net.limited(429, null))
+        assertFalse(Net.limited(403, "12"))
+        assertFalse(Net.limited(404, "0"))
+    }
+
+    @Test
+    fun `contrato - una app instalada sin version publicada se puede bajar de nuevo`() {
+        val unknown = Release(null, "https://f/a.apk", null, null)
+        val p = DetailPlan.plan(30, 21, "1.0", DetailPlan.Phase.DONE, unknown)
+        assertEquals(listOf(DetailPlan.Action.OPEN, DetailPlan.Action.AGAIN, DetailPlan.Action.UNINSTALL), p.actions)
+        // Sin instalar es una instalación común, y si el Android no alcanza no se ofrece.
+        assertEquals(listOf(DetailPlan.Action.INSTALL), DetailPlan.plan(30, 21, null, DetailPlan.Phase.DONE, unknown).actions)
+        assertFalse(DetailPlan.Action.AGAIN in DetailPlan.plan(20, 21, "1.0", DetailPlan.Phase.DONE, unknown).actions)
     }
 }

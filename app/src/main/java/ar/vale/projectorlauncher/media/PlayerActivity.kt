@@ -61,6 +61,7 @@ class PlayerActivity : GdActivity() {
     private var playlist: List<File> = emptyList()
     private var index = 0
     private var cues: List<Srt.Cue> = emptyList()
+    private var shownCue: Srt.Cue? = null
     private var prepared = false
     private var resumeAt = 0L
     private var wasPlaying = true
@@ -78,9 +79,14 @@ class PlayerActivity : GdActivity() {
     /** True si el archivo no se pudo reproducir: lo que queda delante es el aviso, no la presentación. */
     val unplayable: Boolean get() = failed
     private var slideshow = false
+    /** El PDF abierto. Lo usa solo [decoder]: PdfRenderer no admite dos hilos a la vez. */
     private var pdf: PdfRenderer? = null
     private var pdfFd: ParcelFileDescriptor? = null
+    /** La página siguiente, ya dibujada: es la que se pide casi siempre. También es de [decoder]. */
+    private var ready: Pair<Int, Bitmap>? = null
+    private var pdfPages = 0
     private var pdfPage = 0
+    private var shownPage = -1
     @Volatile private var imageJob = 0
 
     /** La presentación de la fila que se está mostrando, o cero si es un archivo cualquiera. */
@@ -92,7 +98,10 @@ class PlayerActivity : GdActivity() {
     /** La cerró la fila, que ya sabe que terminó: no hace falta avisarle. */
     private var leaving = false
 
-    /** De a una: mantener apretada una flecha no puede juntar varias fotos en memoria. */
+    /**
+     * Todo lo que lee o decodifica un archivo: en un pendrive lento, hacerlo en el hilo de la pantalla
+     * la deja dura. De a uno: mantener apretada una flecha no puede juntar varias fotos en memoria.
+     */
     private val decoder = Executors.newSingleThreadExecutor()
 
     private val hideHud = Runnable { setHud(false) }
@@ -103,10 +112,15 @@ class PlayerActivity : GdActivity() {
         override fun run() {
             if (prepared) {
                 val position = pendingSeek ?: positionNow()
-                showTime(position)
+                // Cada texto que se cambia vuelve a medir la pantalla: con la barra escondida o el mismo
+                // subtítulo, eso era cinco veces por segundo encima de la película, para nada.
+                if (hud.visibility == View.VISIBLE) showTime(position)
                 val cue = firstFrame.cue(cues, position)
-                subtitle.text = cue?.text
-                subtitle.visibility = if (cue == null) View.GONE else View.VISIBLE
+                if (cue !== shownCue) {
+                    shownCue = cue
+                    subtitle.text = cue?.text
+                    subtitle.visibility = if (cue == null) View.GONE else View.VISIBLE
+                }
             }
             main.postDelayed(this, TICK_MS)
         }
@@ -194,7 +208,8 @@ class PlayerActivity : GdActivity() {
         findViewById<View>(R.id.audio_panel).visibility = if (audio) View.VISIBLE else View.GONE
         if (audio) bindAudio()
         hudHint.setText(R.string.player_hint_media)
-        cues = if (audio) emptyList() else loadSubtitles()
+        cues = emptyList()
+        if (!audio) loadSubtitles()
         // Una presentación arranca siempre desde el principio.
         resumeAt = if (audio || stageId != 0) 0L else resume.position(current.absolutePath)
         video.setOnPreparedListener(::onPrepared)
@@ -223,23 +238,38 @@ class PlayerActivity : GdActivity() {
         video.setVideoPath(current.absolutePath)
     }
 
+    /** El nombre del archivo ya, y los datos que trae adentro en cuanto se lean. */
     private fun bindAudio() {
-        val meta = MediaMetadataRetriever()
-        var title: String? = null
-        var artist: String? = null
-        runCatching {
-            meta.setDataSource(current.absolutePath)
-            title = meta.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
-            artist = meta.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+        val file = current
+        val titleView = findViewById<TextView>(R.id.audio_title)
+        val artistView = findViewById<TextView>(R.id.audio_artist)
+        titleView.text = file.nameWithoutExtension
+        artistView.text = null
+        decoder.execute {
+            val meta = MediaMetadataRetriever()
+            var title: String? = null
+            var artist: String? = null
+            runCatching {
+                meta.setDataSource(file.absolutePath)
+                title = meta.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+                artist = meta.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+            }
+            runCatching { meta.release() }
+            runOnUiThread {
+                if (isDestroyed || file != current) return@runOnUiThread
+                title?.takeIf { it.isNotBlank() }?.let { titleView.text = it }
+                artistView.text = artist
+            }
         }
-        runCatching { meta.release() }
-        findViewById<TextView>(R.id.audio_title).text = title ?: current.nameWithoutExtension
-        findViewById<TextView>(R.id.audio_artist).text = artist
     }
 
-    private fun loadSubtitles(): List<Srt.Cue> {
-        val file = Srt.findFor(current) ?: return emptyList()
-        return runCatching { Srt.parse(Srt.decode(file.readBytes())) }.getOrDefault(emptyList())
+    private fun loadSubtitles() {
+        val file = current
+        decoder.execute {
+            val found = Srt.findFor(file) ?: return@execute
+            val parsed = runCatching { Srt.parse(Srt.decode(found.readBytes())) }.getOrDefault(emptyList())
+            runOnUiThread { if (!isDestroyed && file == current) cues = parsed }
+        }
     }
 
     private fun onPrepared(player: MediaPlayer) {
@@ -422,15 +452,33 @@ class PlayerActivity : GdActivity() {
         return fitted
     }
 
+    /**
+     * La nueva entra sobre la anterior, y la anterior se va del todo: si quedara atrás, se vería a los
+     * costados de una foto vertical y ocuparía memoria sin que nadie la mire.
+     */
     private fun crossfade(bitmap: Bitmap) {
-        imageBack.setImageDrawable(imageFront.drawable)
-        imageBack.visibility = View.VISIBLE
+        val before = imageFront.drawable
+        imageFront.animate().cancel()
+        imageBack.animate().cancel()
         imageFront.setImageBitmap(bitmap)
         imageFront.visibility = View.VISIBLE
-        if (Motion.full) {
-            imageFront.alpha = 0f
-            imageFront.animate().alpha(1f).setDuration(Motion.SLOW).setInterpolator(Motion.out).start()
+        if (!Motion.full || before == null) {
+            imageFront.alpha = 1f
+            clearBack()
+            return
         }
+        imageBack.setImageDrawable(before)
+        imageBack.alpha = 1f
+        imageBack.visibility = View.VISIBLE
+        imageFront.alpha = 0f
+        imageFront.animate().alpha(1f).setDuration(Motion.SLOW).setInterpolator(Motion.out)
+            .withEndAction { imageBack.animate().alpha(0f).setDuration(Motion.FAST).withEndAction(::clearBack).start() }
+            .start()
+    }
+
+    private fun clearBack() {
+        imageBack.setImageDrawable(null)
+        imageBack.visibility = View.GONE
     }
 
     private fun scheduleSlide() {
@@ -442,16 +490,23 @@ class PlayerActivity : GdActivity() {
 
     private fun showPdf() {
         hudHint.setText(R.string.player_hint_pdf)
-        val opened = runCatching {
-            val fd = ParcelFileDescriptor.open(current, ParcelFileDescriptor.MODE_READ_ONLY)
-            pdfFd = fd
-            pdf = PdfRenderer(fd)
+        val file = current
+        decoder.execute {
+            val count = runCatching {
+                val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                pdfFd = fd
+                PdfRenderer(fd).also { pdf = it }.pageCount
+            }.getOrNull()
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (count == null) {
+                    notice(getString(R.string.player_pdf_error), Notice.Kind.ERROR)
+                } else {
+                    pdfPages = count
+                    renderPage(pdfPage)
+                }
+            }
         }
-        if (opened.isFailure) {
-            notice(getString(R.string.player_pdf_error), Notice.Kind.ERROR)
-            return
-        }
-        renderPage(pdfPage)
     }
 
     /**
@@ -460,17 +515,38 @@ class PlayerActivity : GdActivity() {
      * si se cae, se cae todo.
      */
     private fun renderPage(number: Int) {
-        val renderer = pdf ?: return
-        val target = PlayerRules.page(number, renderer.pageCount)
-        val bitmap = target?.let { runCatching { draw(renderer, it) }.getOrNull() }
-        if (target == null || bitmap == null) {
+        val target = PlayerRules.page(number, pdfPages)
+        if (target == null) {
             notice(getString(R.string.player_pdf_error), Notice.Kind.ERROR)
             return
         }
+        // El número cambia ya: apretar la flecha varias veces seguidas salta de a varias páginas.
         pdfPage = target
-        crossfade(bitmap)
-        hudTime.text = "${pdfPage + 1} / ${renderer.pageCount}"
-        hudLine.value = (pdfPage + 1f) / renderer.pageCount
+        hudTime.text = "${target + 1} / $pdfPages"
+        hudLine.value = (target + 1f) / pdfPages
+        if (target == shownPage) return
+        val job = ++imageJob
+        decoder.execute {
+            if (job != imageJob) return@execute
+            val bitmap = page(target)
+            runOnUiThread {
+                if (isDestroyed || job != imageJob) return@runOnUiThread
+                if (bitmap == null) {
+                    notice(getString(R.string.player_pdf_error), Notice.Kind.ERROR)
+                } else {
+                    shownPage = target
+                    crossfade(bitmap)
+                }
+            }
+            if (job == imageJob && target + 1 < pdfPages) ready = page(target + 1)?.let { target + 1 to it }
+        }
+    }
+
+    /** Corre en [decoder]. Null si el sistema no puede dibujar esa página. */
+    private fun page(number: Int): Bitmap? {
+        ready?.let { (at, bitmap) -> if (at == number) return bitmap }
+        ready = null
+        return pdf?.let { renderer -> runCatching { draw(renderer, number) }.getOrNull() }
     }
 
     private fun draw(renderer: PdfRenderer, number: Int): Bitmap {
@@ -536,9 +612,8 @@ class PlayerActivity : GdActivity() {
 
     /** En escena la barra no tapa la diapositiva: alcanza con decir por cuál va. */
     private fun markPage() {
-        val pages = pdf?.pageCount ?: 0
-        if (!PlayerRules.pageMark(kind, presenting, pages)) return
-        pageMark.text = getString(R.string.player_page, pdfPage + 1, pages)
+        if (!PlayerRules.pageMark(kind, presenting, pdfPages)) return
+        pageMark.text = getString(R.string.player_page, pdfPage + 1, pdfPages)
         pageMark.visibility = View.VISIBLE
         main.removeCallbacks(hideMark)
         main.postDelayed(hideMark, MARK_MS)
@@ -561,6 +636,7 @@ class PlayerActivity : GdActivity() {
                 }
             }
             subtitle.translationY = -hudHeight().toFloat()
+            if (prepared) showTime(pendingSeek ?: positionNow())
             val media = kind == FileKind.VIDEO || kind == FileKind.AUDIO
             if (PlayerRules.hudAutoHides(media, video.isPlaying, presenting)) main.postDelayed(hideHud, HUD_MS)
         } else {
@@ -611,10 +687,16 @@ class PlayerActivity : GdActivity() {
             // Cerrada con Atrás o con Inicio: el turno termina ahí. Si solo se recrea, sigue.
             if (isFinishing && !leaving) JuntadaHub.get(this).demoLeft(stageId)
         }
-        decoder.shutdownNow()
+        // Lo que estaba en cola ya no hace falta. El PDF lo cierra el mismo hilo que lo dibuja: cerrarlo
+        // desde acá con una página a medio dibujar tira abajo el proceso, y con él el inicio.
+        imageJob++
+        decoder.execute {
+            ready = null
+            runCatching { pdf?.close() }
+            runCatching { pdfFd?.close() }
+        }
+        decoder.shutdown()
         main.removeCallbacksAndMessages(null)
-        runCatching { pdf?.close() }
-        runCatching { pdfFd?.close() }
         super.onDestroy()
     }
 

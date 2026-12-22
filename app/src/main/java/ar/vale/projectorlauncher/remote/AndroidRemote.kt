@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
@@ -19,6 +20,7 @@ import ar.vale.projectorlauncher.MediaTypes
 import ar.vale.projectorlauncher.Prefs
 import ar.vale.projectorlauncher.R
 import ar.vale.projectorlauncher.Zone
+import ar.vale.projectorlauncher.apps.AppLauncher
 import ar.vale.projectorlauncher.apps.Streaming
 import ar.vale.projectorlauncher.apps.StreamingLauncher
 import ar.vale.projectorlauncher.claude.ClaudeActivity
@@ -97,7 +99,7 @@ class AndroidRemote(private val context: Context) : RemoteDevice {
      * alcanza con eso; para el resto hace falta el permiso de accesibilidad.
      */
     private fun navigate(code: Int): RemoteDevice.Result {
-        if (GdActivity.current != null) {
+        if (ours()) {
             val sent = runCatching { instrumentation.sendKeyDownUpSync(code) }.isSuccess
             if (sent) return RemoteDevice.Result.OK
         }
@@ -119,15 +121,21 @@ class AndroidRemote(private val context: Context) : RemoteDevice {
             return RemoteDevice.Result.OK
         }
         val service = RemoteAccessibility.instance ?: return RemoteDevice.Result.NEEDS_ACCESSIBILITY
-        return if (service.setText(value)) RemoteDevice.Result.OK else RemoteDevice.Result.NO_FIELD
+        return if (service.setText(value, submit)) RemoteDevice.Result.OK else RemoteDevice.Result.NO_FIELD
     }
 
     override fun link(url: String): RemoteDevice.Result =
         start(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
-    /** Android no deja abrir pantallas desde segundo plano si hay otra app delante, salvo con accesibilidad. */
+    /** True si lo que está en la pared es nuestro, juegos incluidos: ahí las teclas llegan sin otro permiso. */
+    private fun ours(): Boolean = GdActivity.current != null || CarreraActivity.current != null
+
+    /**
+     * Desde Android 10 no se pueden abrir pantallas desde segundo plano si hay otra app delante,
+     * salvo con accesibilidad. En Android 9, como el Fika P8, se puede siempre.
+     */
     private fun start(intent: Intent): RemoteDevice.Result {
-        if (GdActivity.current == null && RemoteAccessibility.instance == null) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !ours() && RemoteAccessibility.instance == null) {
             return RemoteDevice.Result.NEEDS_ACCESSIBILITY
         }
         main.post { runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
@@ -262,10 +270,13 @@ class AndroidRemote(private val context: Context) : RemoteDevice {
 
     /** Un servicio que no está se busca en el proyector: la instalación la confirma una persona. */
     override fun open(pkg: String): RemoteDevice.Result {
-        val intent = AppRepository.launchIntent(context.packageManager, pkg)
+        val app = AppRepository.launchIntent(context, pkg)
+        val intent = app
             ?: Streaming.byPackage(pkg)?.let { StreamingLauncher.fetchIntent(context, it) }
             ?: return RemoteDevice.Result.NOT_INSTALLED
-        return start(intent)
+        val result = start(intent)
+        if (app != null && result == RemoteDevice.Result.OK) AppLauncher.opening(context, pkg)
+        return result
     }
 
     private companion object {
@@ -307,11 +318,23 @@ class RemotePage(private val context: Context) : StaticFiles {
     private fun game(path: String): HttpResponse? {
         if (!path.startsWith(GAME)) return null
         val file = CarreraFiles(context).open(path.substring(GAME.length)) ?: return null
-        return HttpResponse(200, file.type, bytes = file.bytes, cacheSeconds = if (file.fixed) CACHE_SECONDS else 0, policy = HttpResponse.GAME_POLICY)
+        return HttpResponse(
+            200, file.type,
+            bytes = file.bytes,
+            cacheSeconds = if (file.fixed) HttpResponse.FOREVER else 0,
+            policy = HttpResponse.GAME_POLICY,
+            gzip = gzip(path, file.bytes)
+        )
     }
 
-    private fun asset(name: String, type: String, cacheSeconds: Int) =
-        HttpResponse(200, type, bytes = context.assets.open(name).use { it.readBytes() }, cacheSeconds = cacheSeconds)
+    private fun asset(name: String, type: String, cacheSeconds: Int): HttpResponse {
+        val bytes = context.assets.open(name).use { it.readBytes() }
+        return HttpResponse(200, type, bytes = bytes, cacheSeconds = cacheSeconds, gzip = gzip(name, bytes))
+    }
+
+    /** Lo que viene en el APK no cambia mientras la app está abierta: se comprime una sola vez. */
+    private fun gzip(name: String, bytes: ByteArray): (() -> ByteArray)? =
+        if (Squeeze.worth(name, bytes.size)) ({ squeeze.of(name, bytes) }) else null
 
     private fun font(id: Int) = HttpResponse(
         200, "font/ttf",
@@ -320,6 +343,7 @@ class RemotePage(private val context: Context) : StaticFiles {
     )
 
     private companion object {
+        val squeeze = Squeeze()
         const val CACHE_SECONDS = 86400
         const val GAME = "/carrera/"
     }

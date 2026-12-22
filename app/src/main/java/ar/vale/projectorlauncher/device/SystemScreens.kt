@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import ar.vale.projectorlauncher.R
 
 /**
  * Pantallas del sistema, solo si existen. En estos proyectores es común que `ACTION_SETTINGS` no
@@ -12,6 +13,37 @@ import android.provider.Settings
  * por eso el volumen se maneja desde el sistema con AudioManager.
  */
 object SystemScreens {
+
+    /** Una pantalla del sistema que este equipo tiene. */
+    class Screen(val label: Int, val icon: Int, val intent: Intent, val subtitle: Int? = null)
+
+    @Volatile private var found: Pair<List<Screen>, List<Screen>>? = null
+
+    /**
+     * Las que van en Ajustes: antes del volumen y después. Averiguarlo son unas veinte consultas al
+     * sistema, y Ajustes las repetía con cada tecla. No cambian con el equipo prendido: se hace una
+     * vez, y [ar.vale.projectorlauncher.Installed.warm] la adelanta en segundo plano.
+     */
+    fun forSettings(c: Context): Pair<List<Screen>, List<Screen>> = found ?: run {
+        val first = listOfNotNull(
+            screen(R.string.set_wifi, R.drawable.ic_wifi, wifi(c)),
+            screen(R.string.set_bluetooth, R.drawable.ic_bluetooth, bluetooth(c))
+        )
+        val rest = listOfNotNull(
+            screen(R.string.set_display, R.drawable.ic_display, display(c)),
+            screen(R.string.set_date, R.drawable.ic_time, date(c)),
+            screen(R.string.set_language, R.drawable.ic_globe, language(c)),
+            screen(R.string.set_storage, R.drawable.ic_storage, storage(c)),
+            screen(R.string.set_apps, R.drawable.ic_apps, apps(c)),
+            screen(R.string.set_all, R.drawable.ic_system, all(c)),
+            screen(R.string.set_sys_about, R.drawable.ic_info, about(c)),
+            screen(R.string.set_sys_dev, R.drawable.ic_shield, developer(c), R.string.set_sys_dev_sub)
+        )
+        (first to rest).also { found = it }
+    }
+
+    private fun screen(label: Int, icon: Int, intent: Intent?, subtitle: Int? = null) =
+        intent?.let { Screen(label, icon, it, subtitle) }
 
     fun wifi(c: Context) = first(c, Intent(Settings.ACTION_WIFI_SETTINGS), tv("com.android.tv.settings.connectivity.NetworkActivity"), tv("com.android.tv.settings.uicustom.func.net.wireless.WifiActivity"))
     fun bluetooth(c: Context) = first(c, Intent(Settings.ACTION_BLUETOOTH_SETTINGS), tv("com.android.tv.settings.accessories.AddAccessoryActivity"))

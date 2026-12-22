@@ -11,7 +11,7 @@ entero con el control remoto, convierte la pared en una consola para jugar con a
 Claude adentro.
 
 <p align="center">
-  <img src="docs/media/carrera.gif" width="420" alt="La carrera: arriba la pared con la transmisión, abajo un celular manejando su auto">
+  <img src="docs/media/gran-premio.gif" width="420" alt="Gran Premio en la pared: un colectivo, una mudanza, un remís y una moto corriendo por la Puna, la Costanera, la Selva y el Fin del Mundo">
   <img src="docs/media/picadito.gif" width="420" alt="El picadito: arriba la cancha en la pared, abajo el celular con el trackpad y el botón de patear">
 </p>
 
@@ -41,7 +41,7 @@ está en [`ROADMAP.md`](ROADMAP.md).
 | Juntada | Todos se suman desde su celular con un código: seis juegos, una fila de presentaciones, trivia que escribe Claude, votaciones y las cuentas de la casa |
 | Pared | La hora en palabras, la hora grande o una retícula. Arranca sola si dejás de usarlo |
 | Celular | Tu celular como control, trackpad y teclado de cualquier app, sin instalar nada |
-| Ajustes | Lo del sistema que este equipo de verdad tiene, más tema, animaciones y temporizador |
+| Ajustes | Lo del sistema que este equipo de verdad tiene, más tema, animaciones, temporizador y una prueba de un minuto que dice qué tan fluidos andan los juegos |
 
 ## Lo que no vas a ver en otro proyector
 
@@ -70,14 +70,15 @@ está en [`ROADMAP.md`](ROADMAP.md).
 
 Cualquiera escanea el QR de la pared con el celular, pone su nombre y ya está jugando. No hay que
 bajar ninguna app ni crearse una cuenta: solo hace falta estar en el mismo wifi que el proyector.
-Juegan hasta ocho a la vez; en Horda, seis, y en Enjambre, cuatro.
+Juegan hasta ocho a la vez; en Enjambre, cuatro.
 
-<p align="center"><img src="docs/media/escanear.jpg" width="480" alt="Las salas de espera de la carrera y del picadito, con el QR para entrar"></p>
+<p align="center"><img src="docs/media/gran-premio.jpg" width="640" alt="Gran Premio: la sala con el QR, la vista desde el celular y el podio"></p>
 
-**La carrera.** La pared es como la transmisión de la tele, con cámaras que van cambiando y la tabla
-de posiciones. En el celular cada uno ve la carrera en 3D desde su auto y maneja inclinando el
-teléfono o con la palanca, con nitro, freno y derrape. Tiene rebufo, saltos, tres autos para elegir,
-autos automáticos para completar la grilla, campeonato con puntos y récords por pista.
+**Gran Premio.** Un remís, un colectivo, una mudanza y una moto por cuatro lugares de la Argentina, con
+un tren, llamas, un aguacero o un viento bárbaro en el medio. La pared es la transmisión de la tele, con
+cámaras que van a buscar la pelea más pareja; en el celular cada uno ve la carrera en 3D desde atrás de su
+auto y maneja con un pulgar, o girando el teléfono, y un solo botón. Está contado en
+[`docs/gran-premio.md`](docs/gran-premio.md).
 
 **El picadito.** Fútbol de arriba, al estilo HaxBall. El celular es un trackpad que nace donde
 apoyás el dedo, más un botón para patear. Los detalles están en [La juntada](#la-juntada).
@@ -86,15 +87,14 @@ apoyás el dedo, más un botón para patear. Los detalles están en [La juntada]
 datacenter, cada uno con su jefe. Cada héroe ataca solo; en el celular te movés, esquivás y elegís
 las mejoras.
 
-**Horda.** Disparos vistos de arriba, contra oleadas cada vez más grandes. Se juega en equipo o a
-duelo, en cuatro mapas, y entre oleadas cada uno elige una mejora.
+**Corte de luz.** Un edificio a oscuras, cinco pisos y un solo camino a la térmica: tu celular es la linterna,
+y las sombras avanzan solo donde nadie alumbra. También puede jugar alguien de sombra.
 
-**Gravedad.** Una carrera de un solo botón: tocás la pantalla y tu corredor cambia el piso por el
-techo. Son cuatro mapas, con tres vidas por ronda y poderes para complicar a los demás.
+**Patas para arriba.** Una carrera de un solo botón por un edificio donde cada toque da vuelta la gravedad,
+la tuya y la de los muebles del cuarto.
 
-**Noche de Kermés.** Seis puestos de feria: tiro a las latas, el martillo, autitos chocadores, pesca
-de patos, sillas musicales y la sortija. Cada uno arma su muñeco, apuesta en secreto y junta fichas
-hasta el podio. Está contada entera en [`docs/kermes.md`](docs/kermes.md).
+**Noche de Kermés.** Diez puestos de feria y cuatro juegos relámpago. Cada uno arma su muñeco, apuesta en
+secreto y junta fichas hasta el podio. Está contada entera en [`docs/kermes.md`](docs/kermes.md).
 
 El launcher guarda las últimas 200 partidas en «Historial y récords», y cada uno se lleva la imagen
 del podio en su celular.
@@ -231,7 +231,7 @@ juegos, además, Node 22.18 o más nuevo.
 
 ```sh
 ./gradlew assembleDebug        # el APK queda en app/build/outputs/apk/debug/
-./gradlew testDebugUnitTest    # 493 tests de contrato
+./gradlew testDebugUnitTest    # 521 tests de contrato
 ./gradlew lintDebug            # los errores frenan la compilación
 
 cd game
@@ -323,10 +323,9 @@ arreglar un texto. Lo que queda por hacer está en [`ROADMAP.md`](ROADMAP.md) y 
 ## Licencia
 
 [MIT](LICENSE): podés usarlo, cambiarlo y redistribuirlo, también en un producto, siempre que quede
-el aviso de copyright. Las tipografías (OFL), los modelos 3D y los sonidos (CC BY 4.0, CC BY 3.0 y
-CC0) tienen su propia licencia, y las marcas que aparecen en los juegos son de sus dueños. El resumen
-está en [`NOTICE`](NOTICE) y el detalle en [`game/CREDITS.md`](game/CREDITS.md) y en
-`app/src/main/assets/licenses/`.
+el aviso de copyright. Las tipografías (OFL) y los logos de terceros tienen su propia licencia, y las
+marcas que aparecen en los juegos son de sus dueños. El resumen está en [`NOTICE`](NOTICE) y el detalle
+en [`game/CREDITS.md`](game/CREDITS.md) y en `app/src/main/assets/licenses/`.
 
 ## In English
 

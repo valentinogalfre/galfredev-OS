@@ -9,15 +9,8 @@ import ar.vale.projectorlauncher.remote.RemoteDevice
 import ar.vale.projectorlauncher.remote.RemoteGuard
 import ar.vale.projectorlauncher.remote.RemoteServer
 import ar.vale.projectorlauncher.remote.Router
+import ar.vale.projectorlauncher.remote.Squeeze
 import ar.vale.projectorlauncher.remote.Uploads
-import org.json.JSONObject
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
-import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -27,6 +20,14 @@ import java.net.Socket
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
 
 internal class FakeDevice : RemoteDevice {
     val calls = ArrayList<String>()
@@ -184,6 +185,14 @@ class RemoteSecurityTest {
         assertTrue(text.contains("X-Frame-Options: DENY"))
         assertTrue(text.contains("frame-ancestors 'none'"))
         assertTrue(text.contains("Cache-Control: no-store"))
+    }
+
+    @Test
+    fun `contrato - un juego se puede mostrar adentro de otra pagina solo en la pared`() {
+        assertTrue(HttpResponse.GAME_POLICY.contains("frame-ancestors 'none'"))
+        assertTrue(HttpResponse.WALL_POLICY.contains("frame-ancestors 'self'"))
+        // En todo lo demás son la misma política.
+        assertEquals(HttpResponse.GAME_POLICY.substringBefore("frame-ancestors"), HttpResponse.WALL_POLICY.substringBefore("frame-ancestors"))
     }
 
     @Test
@@ -767,5 +776,46 @@ class RemoteSecurityTest {
             held.forEach { runCatching { it.close() } }
             server.stop()
         }
+    }
+
+    @Test
+    fun `contrato - un archivo del juego sale comprimido solo para quien lo entiende`() {
+        val code = "const a = 1;\n".repeat(400).toByteArray()
+        var packs = 0
+        val squeeze = Squeeze()
+        val answer = HttpResponse(
+            200, "text/javascript", bytes = code, cacheSeconds = HttpResponse.FOREVER,
+            gzip = { packs++; squeeze.of("motor.js", code) }
+        )
+        fun raw(packed: Boolean) = java.io.ByteArrayOutputStream().also { answer.write(it, packed) }.toByteArray()
+        fun body(all: ByteArray): ByteArray {
+            val head = String(all, Charsets.ISO_8859_1).indexOf("\r\n\r\n") + 4
+            return all.copyOfRange(head, all.size)
+        }
+        val plain = raw(false)
+        assertFalse(String(plain, Charsets.ISO_8859_1).contains("Content-Encoding"))
+        assertTrue(body(plain).contentEquals(code))
+        assertEquals(0, packs)
+        val small = raw(true)
+        val head = String(small, Charsets.ISO_8859_1)
+        assertTrue(head.contains("Content-Encoding: gzip"))
+        assertTrue(head.contains("Content-Length: ${body(small).size}\r\n"))
+        assertTrue(head.contains("max-age=31536000, immutable"))
+        assertTrue(body(small).size < code.size / 4)
+        assertTrue(java.util.zip.GZIPInputStream(ByteArrayInputStream(body(small))).readBytes().contentEquals(code))
+    }
+
+    @Test
+    fun `contrato - lo comprimido que se guarda tiene un tope, y no se comprime lo que ya viene comprimido`() {
+        val random = java.util.Random(1)
+        val squeeze = Squeeze(limit = 5_000)
+        val files = (1..6).map { ByteArray(2_000).also(random::nextBytes) }
+        files.forEachIndexed { i, bytes -> squeeze.of("$i.js", bytes) }
+        // El primero ya no está guardado: se vuelve a comprimir y da lo mismo.
+        assertTrue(java.util.zip.GZIPInputStream(ByteArrayInputStream(squeeze.of("0.js", files[0]))).readBytes().contentEquals(files[0]))
+        assertTrue(Squeeze.worth("assets/three.js", 700_000))
+        assertFalse(Squeeze.worth("assets/foto.jpg", 700_000))
+        assertFalse(Squeeze.worth("assets/kermes.ogg", 1_900_000))
+        assertFalse(Squeeze.worth("assets/chico.js", 200))
     }
 }

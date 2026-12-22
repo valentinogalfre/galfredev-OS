@@ -157,7 +157,7 @@ En el Fika P8 andan Netflix y YouTube. Netflix viene en su versión de celular. 
 Max y Disney+ no andan con lo que trae de fábrica: piden actualizarse y no dejan, o no abren.
 
 Cine muestra los servicios que están instalados. Los demás están en «Más servicios», separados
-en gratis y con suscripción. Pluto TV, Mercado Play, ViX, Plex y Canela.TV son gratis, con
+en gratis y con suscripción. Pluto TV, Mercado Play, ViX, Plex, Canela.TV y Twitch son gratis, con
 publicidad, y son los que más chances tienen de andar, porque no suelen exigir un equipo
 certificado. En el Fika P8 todavía no los probamos.
 

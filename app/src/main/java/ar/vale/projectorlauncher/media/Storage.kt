@@ -103,7 +103,7 @@ object Storage {
             if (!apkOnly || kind == FileKind.DIR || kind == FileKind.APK) items.add(FileItem(file, kind))
         }
         return items.sortedWith(
-            compareByDescending<FileItem> { it.kind == FileKind.DIR }.thenBy { it.name.lowercase() }
+            compareByDescending<FileItem> { it.kind == FileKind.DIR }.thenBy(BY_NAME) { it.name }
         )
     }
 
@@ -111,7 +111,34 @@ object Storage {
     fun siblings(file: File, kind: FileKind): List<File> =
         file.parentFile?.listFiles()
             ?.filter { !it.isHidden && MediaTypes.kindOf(it) == kind }
-            ?.sortedBy { it.name.lowercase() }
+            ?.sortedWith(compareBy(BY_NAME) { it.name })
             ?: listOf(file)
 
+    /**
+     * Como cuenta una persona: el capítulo 2 va antes que el 10. Es el orden de las carpetas y también
+     * el de lo que se reproduce después de cada archivo.
+     */
+    val BY_NAME: Comparator<String> = Comparator { a, b ->
+        var i = 0
+        var j = 0
+        while (i < a.length && j < b.length) {
+            if (a[i].isDigit() && b[j].isDigit()) {
+                val x = a.substring(i).takeWhile { it.isDigit() }
+                val y = b.substring(j).takeWhile { it.isDigit() }
+                val m = x.trimStart('0')
+                val n = y.trimStart('0')
+                val order = if (m.length != n.length) m.length - n.length else m.compareTo(n)
+                if (order != 0) return@Comparator order
+                i += x.length
+                j += y.length
+            } else {
+                val order = a[i].lowercaseChar().compareTo(b[j].lowercaseChar())
+                if (order != 0) return@Comparator order
+                i++
+                j++
+            }
+        }
+        val rest = (a.length - i) - (b.length - j)
+        if (rest != 0) rest else a.compareTo(b)
+    }
 }

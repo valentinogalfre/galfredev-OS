@@ -420,7 +420,7 @@ class FocusTape(context: Context) : View(context) {
     }
 
     private companion object {
-        const val COVER_MS = 280L
+        const val COVER_MS = 200L
         const val UNCOVER_MS = 340L
         const val LEAD = 34f     // el borde que encabeza el movimiento
         const val TRAIL = 19f    // el que lo sigue: la diferencia estira la cinta al viajar

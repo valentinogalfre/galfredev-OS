@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import ar.vale.projectorlauncher.device.Casting
 import ar.vale.projectorlauncher.device.Functions
+import ar.vale.projectorlauncher.device.SystemScreens
+import ar.vale.projectorlauncher.store.Downloader
 
 /**
  * Lo que se le pregunta al sistema sobre las apps instaladas, una sola vez hasta que cambie algo.
@@ -71,6 +73,8 @@ object Installed {
             packages(app)
             functions(app)
             receivers(app)
+            SystemScreens.forSettings(app)
+            Downloader.clean(app)
         }, "gd-installed").start()
     }
 

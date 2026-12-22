@@ -4,16 +4,15 @@ import android.os.Bundle
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import ar.vale.projectorlauncher.ApkInstaller
-import ar.vale.projectorlauncher.Prefs
 import ar.vale.projectorlauncher.R
 import ar.vale.projectorlauncher.device.SystemScreens
+import ar.vale.projectorlauncher.store.InstallFlow
 import ar.vale.projectorlauncher.store.Release
+import ar.vale.projectorlauncher.store.StoreDetailActivity
 import ar.vale.projectorlauncher.store.StoreFailure
 import ar.vale.projectorlauncher.ui.Device
 import ar.vale.projectorlauncher.ui.GdActivity
 import ar.vale.projectorlauncher.ui.LineProgress
-import ar.vale.projectorlauncher.ui.Notice
 
 /**
  * Actualizar galfredev OS desde el control remoto: mira que haya red, consulta la última versión
@@ -27,8 +26,8 @@ class UpdateActivity : GdActivity() {
     private lateinit var actions: LinearLayout
     private var release: Release? = null
     private var phase = UpdatePlan.Phase.CHECKING
-    private var working = false
-    @Volatile private var cancelled = false
+    private var lookupError = R.string.store_no_network
+    private lateinit var flow: InstallFlow
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,23 +41,33 @@ class UpdateActivity : GdActivity() {
         findViewById<TextView>(R.id.detail_lead).text = getString(R.string.update_lead, SelfUpdate.installedVersion(this))
         findViewById<TextView>(R.id.detail_body).text = getString(R.string.update_body)
         findViewById<TextView>(R.id.detail_caveat).visibility = View.GONE
+        flow = InstallFlow(
+            activity = this,
+            line = line,
+            fetch = { progress, cancelled -> SelfUpdate.download(applicationContext, release!!, progress, cancelled) },
+            changed = { installing ->
+                render()
+                // Si se cancela el instalador, el botón vuelve a estar para probar de nuevo.
+                if (installing) status.text = getString(R.string.update_installing)
+            },
+            message = ::message
+        )
         lookup()
     }
 
     override fun onResume() {
         super.onResume()
         // Al volver de los ajustes de wifi se consulta de nuevo, sin pedirle a nadie que reintente.
-        if (::actions.isInitialized && !working) {
-            if (phase != UpdatePlan.Phase.CHECKING && release == null && Device.isOnline(this)) lookup() else render()
-        }
+        if (!flow.working && phase != UpdatePlan.Phase.CHECKING && release == null && Device.isOnline(this)) lookup() else render()
+        flow.resumed()
     }
 
     override fun onDestroy() {
-        cancelled = true
+        flow.cancel()
         super.onDestroy()
     }
 
-    private fun lookup() {
+    private fun lookup(force: Boolean = false) {
         if (!Device.isOnline(this)) {
             phase = UpdatePlan.Phase.FAILED
             render()
@@ -67,16 +76,15 @@ class UpdateActivity : GdActivity() {
         phase = UpdatePlan.Phase.CHECKING
         render()
         Thread {
-            val result = runCatching { SelfUpdate.latest(applicationContext) }
+            val result = runCatching { SelfUpdate.latest(applicationContext, force) }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 release = result.getOrNull()
                 phase = if (release != null) UpdatePlan.Phase.DONE else UpdatePlan.Phase.FAILED
-                release?.version?.let { version ->
-                    Prefs(this).apply {
-                        updateCheckedAt = System.currentTimeMillis()
-                        updateLatest = version
-                    }
+                lookupError = StoreDetailActivity.lookupMessage(result.exceptionOrNull())
+                release?.version?.let {
+                    prefs.updateCheckedAt = System.currentTimeMillis()
+                    prefs.updateLatest = it
                 }
                 render()
             }
@@ -84,12 +92,17 @@ class UpdateActivity : GdActivity() {
     }
 
     private fun render() {
+        if (flow.working) {
+            actions.removeAllViews()
+            status.text = getString(R.string.store_downloading, release?.version)
+            return
+        }
         val installed = SelfUpdate.installedVersion(this)
         val plan = UpdatePlan.plan(Device.isOnline(this), installed, phase, release)
         status.text = when (plan.status) {
             UpdatePlan.Status.OFFLINE -> getString(R.string.update_offline)
             UpdatePlan.Status.CHECKING -> getString(R.string.store_checking)
-            UpdatePlan.Status.FAILED -> getString(R.string.store_no_network)
+            UpdatePlan.Status.FAILED -> getString(lookupError)
             UpdatePlan.Status.UP_TO_DATE -> getString(R.string.update_up_to_date, installed)
             UpdatePlan.Status.AVAILABLE -> getString(R.string.store_versions, installed, release?.version)
         }
@@ -97,8 +110,8 @@ class UpdateActivity : GdActivity() {
         actions.removeAllViews()
         plan.actions.forEach { act ->
             when (act) {
-                UpdatePlan.Action.UPDATE -> action(getString(R.string.update_now, release?.version)) { install() }
-                UpdatePlan.Action.RETRY -> action(getString(R.string.update_check_again)) { lookup() }
+                UpdatePlan.Action.UPDATE -> action(getString(R.string.update_now, release?.version)) { flow.start() }
+                UpdatePlan.Action.RETRY -> action(getString(R.string.update_check_again)) { lookup(force = true) }
                 UpdatePlan.Action.WIFI -> SystemScreens.wifi(this)?.let { wifi ->
                     action(getString(R.string.set_wifi)) { openExternal(wifi, getString(R.string.set_wifi)) }
                 }
@@ -114,38 +127,6 @@ class UpdateActivity : GdActivity() {
         actions.addView(view)
     }
 
-    private fun install() {
-        val target = release ?: return
-        if (working) return
-        working = true
-        actions.removeAllViews()
-        line.value = 0f
-        line.visibility = View.VISIBLE
-        status.text = getString(R.string.store_downloading, target.version)
-        Thread {
-            val result = runCatching { SelfUpdate.download(applicationContext, target, ::onProgress) { cancelled } }
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                working = false
-                line.visibility = View.INVISIBLE
-                result.onSuccess { ApkInstaller.install(this, it) }
-                    .onFailure { Notice.show(this, message(it), Notice.Kind.ERROR) }
-                render()
-                // Si se cancela el instalador, el botón vuelve a estar para probar de nuevo.
-                if (result.isSuccess) status.text = getString(R.string.update_installing)
-            }
-        }.start()
-    }
-
-    private var lastShown = 0L
-
-    private fun onProgress(value: Float?) {
-        val now = System.currentTimeMillis()
-        if (now - lastShown < PROGRESS_MS) return
-        lastShown = now
-        runOnUiThread { if (value != null) line.value = value }
-    }
-
     private fun message(error: Throwable): String = getString(
         when ((error as? StoreFailure)?.reason) {
             StoreFailure.Reason.NO_SPACE -> R.string.store_err_space
@@ -158,8 +139,4 @@ class UpdateActivity : GdActivity() {
             else -> R.string.store_err_network
         }
     )
-
-    companion object {
-        private const val PROGRESS_MS = 120L
-    }
 }

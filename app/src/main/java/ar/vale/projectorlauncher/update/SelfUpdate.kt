@@ -2,13 +2,14 @@ package ar.vale.projectorlauncher.update
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import ar.vale.projectorlauncher.Prefs
 import ar.vale.projectorlauncher.R
 import ar.vale.projectorlauncher.store.CatalogApp
 import ar.vale.projectorlauncher.store.Downloader
 import ar.vale.projectorlauncher.store.Net
 import ar.vale.projectorlauncher.store.Release
-import ar.vale.projectorlauncher.store.Resolver
+import ar.vale.projectorlauncher.store.Releases
 import ar.vale.projectorlauncher.ui.Device
 
 /**
@@ -46,8 +47,8 @@ object SelfUpdate {
     )
 
     /** Consulta GitHub. Bloquea: va siempre en otro hilo. */
-    fun latest(context: Context): Release =
-        Resolver.resolve(asApp(context), Build.SUPPORTED_ABIS.toList(), Net)
+    fun latest(context: Context, force: Boolean = false): Release =
+        Releases.latest(asApp(context), Build.SUPPORTED_ABIS.toList(), Net, SystemClock.elapsedRealtime(), force)
 
     /**
      * La consulta automática del inicio: como mucho cada seis horas y solo con red. Si GitHub no

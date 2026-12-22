@@ -2,7 +2,7 @@
  * Lo que queda guardado en el proyector entre noche y noche: el perfil de cada uno, por nombre,
  * y cuántas noches lleva la kermés (de ahí sale el capítulo de la historia).
  */
-import { COSMETICS, chapterAt, emptyStats, type Look, type Stats, type Unlock } from './protocol.ts';
+import { COSMETICS, chapterAt, emptyStats, type GameId, type Look, type Stats, type Unlock } from './protocol.ts';
 
 export interface Profile { stats: Stats; look?: Partial<Look> }
 export interface Saved { nights: number; profiles: Record<string, Profile> }
@@ -19,7 +19,7 @@ export function load(store: Store): Saved {
     const raw = JSON.parse(store.getItem(KEY) || '{}') as Partial<Saved>;
     const profiles: Record<string, Profile> = {};
     for (const [k, p] of Object.entries(raw.profiles || {})) {
-      if (p && typeof p === 'object') profiles[k] = { stats: { ...emptyStats(), ...(p.stats || {}), wins: { ...((p.stats || {}).wins || {}) } }, look: p.look };
+      if (p && typeof p === 'object') profiles[k] = { stats: { ...emptyStats(), ...(p.stats || {}), wins: { ...((p.stats || {}).wins || {}) }, plays: { ...((p.stats || {}).plays || {}) } }, look: p.look };
     }
     return { nights: Math.max(0, Number(raw.nights) || 0), profiles };
   } catch {
@@ -39,12 +39,16 @@ export function profileOf(saved: Saved, name: string): Profile {
 }
 
 export function add(a: Stats, b: Stats): Stats {
-  const wins = { ...a.wins };
-  for (const [g, n] of Object.entries(b.wins)) wins[g as keyof Stats['wins']] = (wins[g as keyof Stats['wins']] || 0) + (n || 0);
+  const join = (x: Stats['wins'], y: Stats['wins']): Stats['wins'] => {
+    const out = { ...x };
+    for (const g of Object.keys(y) as GameId[]) out[g] = (out[g] || 0) + (y[g] || 0);
+    return out;
+  };
   return {
     noches: a.noches + b.noches, ganadas: a.ganadas + b.ganadas, fichas: a.fichas + b.fichas, puestos: a.puestos + b.puestos,
     robos: a.robos + b.robos, robado: a.robado + b.robado, apuestas: a.apuestas + b.apuestas,
-    campanas: a.campanas + b.campanas, doradas: a.doradas + b.doradas, sortijas: a.sortijas + b.sortijas, wins,
+    campanas: a.campanas + b.campanas, doradas: a.doradas + b.doradas, sortijas: a.sortijas + b.sortijas, sapos: a.sapos + b.sapos,
+    wins: join(a.wins, b.wins), plays: join(a.plays, b.plays),
   };
 }
 

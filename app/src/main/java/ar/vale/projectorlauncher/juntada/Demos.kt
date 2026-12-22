@@ -383,7 +383,11 @@ class Demos(private val now: () -> Long) {
                 entry.media = media
                 entry.size = e.optLong("size")
             }
-            if (e.optBoolean("done")) entry.state = State.DONE
+            if (e.optBoolean("done")) {
+                entry.state = State.DONE
+                // Terminó en otro encendido: con el reloj recién arrancado, un cero parecería de recién.
+                entry.endedAt = now() - CLAP_MS - 1
+            }
             readCounts(e.optJSONObject("stars"), people, 1..MAX_STARS, entry.stars)
             readCounts(e.optJSONObject("claps"), people, 1..CLAP_CAP, entry.claps)
             entries.add(entry)

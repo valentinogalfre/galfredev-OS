@@ -74,7 +74,10 @@ class RemoteServer(
             val client = try {
                 server.accept()
             } catch (e: IOException) {
-                return
+                if (server.isClosed) return
+                // Falló una conexión, o el sistema se quedó un momento sin lugar para otra: el servidor sigue.
+                runCatching { Thread.sleep(ACCEPT_RETRY_MS) }
+                continue
             }
             val address = client.inetAddress?.hostAddress.orEmpty()
             if (perAddress.merge(address, 1) { a, b -> a + b } ?: 0 > MAX_PER_ADDRESS) {
@@ -122,8 +125,10 @@ class RemoteServer(
                 runCatching {
                     it.soTimeout = READ_TIMEOUT_MS
                     val input = BufferedInputStream(it.getInputStream())
+                    var packed = false
                     val response = try {
                         val request = HttpParser.parse(input, address, secure) ?: return
+                        packed = request.header("accept-encoding").orEmpty().contains("gzip", ignoreCase = true)
                         val handler = router.socket(request)
                         if (handler != null) {
                             stayOpen(it, input, request, handler, address)
@@ -135,7 +140,7 @@ class RemoteServer(
                         HttpResponse.error(e.status, e.message ?: "error")
                     }
                     deadlines[client] = now() + replyMs
-                    BufferedOutputStream(it.getOutputStream()).use(response::write)
+                    BufferedOutputStream(it.getOutputStream()).use { out -> response.write(out, packed) }
                 }
             }
         } finally {
@@ -160,7 +165,12 @@ class RemoteServer(
             deadlines[client] = Long.MAX_VALUE
             client.soTimeout = socketIdleMs
             client.tcpNoDelay = true
-            handler.serve(WebSocket(input, output), address)
+            val channel = WebSocket(input, output)
+            try {
+                handler.serve(channel, address)
+            } finally {
+                channel.finish()
+            }
         } finally {
             openSockets.decrementAndGet()
         }
@@ -183,6 +193,7 @@ class RemoteServer(
         private const val REQUEST_MS = 10_000L
         private const val REPLY_MS = 30_000L
         private const val REAP_MS = 1_000L
+        private const val ACCEPT_RETRY_MS = 100L
         /** La pared y ocho volantes, con margen. No le sacan lugar a los pedidos comunes del dueño. */
         private const val MAX_SOCKETS = 12
         private const val SOCKET_IDLE_MS = 12_000

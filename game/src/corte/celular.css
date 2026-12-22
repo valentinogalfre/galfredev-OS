@@ -1,0 +1,83 @@
+/* La pantalla es la lente: crema como una lámpara de verdad, más tenue cuando baja la pila y negra si está apagada. */
+.co-mando { position: absolute; inset: 0; overflow: hidden; background: #0a0614; color: #1c1030; --luz: 1; }
+.co-mando::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 42%, #ffffff 0, #fff4d2 34%, #ffdf96 78%, #f3c463 100%); opacity: var(--luz); transition: opacity .18s; }
+.co-zona { position: absolute; top: 0; bottom: 0; touch-action: none; }
+.co-camina { left: 0; width: 46%; }
+.co-apunta { right: 0; width: 54%; }
+.gm-zurdo .co-camina { left: auto; right: 0; }
+.gm-zurdo .co-apunta { right: auto; left: 0; }
+.co-zona span { position: absolute; left: 50%; top: 56%; transform: translate(-50%, 78px); font: 700 14px/1 var(--titulo); opacity: .62; }
+.co-mando .gm-aro { background: rgba(28, 16, 48, .1); border-color: rgba(28, 16, 48, .34); }
+.co-mando .gm-aro i { background: #1c1030; }
+.co-tira { position: absolute; left: max(18px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 18px; pointer-events: none; }
+.co-vidas { display: flex; gap: 6px; }
+.co-vidas i { width: 24px; height: 22px; background: #1c1030; opacity: .16; clip-path: path('M12 21C-4 10 1 0 7 0c3 0 5 3 5 4 0-1 2-4 5-4 6 0 11 10-5 21z'); }
+.co-vidas .on { background: #e8413c; opacity: 1; }
+.co-pila { width: 92px; height: 22px; border-radius: 6px; background: rgba(28, 16, 48, .2); padding: 4px; }
+.co-pila i { display: block; height: 100%; border-radius: 3px; background: #1c1030; transform: scaleX(var(--pila)); transform-origin: 0 50%; }
+.co-lleva { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); font: 800 19px/1.1 var(--titulo); white-space: nowrap; pointer-events: none; }
+.co-lleva:not(:empty) { background: #1c1030; color: #ffd23f; padding: 10px 16px; border-radius: 12px; }
+.co-flash, .co-usa { position: absolute; border: 0; border-radius: 50%; display: grid; place-items: center; place-content: center; touch-action: none; font: 800 19px/1 var(--titulo); }
+.co-flash { right: max(20px, env(safe-area-inset-right)); bottom: 20px; width: 104px; height: 104px; background: #1c1030; color: #fff8e0; }
+.co-usa { right: calc(max(20px, env(safe-area-inset-right)) + 9px); bottom: 142px; width: 86px; height: 86px; background: rgba(28, 16, 48, .16); color: #1c1030; font-size: 13px; }
+.co-usa b { opacity: .6; }
+.co-usa.co-hay { background: #e8413c; color: #fff; }
+.co-usa.co-hay b { opacity: 1; }
+.co-usa svg { width: 34px; height: 34px; fill: currentColor; margin-bottom: 2px; }
+.co-usa svg .n { fill: #e8413c; }
+.gm-zurdo .co-flash { right: auto; left: max(20px, env(safe-area-inset-left)); }
+.gm-zurdo .co-usa { right: auto; left: calc(max(20px, env(safe-area-inset-left)) + 9px); }
+.gm-zurdo .co-tira { left: auto; right: max(18px, env(safe-area-inset-right)); }
+.co-flash.co-espera { opacity: .45; }
+.co-flash.gm-on, .co-usa.gm-on { transform: scale(.93); }
+.co-ayuda { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); font: 500 13px/1 var(--texto); opacity: .62; white-space: nowrap; pointer-events: none; }
+.co-mando ~ .ce-menu { color: #1c1030; }
+
+/* Apagada: lo que hay que leer pasa a claro. */
+.co-apagada, .co-suelo { color: #fff4d2; }
+.co-apagada::before, .co-suelo::before { opacity: 0; }
+.co-apagada .gm-aro { background: rgba(255, 244, 210, .06); border-color: rgba(255, 244, 210, .3); }
+.co-apagada .gm-aro i { background: #fff4d2; }
+.co-apagada .co-pila { background: rgba(255, 244, 210, .18); }
+.co-apagada .co-pila i { background: #fff4d2; }
+.co-apagada .co-vidas i:not(.on) { background: #fff4d2; }
+.co-apagada .co-flash { background: #fff4d2; color: #1c1030; }
+.co-apagada .co-usa:not(.co-hay) { background: rgba(255, 244, 210, .14); color: #fff4d2; }
+.co-apagada ~ .ce-menu, .co-suelo ~ .ce-menu, .co-soy ~ .ce-menu { color: #fff; }
+
+.co-foto::after { content: ''; position: absolute; inset: 0; z-index: 7; background: #fff; pointer-events: none; animation: co-foto .5s forwards; }
+@keyframes co-foto { from { opacity: 1; } to { opacity: 0; } }
+.co-susto { animation: co-tiembla .4s; }
+.co-susto::before { background: #e8202a; opacity: 1; transition: none; }
+@keyframes co-tiembla { 20% { transform: translate(-9px, 5px); } 40% { transform: translate(8px, -6px); } 60% { transform: translate(-6px, -4px); } 80% { transform: translate(5px, 3px); } }
+.co-luces::before { opacity: 1; background: #ffffff; }
+.co-viaja .co-zona, .co-viaja .co-flash, .co-viaja .co-usa { opacity: .4; }
+
+.co-piola { display: none; position: absolute; z-index: 3; right: 0; top: 0; bottom: 0; width: 54%; background: #ffb52e; color: #1c1030; text-align: center; }
+.gm-zurdo .co-piola { right: auto; left: 0; }
+.co-cuerda .co-piola { display: block; }
+.co-piola p { position: absolute; left: 0; right: 0; bottom: 18px; font: 800 24px/1 var(--titulo); }
+.co-hilo { position: absolute; inset: 0 0 50px; touch-action: none; }
+.co-hilo i { position: absolute; left: 50%; top: 34px; width: 132px; height: 52px; margin-left: -66px; border-radius: 26px; background: #e8413c; }
+.co-hilo i::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 8px; height: 260px; margin-left: -4px; background: #1c1030; }
+
+.co-caido { display: none; position: absolute; inset: 0; z-index: 4; background: #0a0614; color: #fff4d2; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 0 24px; }
+.co-suelo .co-caido { display: grid; }
+.co-caido h2 { font: 800 38px/1 var(--titulo); }
+.co-caido p { font-size: 18px; line-height: 1.4; max-width: 24em; }
+.co-vuelve { width: 260px; height: 16px; border-radius: 8px; background: rgba(255, 244, 210, .18); overflow: hidden; }
+.co-vuelve i { display: block; height: 100%; background: #ffd23f; transform: scaleX(0); transform-origin: 0 50%; }
+
+/* Quien hace de sombra: el celular le muestra el piso entero. */
+.co-mapa { display: none; position: absolute; left: 50%; top: 0; height: 100%; width: auto; max-width: 100%; object-fit: contain; transform: translateX(-50%); pointer-events: none; opacity: .85; }
+.co-soy { color: #fff; background: #0a0614; }
+.co-soy::before { opacity: 0; }
+.co-soy .co-mapa { display: block; }
+.co-soy .co-tira, .co-soy .co-usa, .co-soy .co-ayuda, .co-soy .co-zona span { display: none; }
+.co-soy .co-flash { background: #ff3b3b; color: #fff; }
+.co-soy .gm-aro { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .4); }
+.co-soy .gm-aro i { background: #ff3b3b; }
+.co-soy .co-apunta .gm-aro { display: none; }
+.co-premio { font-size: 18px; line-height: 1.4; }
+.co-premio b { display: block; font: 800 28px/1.1 var(--titulo); color: #ffd23f; margin-bottom: 6px; }
+.ce-nota { font-size: 16px; }

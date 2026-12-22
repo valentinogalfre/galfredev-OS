@@ -11,7 +11,7 @@ object DetailPlan {
 
     enum class Status { NEEDS_ANDROID, CHECKING, NO_NETWORK, VERSIONS, VERSION, READY }
 
-    enum class Action { OPEN, UPDATE, UNINSTALL, INSTALL, RETRY }
+    enum class Action { OPEN, UPDATE, AGAIN, UNINSTALL, INSTALL, RETRY }
 
     class Plan(val status: Status, val actions: List<Action>)
 
@@ -27,7 +27,13 @@ object DetailPlan {
         val checking = phase == Phase.CHECKING
         val hasUpdate = installed != null && latest?.version != null && Versions.isNewer(latest.version, installed)
         val actions = when {
-            installed != null -> listOfNotNull(Action.OPEN, Action.UPDATE.takeIf { hasUpdate }, Action.UNINSTALL)
+            installed != null -> listOfNotNull(
+                Action.OPEN,
+                Action.UPDATE.takeIf { hasUpdate },
+                // Hay fuentes que no dicen qué versión publican: sin esto, esas apps no se actualizaban nunca.
+                Action.AGAIN.takeIf { latest != null && latest.version == null && sdk >= minSdk },
+                Action.UNINSTALL
+            )
             latest != null && sdk >= minSdk -> listOf(Action.INSTALL)
             // Todavía no respondió: no es un error, así que no hay nada que reintentar.
             checking -> emptyList()

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
+import android.view.KeyEvent
 import android.view.View
 import android.widget.ListView
 import android.widget.TextView
@@ -14,6 +15,7 @@ import ar.vale.projectorlauncher.FileKind
 import ar.vale.projectorlauncher.MediaTypes
 import ar.vale.projectorlauncher.Prefs
 import ar.vale.projectorlauncher.R
+import ar.vale.projectorlauncher.apps.AppLauncher
 import ar.vale.projectorlauncher.apps.Streaming
 import ar.vale.projectorlauncher.apps.StreamingLauncher
 import ar.vale.projectorlauncher.device.Casting
@@ -22,7 +24,6 @@ import ar.vale.projectorlauncher.ui.GdActivity
 import ar.vale.projectorlauncher.ui.Notice
 import ar.vale.projectorlauncher.ui.Row
 import ar.vale.projectorlauncher.ui.RowAdapter
-import ar.vale.projectorlauncher.ui.Sheet
 import ar.vale.projectorlauncher.ui.bindRows
 import ar.vale.projectorlauncher.ui.selectFirst
 import java.io.File
@@ -67,6 +68,7 @@ class CineActivity : GdActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+        AppLauncher.returned(this)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -125,11 +127,9 @@ class CineActivity : GdActivity() {
             service.free -> getString(R.string.streaming_free)
             else -> null
         }
-        val toggle = Sheet.Option(getString(if (hidden) R.string.streaming_show else R.string.streaming_hide), R.drawable.ic_display) {
-            prefs.hiddenServices = if (hidden) prefs.hiddenServices - service.name else prefs.hiddenServices + service.name
-            refresh()
+        val options = {
+            StreamingLauncher.options(this, service, if (installed) listOf(StreamingLauncher.hide(this, service, ::refresh)) else emptyList())
         }
-        val options = { StreamingLauncher.options(this, service, if (installed) listOf(toggle) else emptyList()) }
         return Row(service.name, value = value, icon = R.drawable.ic_play, longAction = options) {
             if (manage) options() else StreamingLauncher.open(this, service)
         }
@@ -181,6 +181,7 @@ class CineActivity : GdActivity() {
     }
 
     private fun showRoots() {
+        stopReading()
         dir = null
         more = false
         setHead(title())
@@ -234,17 +235,50 @@ class CineActivity : GdActivity() {
         place()
     }
 
+    /** Cuál fue la última carpeta que se pidió: lo que llegue de una anterior ya no se muestra. */
+    private var listing = 0
+
+    /** Mientras se lee una carpeta, la lista que se ve es la de antes: elegir en ella abriría otra cosa. */
+    private var reading = false
+    private val slow = Runnable {
+        adapter.submit(emptyList())
+        setNote(getString(R.string.files_reading))
+    }
+
+    /** Se lee en otro hilo: un pendrive lento, o uno que falla, puede tardar segundos en contestar. */
     private fun showDir(target: File) {
         dir = target
+        val at = keep
+        keep = null
+        val job = ++listing
+        reading = true
+        list.removeCallbacks(slow)
+        list.postDelayed(slow, SLOW_MS)
         // Lo recibido va primero: vive dentro de la memoria interna y si no se lo confundiría con una carpeta más.
         val inbox = FileItem(Storage.inbox(this), FileKind.DIR, getString(R.string.cine_inbox))
         val place = Storage.place(target, listOf(inbox) + Storage.roots(this))
         setHead(place.title.ifEmpty { title() }, place.where)
-        val items = Storage.list(target, apkOnly)
-        setNote(if (items.isEmpty()) getString(if (apkOnly) R.string.apk_empty_dir else R.string.files_empty_dir) else null)
-        adapter.submit(items.map(::rowFor))
-        place()
+        Thread({
+            val rows = Storage.list(target, apkOnly).map(::rowFor)
+            runOnUiThread {
+                if (isDestroyed || job != listing) return@runOnUiThread
+                stopReading()
+                setNote(if (rows.isEmpty()) getString(if (apkOnly) R.string.apk_empty_dir else R.string.files_empty_dir) else null)
+                adapter.submit(rows)
+                keep = at
+                place()
+            }
+        }, "gd-carpeta").start()
     }
+
+    private fun stopReading() {
+        listing++
+        reading = false
+        list.removeCallbacks(slow)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        if (reading && event.keyCode != KeyEvent.KEYCODE_BACK && !hasOverlay) true else super.dispatchKeyEvent(event)
 
     private fun rowFor(item: FileItem): Row {
         val icon = when (item.kind) {
@@ -302,6 +336,9 @@ class CineActivity : GdActivity() {
         const val EXTRA_APK_ONLY = "apk_only"
         private const val REQUEST_MEDIA = 1
         private const val RECENT = 3
+
+        /** Menos que esto no se nota: vaciar la lista para volver a llenarla parpadearía. */
+        private const val SLOW_MS = 350L
 
         fun player(context: Context, file: File, kind: FileKind = MediaTypes.kindOf(file)): Intent =
             Intent(context, PlayerActivity::class.java)

@@ -70,10 +70,17 @@ object Srt {
     }
 
     /** Busca `pelicula.srt` o `pelicula.es.srt` junto a `pelicula.mkv`. */
-    fun findFor(video: File): File? {
-        val base = video.nameWithoutExtension
-        return video.parentFile?.listFiles()
-            ?.filter { it.extension.equals("srt", ignoreCase = true) && it.name.startsWith(base) }
-            ?.minByOrNull { it.name.length }
-    }
+    fun findFor(video: File): File? =
+        video.parentFile?.list()?.let { best(video.nameWithoutExtension, it.asList()) }?.let { File(video.parentFile, it) }
+
+    /**
+     * De [names], el subtítulo del video [base]. Después del nombre tiene que venir otra cosa que una
+     * letra o un número: si no, `serie 1` se llevaba el de `serie 10`.
+     */
+    fun best(base: String, names: List<String>): String? = names
+        .filter { name ->
+            name.endsWith(".srt", ignoreCase = true) && name.startsWith(base, ignoreCase = true) &&
+                !name[base.length].isLetterOrDigit()
+        }
+        .minByOrNull { it.length }
 }

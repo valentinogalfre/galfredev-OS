@@ -18,7 +18,6 @@ import ar.vale.projectorlauncher.AppRepository
 import ar.vale.projectorlauncher.R
 import ar.vale.projectorlauncher.ui.GdActivity
 import ar.vale.projectorlauncher.ui.Keyboard
-import ar.vale.projectorlauncher.ui.Notice
 import ar.vale.projectorlauncher.ui.Sheet
 import java.util.Locale
 
@@ -62,6 +61,7 @@ class AppsActivity : GdActivity() {
             filter(query)
         }
         if (ready == null || loaded != Installed.version) load()
+        AppLauncher.returned(this)
     }
 
     private var loaded = -1
@@ -92,14 +92,7 @@ class AppsActivity : GdActivity() {
     }
 
     private fun launch(app: AppInfo) {
-        val intent = AppRepository.launchIntent(packageManager, app.packageName)
-        if (intent == null) {
-            Notice.show(this, getString(R.string.cant_open), Notice.Kind.ERROR)
-            return
-        }
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        prefs.incrementUsage(app.packageName)
-        openExternal(intent, app.label) { Notice.show(this, getString(R.string.cant_open), Notice.Kind.ERROR) }
+        AppLauncher.open(this, app.packageName, app.label)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -164,25 +157,33 @@ object AppOptions {
         val prefs = activity.prefs
         val isPrimary = app.packageName == prefs.primaryPkg
         val isFavorite = prefs.isFavorite(app.packageName)
-        Sheet.show(activity, app.label, listOf(
-            Sheet.Option(activity.getString(if (isPrimary) R.string.unset_primary else R.string.set_primary), R.drawable.ic_home) {
-                prefs.primaryPkg = if (isPrimary) null else app.packageName
-                changed()
-            },
-            Sheet.Option(activity.getString(if (isFavorite) R.string.unfavorite else R.string.favorite), R.drawable.ic_star) {
-                prefs.toggleFavorite(app.packageName)
-                changed()
-            },
-            Sheet.Option(activity.getString(R.string.app_info), R.drawable.ic_info) {
-                activity.openExternal(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")),
-                    app.label
-                )
-            },
-            Sheet.Option(activity.getString(R.string.uninstall), R.drawable.ic_trash) {
-                @Suppress("DEPRECATION")
-                activity.openExternal(Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:${app.packageName}")), null)
-            }
-        ))
+        val options = ArrayList<Sheet.Option>()
+        options.add(Sheet.Option(activity.getString(if (isPrimary) R.string.unset_primary else R.string.set_primary), R.drawable.ic_home) {
+            prefs.primaryPkg = if (isPrimary) null else app.packageName
+            changed()
+        })
+        options.add(Sheet.Option(activity.getString(if (isFavorite) R.string.unfavorite else R.string.favorite), R.drawable.ic_star) {
+            prefs.toggleFavorite(app.packageName)
+            changed()
+        })
+        Streaming.byPackage(app.packageName)?.let { service ->
+            options.add(Sheet.Option(activity.getString(R.string.streaming_help), R.drawable.ic_play) {
+                StreamingLauncher.options(activity, service, failed = true)
+            })
+        }
+        if (AppRepository.hasTwoEntries(activity, app.packageName)) {
+            options.add(StreamingLauncher.otherScreen(activity, app.packageName) { AppLauncher.open(activity, app.packageName, app.label) })
+        }
+        options.add(Sheet.Option(activity.getString(R.string.app_info), R.drawable.ic_info) {
+            activity.openExternal(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")),
+                app.label
+            )
+        })
+        options.add(Sheet.Option(activity.getString(R.string.uninstall), R.drawable.ic_trash) {
+            @Suppress("DEPRECATION")
+            activity.openExternal(Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:${app.packageName}")), null)
+        })
+        Sheet.show(activity, app.label, options)
     }
 }

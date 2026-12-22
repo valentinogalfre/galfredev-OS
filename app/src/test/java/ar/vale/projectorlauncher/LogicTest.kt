@@ -4,15 +4,16 @@ import ar.vale.projectorlauncher.claude.AppMatch
 import ar.vale.projectorlauncher.claude.KeyVault
 import ar.vale.projectorlauncher.media.ResumePolicy
 import ar.vale.projectorlauncher.media.Srt
+import ar.vale.projectorlauncher.media.Storage
 import ar.vale.projectorlauncher.ui.SvgPath
 import ar.vale.projectorlauncher.wall.WordClock
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class LogicTest {
 
@@ -128,5 +129,30 @@ class LogicTest {
         assertEquals(FileKind.PDF, MediaTypes.kindOf(File("a.pdf")))
         assertEquals(FileKind.APK, MediaTypes.kindOf(File("a.apk")))
         assertEquals(FileKind.OTHER, MediaTypes.kindOf(File("a.exe")))
+    }
+
+    @Test
+    fun `contrato - el subtitulo de un capitulo no se confunde con el del diez`() {
+        val names = listOf("Serie S01E10.srt", "Serie S01E1.es.srt", "Serie S01E1.txt")
+        assertEquals("Serie S01E1.es.srt", Srt.best("Serie S01E1", names))
+        assertEquals("Serie S01E10.srt", Srt.best("Serie S01E10", names))
+        assertNull(Srt.best("Serie S01E2", names))
+        // El exacto le gana al que además dice el idioma, y las mayúsculas del pendrive no importan.
+        assertEquals("PELI.SRT", Srt.best("peli", listOf("peli.es.srt", "PELI.SRT")))
+    }
+
+    @Test
+    fun `contrato - los archivos se ordenan como los cuenta una persona`() {
+        val names = listOf("Capítulo 10.mkv", "capítulo 2.mkv", "Capítulo 1.mkv", "capítulo 02 extra.mkv", "Apertura.mp4")
+        assertEquals(
+            listOf("Apertura.mp4", "Capítulo 1.mkv", "capítulo 02 extra.mkv", "capítulo 2.mkv", "Capítulo 10.mkv"),
+            names.sortedWith(Storage.BY_NAME)
+        )
+        // Un orden que se contradice rompe el ordenamiento: tiene que dar lo mismo en los dos sentidos.
+        for (a in names) for (b in names) {
+            assertEquals("$a / $b", Integer.signum(Storage.BY_NAME.compare(a, b)), -Integer.signum(Storage.BY_NAME.compare(b, a)))
+        }
+        val long = "IMG_20260101123456789012345.jpg"
+        assertTrue(Storage.BY_NAME.compare(long, "IMG_3.jpg") > 0)
     }
 }

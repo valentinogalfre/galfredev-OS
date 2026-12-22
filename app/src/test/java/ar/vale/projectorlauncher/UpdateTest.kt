@@ -7,14 +7,14 @@ import ar.vale.projectorlauncher.update.UpdatePlan
 import ar.vale.projectorlauncher.update.UpdatePlan.Action
 import ar.vale.projectorlauncher.update.UpdatePlan.Phase
 import ar.vale.projectorlauncher.update.UpdatePlan.Status
+import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.io.IOException
 
 class UpdateTest {
 

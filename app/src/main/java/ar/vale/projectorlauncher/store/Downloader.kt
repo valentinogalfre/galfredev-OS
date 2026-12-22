@@ -34,6 +34,7 @@ object Net : Fetch {
     override fun text(url: String): String {
         val c = open(url)
         try {
+            if (limited(c.responseCode, c.getHeaderField("X-RateLimit-Remaining"))) throw BusyException()
             if (c.responseCode !in 200..299) throw IOException("HTTP ${c.responseCode}")
             return c.inputStream.use { input ->
                 val bytes = input.readNBytesCompat(MAX_TEXT_BYTES)
@@ -43,6 +44,9 @@ object Net : Fetch {
             c.disconnect()
         }
     }
+
+    /** GitHub avisa que se acabaron las consultas con 429, o con 403 y cero restantes. No es falta de red. */
+    internal fun limited(code: Int, remaining: String?): Boolean = code == 429 || (code == 403 && remaining == "0")
 
     private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
         val out = java.io.ByteArrayOutputStream()
@@ -67,6 +71,10 @@ object Downloader {
     private const val SPACE_MARGIN = 150L * 1024 * 1024
     private const val DISK_FULL_BYTES = 1024L * 1024
     private const val STALE_MS = 24L * 60 * 60 * 1000
+    private const val REUSE_MS = 60L * 60 * 1000
+
+    /** De dónde salió lo último que se bajó: hay fuentes que no publican el hash para reconocerlo. */
+    @Volatile private var lastUrl: String? = null
 
     fun dir(context: Context): File = File(context.cacheDir, "apks").apply { mkdirs() }
 
@@ -79,8 +87,10 @@ object Downloader {
     /** Devuelve el archivo ya comprobado. [progress] recibe de 0 a 1, o null si no se sabe el tamaño. */
     fun fetch(context: Context, app: CatalogApp, release: Release, progress: (Float?) -> Unit, cancelled: () -> Boolean): File {
         val target = File(dir(context), "${app.packageName}.apk")
-        val partial = File(dir(context), "${app.packageName}.part")
-        partial.delete()
+        // Cancelar el instalador y volver a probar no baja todo de nuevo.
+        if (reusable(target, release) && runCatching { verify(context, target, app) }.isSuccess) return target
+        // Un nombre por descarga: si quedó otra terminando de cortarse, no se pisan.
+        val partial = File(dir(context), "${app.packageName}.${System.nanoTime()}.part")
         val digest = MessageDigest.getInstance("SHA-256")
         val connection = Net.open(release.url)
         try {
@@ -113,7 +123,7 @@ object Downloader {
         } finally {
             connection.disconnect()
         }
-        val hash = digest.digest().joinToString("") { "%02x".format(it) }
+        val hash = hex(digest)
         if (release.sha256 != null && !release.sha256.equals(hash, ignoreCase = true)) {
             partial.delete()
             throw StoreFailure(StoreFailure.Reason.CORRUPT)
@@ -126,8 +136,29 @@ object Downloader {
             target.delete()
             throw e
         }
+        lastUrl = release.url
         return target
     }
+
+    private fun reusable(file: File, release: Release): Boolean {
+        if (!file.exists()) return false
+        val expected = release.sha256
+            ?: return release.url == lastUrl && System.currentTimeMillis() - file.lastModified() in 0 until REUSE_MS
+        val digest = MessageDigest.getInstance("SHA-256")
+        val read = runCatching {
+            file.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    digest.update(buffer, 0, n)
+                }
+            }
+        }
+        return read.isSuccess && expected.equals(hex(digest), ignoreCase = true)
+    }
+
+    private fun hex(digest: MessageDigest): String = digest.digest().joinToString("") { "%02x".format(it) }
 
     /** Contrato: solo llega al instalador un APK de la app pedida, firmado por quien corresponde. */
     private fun verify(context: Context, file: File, app: CatalogApp) {
@@ -162,7 +193,7 @@ object Downloader {
             info.signatures
         }
         return raw.orEmpty().map { signature ->
-            MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02x".format(it) }
+            hex(MessageDigest.getInstance("SHA-256").apply { update(signature.toByteArray()) })
         }
     }
 }
