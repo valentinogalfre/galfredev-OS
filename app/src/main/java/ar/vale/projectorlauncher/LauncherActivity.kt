@@ -402,6 +402,8 @@ class LauncherActivity : GdActivity() {
                 val first = if (inPanel) null else panel.getFocusables(View.FOCUS_FORWARD).firstOrNull()
                 first?.requestFocus() ?: false
             }
+            // Igual que en Apps y en Cine: la tecla Menú abre lo mismo que mantener OK.
+            KeyEvent.KEYCODE_MENU -> inPanel && focused?.performLongClick() == true
             else -> false
         }
     }
@@ -510,7 +512,7 @@ class LauncherActivity : GdActivity() {
     }
 
     /** Una fila del panel. La cinta se apoya en su título, igual que en las listas. */
-    private fun panelRow(host: LinearLayout, title: CharSequence, subtitle: CharSequence?, icon: Int, action: () -> Unit) {
+    private fun panelRow(host: LinearLayout, title: CharSequence, subtitle: CharSequence?, icon: Int, gapAbove: Boolean = false, action: () -> Unit) {
         val row = layoutInflater.inflate(R.layout.item_row, host, false)
         row.findViewById<TextView>(R.id.tape_anchor).text = title
         row.findViewById<TextView>(R.id.row_subtitle).apply {
@@ -522,6 +524,8 @@ class LauncherActivity : GdActivity() {
         row.isFocusable = true
         row.isClickable = true
         row.setOnClickListener { action() }
+        // Debajo de una portada, la fila quedaba pegada al nombre de la app.
+        if (gapAbove) (row.layoutParams as ViewGroup.MarginLayoutParams).topMargin = resources.getDimensionPixelSize(R.dimen.gap)
         host.addView(row)
     }
 
@@ -551,7 +555,7 @@ class LauncherActivity : GdActivity() {
         if (services.isEmpty()) {
             panelRow(host, getString(R.string.home_cine_services), null, R.drawable.ic_play) { open(Section.CINE) }
         }
-        panelRow(host, getString(R.string.home_cine_browse), null, R.drawable.ic_folder) { open(Section.CINE) }
+        panelRow(host, getString(R.string.home_cine_browse), null, R.drawable.ic_folder, gapAbove = services.isNotEmpty()) { open(Section.CINE) }
         return recent.isNotEmpty()
     }
 

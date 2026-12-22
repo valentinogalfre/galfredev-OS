@@ -60,6 +60,10 @@ object Streaming {
         Service("ViX", "com.univision.prendetv", hosts = listOf("vix.com"), web = "https://vix.com", free = true),
         Service("Plex", "com.plexapp.android", web = "https://app.plex.tv", free = true),
         Service("Canela.TV", "com.canela.ott", "com.canela.ott.tv", free = true),
+        Service("Twitch", "tv.twitch.android.app", hosts = listOf("twitch.tv"), web = "https://www.twitch.tv", free = true),
+        Service("Crunchyroll", "com.crunchyroll.crunchyroid", hosts = listOf("crunchyroll.com"), web = "https://www.crunchyroll.com"),
+        Service("MUBI", "com.mubi", hosts = listOf("mubi.com"), web = "https://mubi.com"),
+        Service("DGO", "com.directv.dtvlatam"),
         Service("Spotify", "com.spotify.music", "com.spotify.tv.android", hosts = listOf("spotify.com"), web = "https://open.spotify.com")
     )
 

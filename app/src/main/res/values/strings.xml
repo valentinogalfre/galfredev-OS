@@ -134,7 +134,7 @@
     <string name="streaming_why_phone">Es la de celular: se maneja con el trackpad del celular.</string>
     <string name="streaming_bounced">%1$s se cerró enseguida. Si no anda, mantené OK sobre él: están las salidas.</string>
     <string name="streaming_web">Probar en la web</string>
-    <string name="streaming_web_install">Instalar TV Bro para verlo en la web</string>
+    <string name="streaming_web_install">Instalar TV Bro para la web</string>
     <string name="streaming_help">Qué hacer si no abre</string>
     <string name="app_entry_phone">Usar su pantalla de celular</string>
     <string name="app_entry_tv">Usar su pantalla de TV</string>

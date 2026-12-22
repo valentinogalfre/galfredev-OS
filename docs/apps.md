@@ -25,8 +25,9 @@ oficial, comprobar y usar con el control, y dice con claridad lo que no se puede
 
 ## Netflix y compañía
 
-Cine conoce doce servicios. Con suscripción: Netflix, Prime Video, Disney+, HBO Max, Paramount+
-y Spotify. Gratis, con publicidad: YouTube, Pluto TV, Mercado Play, ViX, Plex y Canela.TV.
+Cine conoce 16 servicios. Con suscripción: Netflix, Prime Video, Disney+, HBO Max, Paramount+,
+Crunchyroll, MUBI, DGO y Spotify. Gratis, con publicidad: YouTube, Pluto TV, Mercado Play, ViX,
+Plex, Canela.TV y Twitch.
 
 En la lista de Cine aparecen los que están instalados. El resto queda en «Más servicios»,
 separado en gratis y con suscripción. Son las apps oficiales de Google Play, sin tocar. No
@@ -101,13 +102,13 @@ Qué versión se pide primero:
 - En un equipo que se presenta como televisor, la de TV. La de celular queda como alternativa.
 - Netflix es la excepción: su app de TV solo anda en equipos certificados, y la que anda en
   estos proyectores es la de celular. Es la que el Fika P8 trae de fábrica.
-- Disney+, HBO Max, Paramount+, Pluto TV, ViX y Plex tienen un solo paquete para todo. Mercado
-  Play existe solo para TV.
+- Disney+, HBO Max, Paramount+, Pluto TV, ViX, Plex, Twitch, Crunchyroll, MUBI y DGO tienen un
+  solo paquete para todo. Mercado Play existe solo para TV.
 
 Las versiones de celular no conocen el control remoto. Para eso está el trackpad del celular,
 que necesita el control total.
 
-Los nombres de paquete se revisaron contra Google Play el 2026-11-11: los doce existen. Que
+Los nombres de paquete se revisaron contra Google Play el 2026-12-22: los 16 existen. Que
 cada servicio se instale y reproduzca en el Fika P8 no se comprobó: depende del servicio.
 
 ### Transmitir desde el celular

@@ -133,6 +133,8 @@ class StreamingTest {
         for (tv in listOf(true, false)) {
             assertEquals(listOf("com.disney.disneyplus"), service("Disney+").asked(tv))
             assertEquals(listOf("com.wbd.stream"), service("HBO Max").asked(tv))
+            assertEquals(listOf("tv.twitch.android.app"), service("Twitch").asked(tv))
+            assertEquals(listOf("com.crunchyroll.crunchyroid"), service("Crunchyroll").asked(tv))
         }
         assertEquals(Streaming.Form.ONLY, Streaming.fetchable(service("Disney+"), true).single().form)
     }
