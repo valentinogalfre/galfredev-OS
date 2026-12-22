@@ -17,7 +17,8 @@ fork, probá tu idea y mandá un pull request.
 Hace falta:
 
 - JDK 17 y el Android SDK con la plataforma 35 (Android Studio ya trae los dos).
-- Node 20 o más nuevo, solo si vas a tocar los juegos (`game/`).
+- Node 22.18 o más nuevo, solo si vas a tocar los juegos (`game/`). Es el primero que corre los tests en
+  TypeScript sin compilarlos.
 - Python 3, solo para los scripts de `scripts/`.
 
 ```sh

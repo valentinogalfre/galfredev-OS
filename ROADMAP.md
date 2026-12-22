@@ -11,6 +11,25 @@ celulares simulados y con un Claude de mentira. Está instalada en el Fika P8 de
 2026-11-12: la página nueva responde por HTTP y por HTTPS, y Control total quedó activo.
 **Falta verla andar en el equipo.**
 
+Desde la 1.4.0 cada versión sale firmada con la clave oficial y el proyector la encuentra en «Buscar
+actualizaciones». La 1.17.0 rehace cuatro juegos: la carrera pasa a ser Gran Premio, Horda pasa a ser
+Corte de luz, Gravedad pasa a ser Patas para arriba, y Noche de Kermés tiene más puestos. El picadito y
+Enjambre quedan como estaban. De ninguno de los seis hay mediciones anotadas en el Fika P8.
+
+## De los juegos, lo que falta ver en el equipo
+
+Se jugaron en salas reales con celulares simulados y se midió el código con la CPU cuatro veces más
+lenta. Lo que tarda la placa de video del proyector no se puede medir desde acá:
+
+1. Correr **Ajustes, Prueba de los juegos** y guardar el resultado (sale en un código QR). Dice los
+   cuadros por segundo de cada juego, qué WebView trae y qué placa de video tiene. Con 30 parejos alcanza.
+2. Gran Premio con dos celulares de verdad: si la vista del celular va pareja con el Wi-Fi de la casa, y
+   si doblar girando el teléfono se siente bien.
+3. Corte de luz con el cuarto a oscuras: si se distinguen los rincones sin luz en la pared.
+4. Noche de Kermés: tirar de la soga y quedarse quieto con el teléfono en la mano.
+5. Cada juego con todos sus lugares ocupados y celulares de verdad: si el mando responde y si se
+   corta alguna conexión.
+
 ## Lo de la 1.3.0, que falta ver en el equipo
 
 1. Leer el diagnóstico (celular, Apps, «Diagnóstico del equipo»): cómo se presenta el equipo,
@@ -81,26 +100,12 @@ todavía en un proyector:
 5. Un PDF de muchas páginas y una carpeta con cientos de archivos en un pendrive lento.
 6. Mantener apretada una flecha en el celular, y entrar a un juego mientras sube un archivo.
 
-## De los juegos nuevos, que falta ver en el equipo
-
-Se jugaron en salas reales con celulares simulados y se midió el código con la CPU cuatro veces más
-lenta. Lo que tarda la placa de video del proyector no se puede medir desde acá:
-
-1. Correr **Ajustes, Prueba de los juegos** y guardar el resultado (sale en un código QR). Dice los
-   cuadros por segundo de cada juego, qué WebView trae y qué placa de video tiene. Con 30 parejos alcanza.
-2. Gran Premio con dos celulares de verdad: si la vista del celular va pareja con el Wi-Fi de la casa, y
-   si doblar girando el teléfono se siente bien.
-3. Corte de luz con el cuarto a oscuras: si se distinguen los rincones sin luz en la pared.
-4. Noche de Kermés: tirar de la soga y quedarse quieto con el teléfono en la mano.
-
 ## Después
 
 - Juntada: una cola de música o de videos que arme la gente desde el celular.
 - Presentaciones: que quien presenta vea sus notas y la página que sigue en el celular.
 - Que Claude vea la imagen. En Android 11 en adelante un servicio de accesibilidad puede sacar
   capturas; en Android 9, no.
-
-- Firmar las versiones con una clave propia y publicar releases.
 - Fijar la firma de las 14 apps del catálogo que todavía no la tienen.
 - Resolver las versiones en el CI y publicar un JSON propio, si el catálogo crece. La API
   de GitHub sin autenticar da 60 pedidos por hora.

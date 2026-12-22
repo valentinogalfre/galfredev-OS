@@ -91,10 +91,6 @@ export function guardar(caja: Caja, partida: Partida): Partida[] {
   return lista;
 }
 
-export function borrar(caja: Caja): void {
-  try { caja.setItem(CLAVE, '[]'); } catch { /* sin almacenamiento */ }
-}
-
 /** "  Vale " y "VALE" son la misma persona. */
 export function clave(nombre: string): string {
   return nombre.trim().toLowerCase().replace(/\s+/g, ' ');

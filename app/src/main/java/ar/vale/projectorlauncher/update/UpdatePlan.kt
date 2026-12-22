@@ -19,9 +19,6 @@ object UpdatePlan {
     /** Y si no contestó, cuánto se espera para volver a probar. */
     private const val RETRY_MS = 30L * 60 * 1000
 
-    /** La marca de «consultado» que hace que [shouldAutoCheck] vuelva a decir que sí dentro de [RETRY_MS]. */
-    fun retrySoon(now: Long): Long = now - AUTO_CHECK_MS + RETRY_MS
-
     fun source(repo: String) = Source.GitHub(repo, emptyMap(), ASSET)
 
     enum class Phase { CHECKING, DONE, FAILED }
@@ -47,4 +44,16 @@ object UpdatePlan {
     /** Para no gastar consultas: una vez cada [AUTO_CHECK_MS], y nunca sin red. */
     fun shouldAutoCheck(now: Long, lastCheck: Long, online: Boolean): Boolean =
         online && (lastCheck <= 0 || now - lastCheck >= AUTO_CHECK_MS || now < lastCheck)
+
+    /**
+     * La consulta automática. [mark] guarda la hora que después mira [shouldAutoCheck], y las seis horas
+     * corren recién cuando [ask] contestó. Hasta entonces queda una hora con la que se reintenta en
+     * [RETRY_MS]: vale si la consulta falla y también si el launcher se cierra antes de la respuesta.
+     */
+    fun autoCheck(now: Long, mark: (Long) -> Unit, ask: () -> String?): String? {
+        mark(now - AUTO_CHECK_MS + RETRY_MS)
+        val latest = runCatching(ask).getOrNull() ?: return null
+        mark(now)
+        return latest
+    }
 }

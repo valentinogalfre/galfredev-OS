@@ -8,8 +8,10 @@ import ar.vale.projectorlauncher.update.UpdatePlan.Action
 import ar.vale.projectorlauncher.update.UpdatePlan.Phase
 import ar.vale.projectorlauncher.update.UpdatePlan.Status
 import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -72,6 +74,35 @@ class UpdateTest {
     }
 
     @Test
+    fun `contrato - las seis horas corren solo si la consulta contesto, y si no se reintenta en media hora`() {
+        val minute = 60L * 1000
+        val now = 6000 * minute
+        var mark = 0L
+        assertEquals("1.4.0", UpdatePlan.autoCheck(now, { mark = it }) { "1.4.0" })
+        assertFalse(UpdatePlan.shouldAutoCheck(now + 359 * minute, mark, online = true))
+        assertTrue(UpdatePlan.shouldAutoCheck(now + 360 * minute, mark, online = true))
+
+        assertNull(UpdatePlan.autoCheck(now, { mark = it }) { throw IOException("GitHub no contesta") })
+        assertFalse(UpdatePlan.shouldAutoCheck(now + 29 * minute, mark, online = true))
+        assertTrue(UpdatePlan.shouldAutoCheck(now + 30 * minute, mark, online = true))
+    }
+
+    @Test
+    fun `contrato - si el launcher se cierra en medio de la consulta tambien se reintenta en media hora`() {
+        val minute = 60L * 1000
+        val now = 6000 * minute
+        var mark = 0L
+        var saved = 0L
+        // Con 1 GB, abrir una app pesada puede cerrar el launcher: lo guardado hasta ahí es lo que queda.
+        UpdatePlan.autoCheck(now, { mark = it }) {
+            saved = mark
+            "1.4.0"
+        }
+        assertFalse(UpdatePlan.shouldAutoCheck(now + 29 * minute, saved, online = true))
+        assertTrue(UpdatePlan.shouldAutoCheck(now + 30 * minute, saved, online = true))
+    }
+
+    @Test
     fun `contrato - si el reloj del proyector volvio atras igual consulta`() {
         // Sin pila, estos equipos arrancan en 1970 hasta que sincronizan la hora.
         assertTrue(UpdatePlan.shouldAutoCheck(now = 1_000, lastCheck = 1_000_000_000, online = true))
@@ -106,13 +137,5 @@ class UpdateTest {
     fun `contrato - las actualizaciones salen del repo publico del proyecto`() {
         val strings = File("src/main/res/values/strings.xml").readText()
         assertTrue(strings.contains("""<string name="update_repo" translatable="false">valentinogalfre/galfredev-OS</string>"""))
-    }
-
-    @Test
-    fun `contrato - si la consulta automatica falla se prueba de nuevo en media hora y no en seis`() {
-        val now = 100L * 60 * 60 * 1000
-        val mark = UpdatePlan.retrySoon(now)
-        assertFalse(UpdatePlan.shouldAutoCheck(now + 60_000, mark, online = true))
-        assertTrue(UpdatePlan.shouldAutoCheck(now + 31 * 60_000, mark, online = true))
     }
 }
