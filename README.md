@@ -236,8 +236,8 @@ rápido en equipos con 1 GB de RAM.
 | Claude sin gastar | `python3 scripts/fake_claude.py`, un servidor de mentira. Solo lo acepta la versión de depuración. Con «contactos» maneja otra app paso a paso, y con «trivia» arma una |
 | Catálogo de la Tienda | `python3 scripts/store/check_catalog.py --token "$(gh auth token)"` resuelve las 21 apps contra sus fuentes |
 
-El CI compila, corre los tests y lint, y hace el recorrido en un emulador de TV a 1080p.
-Una vez por semana revisa que el catálogo siga resolviendo.
+El CI compila, corre los tests y lint, prueba los juegos y hace el recorrido en un emulador de TV
+a 1080p. Una vez por semana revisa que el catálogo siga resolviendo.
 
 ## La marca
 
