@@ -29,6 +29,9 @@ class JuntadaRoutes(
      */
     private val turn = Semaphore(1, true)
 
+    /** Los lugares que hay: el del archivo que está entrando y los de los que esperan. */
+    private val places = Semaphore(maxWaiting + 1)
+
     /** True mientras hay alguien en escena. */
     fun staged(): Boolean = juntada.staged
 
@@ -141,27 +144,31 @@ class JuntadaRoutes(
         val (name, media) = accepts(key, owner, id, r.query["name"].orEmpty(), r.contentLength)
         // Cada archivo que espera ocupa una conexión. Con demasiados esperando, el que llega
         // vuelve a intentar en un rato: las consultas de los demás celulares no se quedan sin lugar.
-        if (turn.queueLength >= maxWaiting) throw HttpError(409, "busy")
-        if (!turn.tryAcquire(waitMs, TimeUnit.MILLISECONDS)) throw HttpError(409, "busy")
+        if (!places.tryAcquire()) throw HttpError(409, "busy")
         try {
-            // Mientras esperaba el turno pudo cambiar todo: se vuelve a mirar antes de escribir.
-            accepts(key, owner, id, name, r.contentLength)
-            juntada.demoReceiving(id)
-            store.receive(id, r.contentLength, r.body)
-            // Recién acá reemplaza al anterior, y solo si la presentación sigue esperando: con el
-            // turno ya dado, la pared está mostrando el archivo que había y ese no se toca.
-            juntada.attachDemo(key, owner, id, name, media, r.contentLength) { store.commit(id, name) }
-        } catch (e: IOException) {
-            // Lo que llegó a medias ya lo borró quien lo estaba recibiendo.
-            throw HttpError(400, "incomplete")
-        } catch (e: JuntadaError) {
-            // La sacaron de la fila mientras subía: no queda nada suelto. Si sigue en la fila, se
-            // va solo lo que acaba de llegar.
-            if (e.code == "gone") store.drop(id) else store.discard(id)
-            throw e
+            if (!turn.tryAcquire(waitMs, TimeUnit.MILLISECONDS)) throw HttpError(409, "busy")
+            try {
+                // Mientras esperaba el turno pudo cambiar todo: se vuelve a mirar antes de escribir.
+                accepts(key, owner, id, name, r.contentLength)
+                juntada.demoReceiving(id)
+                store.receive(id, r.contentLength, r.body)
+                // Recién acá reemplaza al anterior, y solo si la presentación sigue esperando: con el
+                // turno ya dado, la pared está mostrando el archivo que había y ese no se toca.
+                juntada.attachDemo(key, owner, id, name, media, r.contentLength) { store.commit(id, name) }
+            } catch (e: IOException) {
+                // Lo que llegó a medias ya lo borró quien lo estaba recibiendo.
+                throw HttpError(400, "incomplete")
+            } catch (e: JuntadaError) {
+                // La sacaron de la fila mientras subía: no queda nada suelto. Si sigue en la fila, se
+                // va solo lo que acaba de llegar.
+                if (e.code == "gone") store.drop(id) else store.discard(id)
+                throw e
+            } finally {
+                juntada.demoReceiving(null)
+                turn.release()
+            }
         } finally {
-            juntada.demoReceiving(null)
-            turn.release()
+            places.release()
         }
         HttpResponse.ok(juntada.state(key, owner))
     } catch (e: JuntadaError) {

@@ -9,10 +9,12 @@ import ar.vale.projectorlauncher.update.UpdatePlan.Phase
 import ar.vale.projectorlauncher.update.UpdatePlan.Status
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 
 class UpdateTest {
 
@@ -69,6 +71,35 @@ class UpdateTest {
         assertFalse(UpdatePlan.shouldAutoCheck(now, now - 5 * hour, online = true))
         assertTrue(UpdatePlan.shouldAutoCheck(now, now - 6 * hour, online = true))
         assertFalse(UpdatePlan.shouldAutoCheck(now, lastCheck = 0, online = false))
+    }
+
+    @Test
+    fun `contrato - las seis horas corren solo si la consulta contesto, y si no se reintenta en media hora`() {
+        val minute = 60L * 1000
+        val now = 6000 * minute
+        var mark = 0L
+        assertEquals("1.4.0", UpdatePlan.autoCheck(now, { mark = it }) { "1.4.0" })
+        assertFalse(UpdatePlan.shouldAutoCheck(now + 359 * minute, mark, online = true))
+        assertTrue(UpdatePlan.shouldAutoCheck(now + 360 * minute, mark, online = true))
+
+        assertNull(UpdatePlan.autoCheck(now, { mark = it }) { throw IOException("GitHub no contesta") })
+        assertFalse(UpdatePlan.shouldAutoCheck(now + 29 * minute, mark, online = true))
+        assertTrue(UpdatePlan.shouldAutoCheck(now + 30 * minute, mark, online = true))
+    }
+
+    @Test
+    fun `contrato - si el launcher se cierra en medio de la consulta tambien se reintenta en media hora`() {
+        val minute = 60L * 1000
+        val now = 6000 * minute
+        var mark = 0L
+        var saved = 0L
+        // Con 1 GB, abrir una app pesada puede cerrar el launcher: lo guardado hasta ahí es lo que queda.
+        UpdatePlan.autoCheck(now, { mark = it }) {
+            saved = mark
+            "1.4.0"
+        }
+        assertFalse(UpdatePlan.shouldAutoCheck(now + 29 * minute, saved, online = true))
+        assertTrue(UpdatePlan.shouldAutoCheck(now + 30 * minute, saved, online = true))
     }
 
     @Test
