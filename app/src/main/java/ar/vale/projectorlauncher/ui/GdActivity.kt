@@ -3,10 +3,12 @@ package ar.vale.projectorlauncher.ui
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import ar.vale.projectorlauncher.Prefs
@@ -33,6 +35,25 @@ abstract class GdActivity : Activity() {
     /** Capas abiertas arriba del contenido (paneles, teclado). La de arriba recibe el atrás. */
     private val overlays = ArrayList<Overlay>()
     private var resumed = false
+
+    /**
+     * Desde Android 11 el aviso de que la ventana tiene el foco viaja por la misma cola que las teclas,
+     * y recién encendido el equipo puede perderse. La pantalla se ve entera, pero sin cinta, y Android
+     * descarta las teclas del control hasta que se abre otra. Si no llegó, se suelta el foco y se pide
+     * de nuevo: el sistema vuelve a mandar el aviso. Si el foco lo tiene otra ventana, no cambia nada.
+     */
+    private var focusTries = 0
+    private val checkFocus = Runnable {
+        if (!resumed || hasWindowFocus() || focusTries >= FOCUS_TRIES) return@Runnable
+        focusTries++
+        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        rootFrame.postDelayed(takeFocus, FOCUS_GAP_MS)
+    }
+    private val takeFocus: Runnable = Runnable {
+        // Va siempre, también si la pantalla quedó atrás en el medio: si no, al volver no recibiría teclas.
+        window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        if (resumed) rootFrame.postDelayed(checkFocus, FOCUS_WAIT_MS)
+    }
 
     interface Overlay {
         fun dismiss()
@@ -95,6 +116,7 @@ abstract class GdActivity : Activity() {
 
     override fun onPause() {
         resumed = false
+        if (::rootFrame.isInitialized) rootFrame.removeCallbacks(checkFocus)
         if (current === this) foreground = null
         super.onPause()
     }
@@ -110,6 +132,11 @@ abstract class GdActivity : Activity() {
             return
         }
         hideSystemBars()
+        focusTries = 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && ::rootFrame.isInitialized) {
+            rootFrame.removeCallbacks(checkFocus)
+            rootFrame.postDelayed(checkFocus, FOCUS_WAIT_MS)
+        }
         if (::tape.isInitialized && !holdsCover()) tape.uncover()
     }
 
@@ -224,5 +251,10 @@ abstract class GdActivity : Activity() {
         const val EXTRA_TAPE = "gd.tape"
         const val EXTRA_TAPE_TITLE = "gd.tape.title"
         private const val COVER_WATCHDOG_MS = 3000L
+
+        /** Cuánto se espera el foco, y cuánto queda suelto: menos de unos cuadros y el sistema no nota el cambio. */
+        private const val FOCUS_WAIT_MS = 1500L
+        private const val FOCUS_GAP_MS = 200L
+        private const val FOCUS_TRIES = 3
     }
 }

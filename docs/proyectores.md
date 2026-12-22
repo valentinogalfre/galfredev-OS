@@ -77,6 +77,10 @@ adb shell cmd package set-home-activity ar.vale.projectorlauncher/.LauncherActiv
 - Los equipos rechazan los APK firmados solo con v2: el nuestro lleva también v1.
 - En Android 9, un inicio nuevo hace que el sistema pregunte al apretar Inicio. El botón Siempre
   no se alcanza con el control, porque el foco se queda en la lista. Con mouse funciona.
+- En Android 11 (H713), recién encendido, el aviso de que el inicio tiene el foco puede perderse: se
+  ve entero, pero sin cinta, y el sistema descarta las teclas (`Dropping event due to no window focus`
+  en el registro). `ui/GdActivity.kt` lo nota y pide el foco otra vez. Se vio una vez en el emulador del
+  CI y se reprodujo a propósito; en un equipo real, no. En Android 9 el aviso va por otro camino.
 
 El paso a paso para una persona está en [`instalar.md`](instalar.md).
 
