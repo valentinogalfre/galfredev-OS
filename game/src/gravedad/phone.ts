@@ -3,6 +3,7 @@ import { cabecera, estadoDe } from '../ui/cabecera';
 import { connect } from '../net/link';
 import { botonImagen, engancharImagen } from '../historial/compartir';
 import { goFull, holdStill } from '../futbol/touch';
+import { engancharAfuera, pantallaAfuera, type Afuera } from '../ui/afuera';
 import { ARRIVE_BONUS, COLORS, COURSE_METERS, MAPS, MODES, POWERS, TRACK_GUIDE, type Command, type FromRoom, type PowerKind, type Seat, type Shared } from './protocol';
 
 holdStill();
@@ -24,7 +25,8 @@ let vibeOn = localStorage.getItem('gd.gravedad.vibe') !== '0';
 let shared: Shared | null = null;
 let online = false;
 let menuOpen = false;
-let kicked = false;
+/** Por qué la sala lo dejó afuera, si lo dejó. */
+let problem: Afuera | null = null;
 let guideOpen = false;
 let pressPulse = false;
 
@@ -41,8 +43,10 @@ const link = connect<FromRoom>(
       shared = msg.d;
       document.body.classList.toggle('playing', shared.phase === 'play' || shared.phase === 'count');
       render();
-    } else if (msg.t === 'you' && msg.d.kicked) {
-      kicked = true;
+    } else if (msg.t === 'error') {
+      problem = msg.code;
+      if (msg.code === 'out') sessionStorage.removeItem(`gd.gravedad.k.${room}`);
+      document.body.classList.remove('playing');
       render();
     }
   },
@@ -77,8 +81,9 @@ function mySeat(): Seat | undefined {
 }
 
 function render(): void {
-  if (kicked) {
-    app.innerHTML = `<div class="screen"><div class="box"><div class="title">Te sacaron de la sala</div><div style="margin-top:8px;opacity:0.75">Escaneá de nuevo el QR si querés volver a entrar.</div></div></div>`;
+  if (problem) {
+    app.innerHTML = pantallaAfuera(problem);
+    engancharAfuera(app);
     return;
   }
   if (!shared) {

@@ -1,4 +1,5 @@
 import type { FromRoom } from './protocol';
+import { DEAD_MS, pulse } from './pulse';
 
 export interface Link {
   send(message: object): void;
@@ -60,44 +61,89 @@ function overBridge<M>(host: Bridge, hello: () => object, onMessage: (message: M
 /** El código con que la sala cierra la conexión que otra reemplazó. */
 const REPLACED = 4001;
 
+/** Cada cuánto se mira si la conexión sigue viva. */
+const LOOK_MS = 1000;
+
 function overSocket<M>(hello: () => object, onMessage: (message: M) => void, onLine: (up: boolean) => void): Link {
   let socket: WebSocket | null = null;
   let closed = false;
   let wait = 300;
+  let sent = 0;
+  let heard = 0;
+  let beat = 0;
+  let looked = Date.now();
+  const write = (ws: WebSocket, message: object) => {
+    sent = Date.now();
+    ws.send(JSON.stringify(message));
+  };
+  // Late acá y no en cada juego: el que se olvidaba perdía la conexión cada doce segundos con el celular quieto.
+  const timer = setInterval(() => {
+    const ws = socket;
+    const now = Date.now();
+    // Recién despierto (la pantalla estuvo apagada, o cargaba el 3D) lo que llegó todavía no se leyó.
+    if (now - looked > 3 * LOOK_MS) heard = Math.max(heard, now - DEAD_MS + 2 * LOOK_MS);
+    looked = now;
+    if (ws?.readyState !== WebSocket.OPEN) return;
+    const next = pulse(now, sent, heard);
+    if (next === 'ping') write(ws, { t: 'ping', n: ++beat });
+    else if (next === 'dead') {
+      // Cerrar una conexión muerta puede tardar: se la suelta y se abre otra ya.
+      drop(ws);
+      ws.close();
+    }
+  }, LOOK_MS);
+  /** Se perdió la conexión: avisa y vuelve a intentar, cada vez más espaciado. */
+  const drop = (ws: WebSocket) => {
+    if (socket !== ws) return;
+    socket = null;
+    onLine(false);
+    setTimeout(open, wait);
+    wait = Math.min(wait * 2, 3000);
+  };
+  /** La sala dijo que no: insistir solo daría la misma respuesta varias veces por segundo. */
+  const giveUp = () => {
+    closed = true;
+    clearInterval(timer);
+    socket?.close();
+  };
   const open = () => {
     if (closed) return;
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/carrera/socket`);
     socket = ws;
     ws.onopen = () => {
-      wait = 300;
-      ws.send(JSON.stringify(hello()));
+      heard = Date.now();
+      write(ws, hello());
       onLine(true);
     };
     ws.onmessage = (event) => {
+      heard = Date.now();
       try {
-        onMessage(JSON.parse(String(event.data)) as M);
+        const message = JSON.parse(String(event.data)) as { t?: string };
+        if (message.t === 'pong') return;
+        // Recién acá se entró: abrir la conexión no quiere decir que la sala lo acepte.
+        if (message.t === 'joined') wait = 300;
+        if (message.t === 'error') giveUp();
+        onMessage(message as M);
       } catch {
         // Un mensaje que no se entiende no tira la conexión.
       }
     };
     ws.onclose = (event) => {
-      if (socket !== ws) return;
-      socket = null;
-      onLine(false);
       // El mismo volante se abrió en otro lado: volver a entrar solo sería pelearle el auto.
-      if (event.code === REPLACED) return onMessage({ t: 'error', code: 'moved' } as M);
-      setTimeout(open, wait);
-      wait = Math.min(wait * 2, 3000);
+      if (socket === ws && event.code === REPLACED) {
+        giveUp();
+        onLine(false);
+        return onMessage({ t: 'error', code: 'moved' } as M);
+      }
+      if (!closed) return drop(ws);
+      if (socket === ws) onLine(false);
     };
   };
   open();
   return {
     send(message) {
-      if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+      if (socket?.readyState === WebSocket.OPEN) write(socket, message);
     },
-    close() {
-      closed = true;
-      socket?.close();
-    },
+    close: giveUp,
   };
 }

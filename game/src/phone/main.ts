@@ -439,10 +439,7 @@ function paintDrive(): void {
   drive.querySelector('.pad.nitro')?.classList.toggle('ready', level >= 15);
 }
 
-// El volante se manda treinta veces por segundo mientras se corre, y un aviso de vida el resto del tiempo.
-// El aviso va por reloj y no por cuenta de vueltas: con la pestaña atrás el navegador frena los temporizadores.
-let beat = 0;
-let lastBeat = 0;
+// El volante se manda treinta veces por segundo mientras se corre.
 let shown = '';
 let sentInput = '';
 let sentAt = 0;
@@ -474,11 +471,6 @@ setInterval(() => {
       // Inclinando no hay palanca que mirar: una aguja muestra cuánto está doblando.
       if (lean) lean.style.left = `${50 - steer * 46}%`;
     }
-  }
-  // Sin correr no hay volante que mandar, pero la sala corta al que calla: el que mira también avisa que sigue.
-  if ((!racing || !driving()) && performance.now() - lastBeat > 3000) {
-    lastBeat = performance.now();
-    link?.send({ t: 'ping', n: ++beat });
   }
 }, 33);
 

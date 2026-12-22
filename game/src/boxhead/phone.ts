@@ -5,6 +5,7 @@ import './phone.css';
 import { connect } from '../net/link';
 import { botonImagen, engancharImagen } from '../historial/compartir';
 import { goFull, holdStill } from '../futbol/touch';
+import { engancharAfuera, pantallaAfuera, type Afuera } from '../ui/afuera';
 import {
   ARENAS,
   MODES,
@@ -39,7 +40,8 @@ let vibeOn = localStorage.getItem('gd.boxhead.vibe') !== '0';
 let shared: Shared | null = null;
 let online = false;
 let menuOpen = false;
-let kicked = false;
+/** Por qué la sala lo dejó afuera, si lo dejó. */
+let problem: Afuera | null = null;
 let lastScreen = '';
 
 // Estado de controles en vivo (se envía sin re-renderizar el DOM completo durante el juego).
@@ -69,14 +71,16 @@ const link = connect<FromRoom>(
       } else {
         render(false);
       }
-    } else if (msg.t === 'you' && msg.d.kicked) {
-      kicked = true;
+    } else if (msg.t === 'error') {
+      problem = msg.code;
+      if (msg.code === 'out') sessionStorage.removeItem(`gd.boxhead.k.${room}`);
+      document.body.classList.remove('playing');
       render(true);
     }
   },
   (up) => {
     online = up;
-    if (lastScreen !== 'play') render(true);
+    if (problem || lastScreen !== 'play') render(true);
   },
 );
 
@@ -130,9 +134,10 @@ function updatePlayHud(): void {
 }
 
 function render(force: boolean): void {
-  if (kicked) {
-    lastScreen = 'kicked';
-    app.innerHTML = `<div class="screen"><div class="box"><div class="title">Te sacaron de la sala</div></div></div>`;
+  if (problem) {
+    lastScreen = 'afuera';
+    app.innerHTML = pantallaAfuera(problem);
+    engancharAfuera(app);
     return;
   }
   if (!shared) {

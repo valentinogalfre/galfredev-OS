@@ -85,10 +85,6 @@ setInterval(() => {
   link.send({ t: 'in', s: 0, x, y, b: 0, n, k: 0 });
 }, 40);
 
-// La sala corta al celular que no dice nada por un rato: un latido la mantiene abierta en la plaza y en las esperas.
-let beat = 0;
-setInterval(() => { if (link) link.send({ t: 'ping', n: ++beat }); }, 2000);
-
 // --- Pedazos de pantalla ---
 /** Cómo se juega cada puesto, en dos pasos que se leen de un vistazo. */
 const HOW: Record<GameId, [string, string]> = {

@@ -4,6 +4,7 @@ import { cabecera, estadoDe } from '../ui/cabecera';
 import { connect } from '../net/link';
 import { botonImagen, engancharImagen } from '../historial/compartir';
 import { goFull, holdStill } from '../futbol/touch';
+import { engancharAfuera, pantallaAfuera, type Afuera } from '../ui/afuera';
 import { openGuide } from './guide';
 import { makePreview, type Preview } from './preview';
 import { DEFAULT_SETTINGS, DIFFICULTIES, HEROES, ITEMS, RARITIES, SECTORS, SKILLS, cardText, type Card, type Command, type Difficulty, type FromRoom, type HeroId, type SeatState, type Shared } from './protocol';
@@ -27,6 +28,8 @@ let lefty = localStorage.getItem('gd.enjambre.lefty') === '1';
 let shared: Shared | null = null;
 let online = false;
 let menuOpen = false;
+/** Por qué la sala lo dejó afuera, si lo dejó. */
+let problem: Afuera | null = null;
 let screen = '';
 /** Lo que ya se dibujó en la pantalla de cartas: no se redibuja si no cambió, para no perder un toque. */
 let drawn = '';
@@ -58,6 +61,12 @@ const link = connect<FromRoom>(
       render();
     } else if (msg.t === 'all') {
       shared = msg.d;
+      render();
+    } else if (msg.t === 'error') {
+      problem = msg.code;
+      if (msg.code === 'out') sessionStorage.removeItem(`gd.enjambre.k.${room}`);
+      releaseControls();
+      document.body.classList.remove('playing');
       render();
     }
   },
@@ -147,6 +156,12 @@ function cardHtml(c: Card, i: number): string {
 }
 
 function render(): void {
+  if (problem) {
+    screen = 'afuera';
+    app.innerHTML = pantallaAfuera(problem);
+    engancharAfuera(app);
+    return;
+  }
   if (!shared) {
     screen = 'wait';
     app.innerHTML = `<div class="screen"><div class="box"><span class="tag">Data Center 2.0</span><div class="title">Enjambre</div><div style="margin-top:8px;opacity:.75">${online ? 'Entrando a la sala…' : 'Buscando el proyector…'}</div></div></div>`;

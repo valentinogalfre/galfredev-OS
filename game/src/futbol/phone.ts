@@ -92,7 +92,7 @@ function onMessage(message: FromRoom): void {
     const avatar = store('avatar');
     if (avatar) command({ a: 'avatar', v: avatar });
   } else if (message.t === 'error') {
-    problem = { room: 'Esta sala ya cerró. Escaneá de nuevo el código de la pared.', name: 'Ese nombre no sirve. Probá con otro.', full: 'La sala está llena.', moved: 'Este control se abrió en otra pestaña. Entrá de nuevo para jugar desde acá.' }[message.code];
+    problem = { room: 'Esta sala ya cerró. Escaneá de nuevo el código de la pared.', name: 'Ese nombre no sirve. Probá con otro.', full: 'La sala está llena.', moved: 'Este control se abrió en otra pestaña. Entrá de nuevo para jugar desde acá.', out: 'Te sacaron de la sala. Podés volver a entrar.' }[message.code];
     link?.close();
     link = null;
     me = null;
@@ -392,7 +392,6 @@ function paintPad(): void {
 }
 
 // La palanca sale treinta veces por segundo jugando, y un aviso de vida el resto del tiempo.
-let beat = 0;
 let lastBeat = 0;
 let lastSent = '';
 let sentAt = 0;
@@ -414,7 +413,6 @@ setInterval(() => {
   } else if (performance.now() - lastBeat > 3000) {
     lastBeat = performance.now();
     if (lastSent !== '0|0|0') send(true);
-    link?.send({ t: 'ping', n: ++beat });
   }
 }, 33);
 
