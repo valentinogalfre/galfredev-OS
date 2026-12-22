@@ -96,7 +96,9 @@ class UpdateTest {
     @Test
     fun `contrato - el workflow publica el APK con el nombre que busca el actualizador`() {
         val workflow = File("../.github/workflows/release.yml").readText()
-        assertTrue(workflow.contains("apk=\"galfredev-os-\${{ steps.version.outputs.version }}.apk\""))
+        // La versión la saca del tag el job que lo revisa, y de ahí la toma el que publica.
+        assertTrue(workflow.contains("version: \${{ steps.version.outputs.version }}"))
+        assertTrue(workflow.contains("apk=\"galfredev-os-\${{ needs.check.outputs.version }}.apk\""))
         assertEquals("^galfredev-os-{version}\\.apk$", UpdatePlan.ASSET)
     }
 
