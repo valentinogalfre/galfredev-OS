@@ -5,7 +5,7 @@ otra, y en el medio está **la sala**: un servidor chiquito dentro del launcher 
 lado al otro. Un juego nuevo es, casi entero, un par de páginas en `game/`. La parte de Android se
 reduce a unas diez líneas.
 
-Hoy hay dos juegos, y conviene copiar el que más se parezca al tuyo:
+Hoy hay seis juegos, y conviene copiar el que más se parezca al tuyo:
 
 | Juego | Pared | Celular | Código |
 |---|---|---|---|
@@ -186,10 +186,11 @@ cd game && npm ci && npm run build && cd ..
 scripts/juegos-en-la-compu.sh
 ```
 
-Imprime cuatro direcciones:
+Imprime dos direcciones por juego, la de la pared y la del celular:
 
 - `PARED` y `VOLANTE`, para la carrera.
 - `FUTBOL` y `JUGADOR`, para el picadito.
+- `GRAVEDAD`, `BOXHEAD` (Horda), `ENJAMBRE` y `KERMES`, cada una con su `_CELU`.
 
 Abrí la pared en una pestaña y el celular en otras. Las herramientas de desarrollo del navegador
 simulan un teléfono acostado. La sala deja dos jugadores por dirección, así que para probar con más

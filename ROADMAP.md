@@ -11,6 +11,19 @@ celulares simulados y con un Claude de mentira. Está instalada en el Fika P8 de
 2026-11-12: la página nueva responde por HTTP y por HTTPS, y Control total quedó activo.
 **Falta verla andar en el equipo.**
 
+La última publicada es la 1.16.3, del 2026-12-14. Desde la 1.4.0 cada versión sale firmada con la
+clave oficial y el proyector la encuentra en «Buscar actualizaciones». Después de esa se sumaron
+cuatro juegos (Horda y Gravedad en la 1.5.0, Enjambre en la 1.8.0 y Noche de Kermés en la 1.11.0) y
+el historial de partidas (1.14.0). La carrera se midió y se ajustó en el Fika P8. De los otros
+juegos no hay mediciones anotadas.
+
+## De los juegos, lo que falta medir en el equipo
+
+1. Cuántos cuadros por segundo dan Enjambre y Noche de Kermés, que son en 3D, y en qué nitidez
+   terminan. Se ajustan solos según lo que miden, pero el resultado en el Fika P8 no está anotado.
+2. Cada juego con todos sus lugares ocupados y celulares de verdad: si el mando responde y si se
+   corta alguna conexión.
+
 ## Lo de la 1.3.0, que falta ver en el equipo
 
 1. Leer el diagnóstico (celular, Apps, «Diagnóstico del equipo»): cómo se presenta el equipo,
@@ -78,8 +91,6 @@ todavía en el Fika P8:
 - Presentaciones: que quien presenta vea sus notas y la página que sigue en el celular.
 - Que Claude vea la imagen. En Android 11 en adelante un servicio de accesibilidad puede sacar
   capturas; en Android 9, no.
-
-- Firmar las versiones con una clave propia y publicar releases.
 - Fijar la firma de las 14 apps del catálogo que todavía no la tienen.
 - Resolver las versiones en el CI y publicar un JSON propio, si el catálogo crece. La API
   de GitHub sin autenticar da 60 pedidos por hora.
