@@ -12,7 +12,7 @@ class GameAssetsTest {
         val root = File("src/main/assets/carrera")
         val files = root.walkTopDown().filter { it.isFile }.toList()
         assertTrue(files.any { it.name.startsWith("gallery-") && it.extension == "png" })
-        assertTrue(files.any { it.name.startsWith("corte-") && it.extension == "ogg" })
+        for (juego in listOf("corte", "patas")) assertTrue(files.any { it.name.startsWith("$juego-") && it.extension == "ogg" })
         assertEquals("audio/wav", CarreraFiles.TYPES["wav"])
         assertEquals("audio/ogg", CarreraFiles.TYPES["ogg"])
         assertEquals("image/png", CarreraFiles.TYPES["png"])

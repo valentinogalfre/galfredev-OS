@@ -22,7 +22,7 @@ export interface Juego<E extends Comun> {
   /** El mando va acostado. */
   acostado: boolean;
   /** Si algo del juego se hace moviendo el celular. */
-  gestos?: boolean;
+  gestos?: () => boolean;
   /** Lo que se puede elegir en la sala. */
   sala(e: E, manda: boolean): string;
   empezar: string;
@@ -35,6 +35,8 @@ export interface Juego<E extends Comun> {
   ver(e: E): void;
   tuyo(d: Record<string, unknown>): void;
   fin(e: E): string;
+  /** Un botón propio que se resuelve en el celular. Devuelve si era suyo; si no, el pedido va a la pared. */
+  accion?(a: string, v: string): boolean;
 }
 
 export interface Cel<E extends Comun> {
@@ -43,6 +45,10 @@ export interface Cel<E extends Comun> {
   id: number;
   estado: E | null;
   pide(a: string, d?: object): void;
+  /** Manda el mando en este instante, sin esperar el próximo turno. */
+  ya(): void;
+  /** Vuelve a dibujar la pantalla: algo propio del celular cambió. */
+  refrescar(): void;
 }
 
 const esc = (t: string): string => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -55,10 +61,10 @@ export function celular<E extends Comun>(armar: (cel: Cel<E>) => Juego<E>): void
   goFull();
   const app = document.getElementById('app') as HTMLElement;
   const guarda = { get: (k: string) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } } };
-  let link: Link | null = null, linea = false, problema: Afuera | null = null, menu = false, pantalla = '', visto = '';
+  let link: Link | null = null, linea = false, problema: Afuera | null = null, menu = false, pantalla = '', visto = '', mandar: { ya(): void } | null = null;
   const cel: Cel<E> = {
     yo: leerYo({ getItem: (k) => guarda.get(k) || null, setItem: guarda.set }), gestos: new Gestos(), id: 0, estado: null,
-    pide: (a, d = {}) => link?.send({ t: 'cmd', d: { a, ...d } }),
+    pide: (a, d = {}) => link?.send({ t: 'cmd', d: { a, ...d } }), ya: () => mandar?.ya(), refrescar: () => dibujar(),
   };
   const { yo } = cel, juego = armar(cel), room = datosCel.get('r') || '';
   const guardar = () => { guardarYo({ getItem: guarda.get, setItem: guarda.set }, yo); ajustes.vibra = yo.vibra; ajustes.curva = yo.curva; document.body.classList.toggle('gm-zurdo', yo.zurdo); };
@@ -151,7 +157,7 @@ export function celular<E extends Comun>(armar: (cel: Cel<E>) => Juego<E>): void
       if (!n) { (ver.querySelector('input') as HTMLInputElement).focus(); return; }
       yo.n = n;
       // El permiso de los sensores en iPhone solo se puede pedir desde un toque: se aprovecha este.
-      if (juego.gestos) void cel.gestos.pedir();
+      if (juego.gestos?.()) void cel.gestos.pedir();
       entrar();
     } else if (a === 'cara') { leerNombre(); yo.f = (yo.f + v + CARAS.length) % CARAS.length; soy(); }
     else if (a === 'color') { leerNombre(); yo.c = color0 = v; soy(); }
@@ -162,8 +168,8 @@ export function celular<E extends Comun>(armar: (cel: Cel<E>) => Juego<E>): void
     else if (a === 'menu') menu = true;
     else if (a === 'listo') menu = false;
     else if (a === 'pasar' || a === 'sacar') cel.pide(a, { id: Number(b.dataset.id) });
-    else {
-      if (a === 'empezar' && juego.gestos) void cel.gestos.pedir();
+    else if (!juego.accion?.(a, b.dataset.v ?? '')) {
+      if (a === 'empezar' && juego.gestos?.()) void cel.gestos.pedir();
       if (a === 'sala' || a === 'cerrar') menu = false;
       cel.pide(a, b.dataset.v === undefined ? {} : { v: Number.isNaN(v) ? b.dataset.v : v });
     }
@@ -173,7 +179,7 @@ export function celular<E extends Comun>(armar: (cel: Cel<E>) => Juego<E>): void
   const leerNombre = () => { const i = ver.querySelector('input'); if (i) yo.n = limpio(i.value); };
   app.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && (ev.target as Element).matches('input')) (ver.querySelector('[data-act="entrar"]') as HTMLElement).click(); });
 
-  transmitir(() => link, () => (pantalla === 'juego' && !menu && linea ? juego.lee() : null));
+  mandar = transmitir(() => link, () => (pantalla === 'juego' && !menu && linea ? juego.lee() : null));
   if (!room) problema = 'room';
   // Quien ya jugó, o viene del control del proyector, entra derecho.
   else if (yo.n && (guarda.get('gd.sala') === room || datosCel.get('c') === '1' || datosCel.get('n'))) entrar();

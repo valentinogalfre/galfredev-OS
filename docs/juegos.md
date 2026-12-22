@@ -13,7 +13,7 @@ Conviene copiar el que más se parezca al tuyo:
 | El picadito | `game/futbol.html` | `game/jugador.html` | `game/src/futbol/` |
 | Data Center 2.0: Enjambre | `game/enjambre.html` | `game/enjambre-celu.html` | `game/src/enjambre/` |
 | Noche de Kermés | `game/kermes.html` | `game/kermes-celu.html` | `game/src/kermes/` |
-| Gravedad | `game/gravedad.html` | `game/gravedad-celu.html` | `game/src/gravedad/` |
+| Patas para arriba | `game/patas.html` | `game/patas-celu.html` | `game/src/patas/` |
 | Corte de luz | `game/corte.html` | `game/corte-celu.html` | `game/src/corte/` |
 
 Enjambre es el que hay que mirar para un juego en 3D con muchos enemigos: `enjambre/sim.ts` es la partida,
@@ -24,13 +24,13 @@ Noche de Kermés es el que hay que mirar para una colección de minijuegos con h
 lleva la noche (ruleta, apuestas, fichas, premios y podio), `kermes/games.ts` tiene los seis puestos y
 `kermes/stands.ts` los dibuja. Está contado entero en [kermes.md](kermes.md).
 
-Gravedad es el que hay que mirar para un juego de un solo botón en 2D sobre canvas. La pista se arma con
-piezas (`gravedad/sim.ts`, `extendTrack`) separadas por un tramo de piso y techo enteros, y cada mapa tiene su
-rango de dificultad en `DIFFICULTY`. Cada corredor tiene tres vidas por ronda; se puntúa 1 por cada 1 % de pista,
-1 por chispa y un extra por orden de llegada (`ARRIVE_BONUS`). `node tools/gravedad/balance.ts 20` corre partidas
-de cuatro bots por mapa y muestra cuántos llegan, cuánto duran y cuántas veces se caen;
-`node tools/gravedad/balance.ts 20 1 1` usa un bot que nunca falla y con una sola vida, y sirve para comprobar
-que una pieza nueva se puede pasar. `gravedad.html?demo=caos` larga una partida de bots sin celulares.
+Patas para arriba es el que hay que mirar para un juego de un solo botón. `patas/cuartos.ts` arma cada edificio con una
+semilla: qué cuartos tocan, dónde van los agujeros, las paredes y los premios, siempre con aire para pasar.
+`patas/sim.ts` es la carrera sin dibujar nada, con la gente y los muebles sueltos cayendo para donde tira la gravedad de
+cada cuarto. `patas/bots.ts` imagina seis maneras de tocar y elige la mejor, con la misma cuenta que mueve a las
+personas; por eso sirve también para comprobar que un cuarto nuevo se puede pasar: `node tools/patas/balance.ts 5 1 1`
+corre cinco carreras con bots que no se equivocan, que casi nunca tienen que caerse. `patas.html?demo&n=6&pisos=1` larga
+una carrera sin celulares.
 
 Corte de luz es el que hay que mirar para un juego nuevo: está hecho con la base común (abajo). `corte/pisos.ts`
 tiene los cinco pisos escritos como mapas de letras, `corte/sim.ts` la partida entera sin dibujar nada, `corte/luz.ts`
@@ -49,7 +49,7 @@ Los juegos nuevos comparten tres carpetas. Lo que está ahí no hay que volver a
 |---|---|
 | `game/src/lienzo/` | El motor 2D. Todos los dibujos se hacen una vez con trazos en una lámina (`Atlas`) y después viajan a la placa de video como cuadraditos recortados: un cuadro entero de Corte de luz son 14 llamadas. También el bucle a paso fijo (`andar`), las letras y los vecinos en piyama (`vecino.ts`) |
 | `game/src/mando/` | El celular entero salvo lo propio del juego: entrar con nombre, color y cara, la sala, los ajustes (zurdo, vibración, sensibilidad), volver si se corta y las piezas del mando (`palanca`, `boton`, `deslizar`). Cada juego completa la interfaz `Juego` de `cel.ts` |
-| `game/src/pared/` | La sala del lado de la pared: quién está, quién manda, los colores sin repetir, el QR y contarles a todos cómo va (`Sala`) |
+| `game/src/pared/` | La sala del lado de la pared: quién está, quién manda, los colores sin repetir, el QR, contarles a todos cómo va (`Sala`), los vecinos que completan (`bots.ts`) y un título para cada uno al final (`premios.ts`) |
 
 Topes que se controlan con tests (`dibujo.test.ts` de cada juego): hasta 40 llamadas a la placa por cuadro. El
 proyector tiene la placa de un televisor, y ahí lo caro es cada llamada, no lo que lleva adentro.

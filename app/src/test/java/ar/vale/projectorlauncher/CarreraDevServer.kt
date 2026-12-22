@@ -31,9 +31,9 @@ fun main(args: Array<String>) {
     val play = "http://${args.getOrElse(1) { "127.0.0.1" }}:$port/carrera/jugador.html#r=${room.code}"
     println("FUTBOL http://127.0.0.1:$port/carrera/futbol.html#s=${room.hostSecret}&tls=0&qr=${CarreraActivity.qr(play)}")
     println("JUGADOR $play")
-    val grav = "http://${args.getOrElse(1) { "127.0.0.1" }}:$port/carrera/gravedad-celu.html#r=${room.code}"
-    println("GRAVEDAD http://127.0.0.1:$port/carrera/gravedad.html#s=${room.hostSecret}&tls=0&qr=${CarreraActivity.qr(grav)}")
-    println("GRAVEDAD_CELU $grav")
+    val patas = "http://${args.getOrElse(1) { "127.0.0.1" }}:$port/carrera/patas-celu.html#r=${room.code}"
+    println("PATAS http://127.0.0.1:$port/carrera/patas.html#s=${room.hostSecret}&tls=0&qr=${CarreraActivity.qr(patas)}")
+    println("PATAS_CELU $patas")
     val corte = "http://${args.getOrElse(1) { "127.0.0.1" }}:$port/carrera/corte-celu.html#r=${room.code}"
     println("CORTE http://127.0.0.1:$port/carrera/corte.html#s=${room.hostSecret}&tls=0&qr=${CarreraActivity.qr(corte)}")
     println("CORTE_CELU $corte")

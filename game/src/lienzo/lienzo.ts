@@ -46,7 +46,7 @@ export class Lienzo {
   private dibujos = 0;
   private trozos = 0;
   /** Escala y corrimiento del mundo a la pantalla, y si se dibuja dado vuelta (en una textura). */
-  private cam = { x: 0, y: 0, z: 1, giro: 1, w: 0, h: 0 };
+  private cam = { x: 0, y: 0, z: 1, giro: 1, vuelco: 1 };
 
   constructor(gl: WebGLRenderingContext, w = 1280, h = 720) {
     this.gl = gl;
@@ -147,10 +147,10 @@ export class Lienzo {
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
-  /** Qué punto del mundo queda en el centro, y con cuánto aumento. */
-  camara(x: number, y: number, z = 1): void {
+  /** Qué punto del mundo queda en el centro, y con cuánto aumento. [vuelco] en −1 deja todo patas para arriba. */
+  camara(x: number, y: number, z = 1, vuelco = 1): void {
     this.volcar();
-    Object.assign(this.cam, { x, y, z });
+    Object.assign(this.cam, { x, y, z, vuelco });
     this.actual = null;
   }
 
@@ -260,7 +260,7 @@ export class Lienzo {
     if (this.actual !== p) {
       this.actual = p;
       gl.useProgram(p.id);
-      const { x, y, z, giro } = this.cam, ex = (2 * z) / this.w, ey = ((-2 * z) / this.h) * giro;
+      const { x, y, z, giro, vuelco } = this.cam, ex = (2 * z) / this.w, ey = ((-2 * z) / this.h) * giro * vuelco;
       gl.uniform4f(p.m, ex, ey, -x * ex, -y * ey);
     }
     if (p.k) gl.uniform2f(p.k, kx, ky);

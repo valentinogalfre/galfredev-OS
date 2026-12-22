@@ -4,19 +4,20 @@
  * Los jugadores se reconocen por el nombre que escriben en el celular.
  */
 
-export type GameId = 'carrera' | 'futbol' | 'corte' | 'gravedad' | 'horda' | 'enjambre' | 'kermes';
+export type GameId = 'carrera' | 'futbol' | 'corte' | 'patas' | 'gravedad' | 'horda' | 'enjambre' | 'kermes';
 
 export const JUEGOS: Record<GameId, string> = {
   carrera: 'Carrera',
   futbol: 'Picadito',
   corte: 'Corte de luz',
+  patas: 'Patas para arriba',
   gravedad: 'Gravedad',
   horda: 'Horda',
   enjambre: 'Data Center 2.0',
   kermes: 'Noche de Kermés'
 };
 
-export const ORDEN: readonly GameId[] = ['carrera', 'futbol', 'corte', 'enjambre', 'kermes', 'gravedad', 'horda'];
+export const ORDEN: readonly GameId[] = ['carrera', 'futbol', 'corte', 'patas', 'enjambre', 'kermes', 'gravedad', 'horda'];
 
 /** Un renglón del podio. `bot` marca a los que no son personas: aparecen en la imagen pero no suman a la tabla. */
 export interface Fila {
@@ -187,7 +188,7 @@ export function records(lista: readonly Partida[]): Record_[] {
 
 /** Cuántas partidas tiene cada juego. */
 export function porJuego(lista: readonly Partida[]): Record<GameId, number> {
-  const out = { carrera: 0, futbol: 0, corte: 0, gravedad: 0, horda: 0, enjambre: 0, kermes: 0 };
+  const out = { carrera: 0, futbol: 0, corte: 0, patas: 0, gravedad: 0, horda: 0, enjambre: 0, kermes: 0 };
   for (const p of lista) out[p.juego]++;
   return out;
 }

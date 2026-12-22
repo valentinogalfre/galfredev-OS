@@ -28,6 +28,7 @@ export class Gestos {
   private hayRumbo = false;
   private pico = 0;
   private quieto = 0;
+  private oye = false;
 
   /** Pide permiso si hace falta (iPhone). Tiene que llamarse desde un toque. */
   async pedir(): Promise<boolean> {
@@ -35,8 +36,11 @@ export class Gestos {
     if (typeof DeviceMotionEvent === 'undefined') return false;
     const ask = (DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> }).requestPermission;
     if (ask) { try { if ((await ask.call(DeviceMotionEvent)) !== 'granted') return false; } catch { return false; } }
-    addEventListener('devicemotion', (e) => this.lee(e));
-    addEventListener('deviceorientation', (e) => { if (e.alpha !== null) { this.rumbo = (-e.alpha * Math.PI) / 180; this.hayRumbo = true; } });
+    if (!this.oye) {
+      this.oye = true;
+      addEventListener('devicemotion', (e) => this.lee(e));
+      addEventListener('deviceorientation', (e) => { if (e.alpha !== null) { this.rumbo = (-e.alpha * Math.PI) / 180; this.hayRumbo = true; } });
+    }
     await new Promise((ya) => setTimeout(ya, 500));
     return this.vivo;
   }

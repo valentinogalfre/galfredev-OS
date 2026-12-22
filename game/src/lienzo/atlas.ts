@@ -81,6 +81,8 @@ export class Letras {
   private readonly h = 512;
   private x = 2;
   private y = 2;
+  /** Lo más alto del renglón en curso: mezclando tamaños, el de abajo no puede empezar antes. */
+  private alto = 0;
   private sucio = false;
 
   constructor(lz: Lienzo, densidad = 2, nueva: Hoja = hoja) {
@@ -98,13 +100,15 @@ export class Letras {
     c.font = letra;
     const aire = placa ? px * 0.42 : px * 0.12;
     const pw = Math.min(this.w - 8, Math.ceil(c.measureText(texto).width + aire * 2 * d)), ph = Math.ceil(px * 1.36 * d);
-    if (this.x + pw + 2 > this.w) { this.x = 2; this.y += ph + 4; }
+    if (this.x + pw + 2 > this.w) { this.x = 2; this.y += this.alto + 4; this.alto = 0; }
     if (this.y + ph + 2 > this.h) {
       // Se llenó: se empieza de nuevo. Pasa cuando ya se escribieron cientos de textos distintos.
       this.mapa.clear();
       c.clearRect(0, 0, this.w, this.h);
       this.x = this.y = 2;
+      this.alto = 0;
     }
+    this.alto = Math.max(this.alto, ph);
     const { x, y } = this;
     if (placa) {
       c.fillStyle = placa;

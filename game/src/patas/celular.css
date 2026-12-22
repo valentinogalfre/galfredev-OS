@@ -1,0 +1,47 @@
+/* Toda la pantalla es el botón, del color de cada uno. La losa marca para dónde tira la gravedad. */
+.pa-mando { position: absolute; inset: 0; overflow: hidden; background: var(--c); color: #1b2450; touch-action: none; }
+.pa-losa { position: absolute; left: 0; right: 0; bottom: 0; height: 17%; background: #2a3f9e; border-top: 8px solid #fff; transition: transform .16s ease-out; }
+.pa-otra { bottom: auto; top: 0; height: 17%; border-top: 0; border-bottom: 8px solid #fff; transform: translateY(-101%); }
+.pa-techo .pa-losa { transform: translateY(101%); }
+.pa-techo .pa-otra { transform: none; }
+.pa-cuerpo { position: absolute; left: 50%; bottom: calc(17% + 4px); width: min(62vw, 270px); margin-left: calc(min(62vw, 270px) / -2); transition: transform .2s cubic-bezier(.3, 1.3, .5, 1), bottom .2s ease-in; }
+.pa-techo .pa-cuerpo { bottom: calc(83% - min(62vw, 270px) - 4px); transform: rotate(180deg); }
+.pa-yo { display: block; width: 100%; }
+.pa-toque .pa-yo { animation: pa-bote .22s; }
+@keyframes pa-bote { 40% { transform: scale(1.12, .84); } }
+.pa-golpe { animation: pa-tiembla .4s; }
+@keyframes pa-tiembla { 20% { transform: translate(-10px, 6px); } 40% { transform: translate(9px, -7px); } 60% { transform: translate(-7px, -4px); } 80% { transform: translate(5px, 3px); } }
+.pa-tira { position: absolute; z-index: 2; left: 20px; right: 20px; top: 50%; margin-top: -84px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+.pa-vidas { display: flex; gap: 6px; }
+.pa-vidas i { width: 26px; height: 24px; background: #1b2450; opacity: .2; clip-path: path('M13 23C-4 11 1 0 8 0c3 0 5 3 5 4 0-1 2-4 5-4 7 0 12 11-5 23z'); }
+.pa-vidas .on { background: #fff; opacity: 1; }
+.pa-puesto { font: 800 40px/1 var(--titulo); }
+.pa-dice { position: absolute; left: 24px; right: 24px; top: 50%; text-align: center; font: 800 min(12vw, 52px)/1 var(--titulo); pointer-events: none; transform: translateY(-50%); }
+.pa-techo:not(.pa-afuera) .pa-tira { margin-top: 48px; }
+.pa-turbo { background: repeating-linear-gradient(0deg, var(--c) 0 26px, #fff 26px 34px); background-size: 100% 34px; animation: pa-corre .16s linear infinite; }
+@keyframes pa-corre { to { background-position: 0 34px; } }
+.pa-turbo .pa-dice { background: var(--c); }
+.pa-burbuja .pa-losa { transform: translateY(101%); }
+.pa-burbuja .pa-otra { transform: translateY(-101%); }
+.pa-burbuja .pa-cuerpo { bottom: 12%; transform: none; padding: 26px; border-radius: 50%; background: rgba(255, 255, 255, .34); border: 6px solid #fff; animation: pa-flota 1.6s ease-in-out infinite alternate; }
+.pa-burbuja .pa-dice { top: 26%; font-size: min(8.4vw, 36px); }
+@keyframes pa-flota { to { transform: translateY(-22px); } }
+.pa-espera .pa-dice { font-size: min(10vw, 44px); }
+.pa-escoba { display: none; }
+.pa-afuera { background: #2a3f9e; color: #fff; }
+.pa-afuera .pa-losa { transform: none; background: var(--c); }
+.pa-afuera .pa-otra { transform: translateY(-101%); }
+.pa-afuera .pa-cuerpo { bottom: calc(17% + 4px); transform: none; }
+.pa-afuera .pa-dice { top: 24%; }
+.pa-afuera .pa-vidas { display: none; }
+.pa-afuera .pa-escoba { display: block; position: absolute; left: 24px; right: 24px; top: 35%; height: 22px; border-radius: 11px; background: rgba(255, 255, 255, .22); overflow: hidden; pointer-events: none; }
+.pa-escoba i { display: block; height: 100%; background: #ffd23f; transform-origin: 0 50%; }
+@keyframes pa-carga { from { transform: scaleX(0); } to { transform: none; } }
+.pa-mando ~ .ce-menu { top: calc(50% - 22px); left: auto; right: 10px; margin: 0; color: #1b2450; display: none; }
+.pa-espera ~ .ce-menu, .pa-afuera ~ .ce-menu { display: grid; top: max(8px, env(safe-area-inset-top)); }
+.pa-afuera ~ .ce-menu { color: #fff; }
+.pa-prueba { flex: none; border: 0; border-radius: 20px; padding: 20px 18px; background: #ffd23f; color: #1b2450; text-align: center; }
+.pa-prueba:active { transform: rotate(180deg); transition: transform .12s; }
+.pa-prueba b { display: block; font: 800 24px/1 var(--titulo); }
+.pa-prueba small { display: block; margin-top: 6px; font: 500 15px/1.2 var(--texto); }
+.pa-colgado { transform: rotate(180deg); }

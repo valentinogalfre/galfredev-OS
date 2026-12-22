@@ -30,9 +30,9 @@ import ar.vale.projectorlauncher.carrera.CorteActivity
 import ar.vale.projectorlauncher.carrera.EnjambreActivity
 import ar.vale.projectorlauncher.carrera.HistorialActivity
 import ar.vale.projectorlauncher.carrera.KermesActivity
+import ar.vale.projectorlauncher.carrera.PatasActivity
 import ar.vale.projectorlauncher.carrera.CarreraActivity
 import ar.vale.projectorlauncher.carrera.FutbolActivity
-import ar.vale.projectorlauncher.carrera.GravedadActivity
 import ar.vale.projectorlauncher.juntada.JuntadaActivity
 import ar.vale.projectorlauncher.device.SystemScreens
 import ar.vale.projectorlauncher.apps.Streaming
@@ -468,8 +468,8 @@ class LauncherActivity : GdActivity() {
                 panelRow(extra, getString(R.string.home_futbol_open), null, R.drawable.ic_target) {
                     openScreen(Intent(this, FutbolActivity::class.java), getString(R.string.home_futbol_open))
                 }
-                panelRow(extra, getString(R.string.home_gravedad_open), null, R.drawable.ic_play) {
-                    openScreen(Intent(this, GravedadActivity::class.java), getString(R.string.home_gravedad_open))
+                panelRow(extra, getString(R.string.home_patas_open), null, R.drawable.ic_play) {
+                    openScreen(Intent(this, PatasActivity::class.java), getString(R.string.home_patas_open))
                 }
                 panelRow(extra, getString(R.string.home_corte_open), null, R.drawable.ic_target) {
                     openScreen(Intent(this, CorteActivity::class.java), getString(R.string.home_corte_open))

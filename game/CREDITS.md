@@ -34,8 +34,9 @@ python3 tools/car/adaptar.py bajado.glb src/assets/car-deportivo.glb
 Las grabaciones de `src/assets/sonido.wav` son de freesound.org, en dominio público (CC0 1.0). La lista y cómo
 rehacer el archivo están en `tools/sonido/LEEME.md`.
 
-**Corte de luz.** Todos los sonidos salen de cuentas: los arma `tools/sonido/corte.mjs`, sin grabaciones de nadie. Los
-dibujos (vecinos, muebles, sombras) son trazos escritos en el código.
+**Corte de luz y Patas para arriba.** Todos los sonidos y las músicas salen de cuentas: los arman
+`tools/sonido/corte.mjs` y `tools/sonido/patas.mjs`, sin grabaciones de nadie. Los dibujos (vecinos, muebles, sombras)
+son trazos escritos en el código.
 
 ### Galería tech de la Juntada
 

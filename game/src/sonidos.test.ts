@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CLIPS as enjambre } from './assets/enjambre-clips.ts';
 import { CLIPS as kermes } from './assets/kermes-clips.ts';
-import { CLIPS as gravedad } from './assets/gravedad-clips.ts';
 import { CLIPS as futbol } from './assets/futbol-clips.ts';
 import { CLIPS as corte, HUELLA as huellaCorte } from './assets/corte-clips.ts';
+import { CLIPS as patas, HUELLA as huellaPatas } from './assets/patas-clips.ts';
 // @ts-expect-error: las herramientas que arman los archivos son JavaScript suelto, sin tipos.
 import { SOUNDS, SR } from '../tools/sonido/enjambre.mjs';
 // @ts-expect-error: ídem.
@@ -13,19 +13,21 @@ import { BANKS } from '../tools/sonido/juegos.mjs';
 // @ts-expect-error: ídem.
 import { SONIDOS as bancoCorte } from '../tools/sonido/corte.mjs';
 // @ts-expect-error: ídem.
+import { SONIDOS as bancoPatas } from '../tools/sonido/patas.mjs';
+// @ts-expect-error: ídem.
 import { lay } from '../tools/sonido/sinte.mjs';
 
 type Bank = Record<string, Float32Array>;
 const GAMES: [string, Record<string, readonly [number, number]>, Bank][] = [
   ['enjambre', enjambre, SOUNDS as Bank],
   ['kermes', kermes, (BANKS as Record<string, Bank>).kermes],
-  ['gravedad', gravedad, (BANKS as Record<string, Bank>).gravedad],
   ['futbol', futbol, (BANKS as Record<string, Bank>).futbol],
 ];
 
 /** Los que van comprimidos: en vez de comparar muestra por muestra, se compara la huella de lo que se comprimió. */
 const COMPRIMIDOS: [string, Record<string, readonly [number, number]>, Bank, string][] = [
   ['corte', corte, bancoCorte as Bank, huellaCorte],
+  ['patas', patas, bancoPatas as Bank, huellaPatas],
 ];
 
 /** Cuánto dura un archivo Ogg: la última página dice cuántas muestras hubo hasta ahí. */

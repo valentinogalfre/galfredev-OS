@@ -1,6 +1,6 @@
-// Arma los sonidos de Noche de Kermés, Gravedad y el Picadito. Todo sale de cuentas, sin grabaciones de nadie:
+// Arma los sonidos de Noche de Kermés y el Picadito. Todo sale de cuentas, sin grabaciones de nadie:
 //   node tools/sonido/juegos.mjs
-// deja src/assets/{kermes,gravedad,futbol}.wav con su tabla al lado. El resultado es siempre el mismo.
+// deja src/assets/{kermes,futbol}.wav con su tabla al lado. El resultado es siempre el mismo.
 import { fileURLToPath } from 'node:url';
 import { SR, TAU, reseed, buf, semi, voice, noise, filter, room, finish, wrap, bell, thump, write } from './sinte.mjs';
 
@@ -104,26 +104,6 @@ K.music = calesita(0.19);
 K.musicFast = calesita(0.15);
 export const KERMES = K;
 
-// ───────────────────────── Gravedad ─────────────────────────
-reseed(23);
-const G = {};
-/** Un imán que se da vuelta: el zumbido sube o baja y cierra con un clic. */
-const flip = (up) => make(0.3, (b) => { voice(b, { f0: up ? 240 : 560, f1: up ? 620 : 200, dur: 0.11, fm: 1.4, ratio: 0.5, fmk: 3, k: 2.5, a: 0.004 }); noise(b, { f0: up ? 1200 : 3200, f1: up ? 3600 : 900, dur: 0.1, vol: 0.3, q: 2, k: 3 }); knock(b, up ? 900 : 500, 0.3, 0.09, 0.03); }, 0.1, 0.25);
-G.flipUp = flip(true);
-G.flipDown = flip(false);
-G.land = make(0.16, (b) => { thump(b, 130, 0.06, 1); noise(b, { f0: 1500, f1: 600, dur: 0.03, vol: 0.4, q: 1 }); }, 0.06, 0.2);
-G.power = make(0.7, (b) => { voice(b, { f0: 440, f1: 880, dur: 0.16, vol: 0.5, wave: 'tri', k: 2 }); bell(b, 880, 0.3, 0.7, 0.1); bell(b, 1320, 0.35, 0.5, 0.17); }, 0.2, 0.5);
-G.pulse = make(0.8, (b) => { thump(b, 75, 0.36, 1.2); voice(b, { f0: 200, f1: 46, dur: 0.3, vol: 0.6, fm: 3, ratio: 0.5, fmk: 3, k: 2.5 }); noise(b, { f0: 400, f1: 3000, dur: 0.25, vol: 0.4, q: 1.2, a: 0.03, k: 2.5 }); }, 0.2, 0.5);
-G.shield = make(0.8, (b) => { voice(b, { f0: 520, f1: 990, dur: 0.22, vol: 0.5, k: 2 }); bell(b, 990, 0.45, 0.7, 0.12); voice(b, { f0: 1485, dur: 0.4, vol: 0.25, at: 0.12, k: 3, vib: 0.01, vibHz: 9 }); }, 0.24, 0.6);
-G.spark = make(0.3, (b) => bell(b, 1568, 0.16, 1), 0.14, 0.3);
-G.fall = make(0.7, (b) => { voice(b, { f0: 460, f1: 100, dur: 0.3, vol: 0.7, wave: 'tri', k: 1.2, vib: 0.03, vibHz: 18 }); noise(b, { f0: 1800, f1: 300, dur: 0.3, vol: 0.4, q: 1.2, k: 2 }); thump(b, 80, 0.16, 0.8, 0.26); }, 0.16, 0.4);
-G.arrive = make(1, (b) => { [0, 7, 12].forEach((n, i) => bell(b, 660 * semi(n), 0.4, 0.8, i * 0.09)); noise(b, { f0: 5000, f1: 8000, dur: 0.3, vol: 0.12, kind: 'hp', at: 0.18, k: 3 }); }, 0.24, 0.6);
-G.die = make(0.7, (b) => { voice(b, { f0: 250, f1: 60, dur: 0.3, vol: 0.8, fm: 2.5, ratio: 1.41, fmk: 2, k: 2 }); noise(b, { f0: 2500, f1: 200, dur: 0.25, vol: 0.6, kind: 'lp', k: 3 }); thump(b, 70, 0.2, 0.8, 0.02); }, 0.18, 0.4);
-G.beep = make(0.25, (b) => knock(b, 440, 1, 0, 0.12), 0.1, 0.25);
-G.beepHigh = make(0.6, (b) => { bell(b, 880, 0.35, 1); voice(b, { f0: 880, dur: 0.2, vol: 0.4, wave: 'tri', k: 2 }); }, 0.2, 0.5);
-G.win = make(1.6, (b) => { [0, 4, 7, 12, 16].forEach((n, i) => { bell(b, C5 * semi(n), 0.5, 0.7, i * 0.1); voice(b, { f0: C5 * semi(n) / 2, dur: 0.2, vol: 0.3, at: i * 0.1, wave: 'tri', k: 2 }); }); thump(b, 98, 0.2, 0.6, 0.4); }, 0.26, 0.8);
-export const GRAVEDAD = G;
-
 // ───────────────────────── Picadito ─────────────────────────
 reseed(37);
 const F = {};
@@ -157,6 +137,6 @@ F.victory = make(3.4, (b) => {
 }, 0.24, 0.8);
 export const FUTBOL = F;
 
-export const BANKS = { kermes: K, gravedad: G, futbol: F };
+export const BANKS = { kermes: K, futbol: F };
 if (process.argv[1] === fileURLToPath(import.meta.url)) for (const [name, S] of Object.entries(BANKS)) write(name, S);
 

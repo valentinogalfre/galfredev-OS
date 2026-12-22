@@ -36,23 +36,24 @@ rehacerlos después de tocar `tools/sonido/enjambre.mjs`, desde `game`:
 
 El resultado es siempre el mismo, y `src/sonidos.test.ts` avisa si el archivo quedó viejo.
 
-## Noche de Kermés, Gravedad y Picadito
+## Noche de Kermés y Picadito
 
-Igual que Enjambre: `tools/sonido/juegos.mjs` arma `kermes.wav`, `gravedad.wav` y `futbol.wav` en `src/assets`, cada
-uno con su tabla. Las piezas comunes (voces, ruido filtrado, sala, armado del archivo) están en
+Igual que Enjambre: `tools/sonido/juegos.mjs` arma `kermes.wav` y `futbol.wav` en `src/assets`, cada uno con su
+tabla. Las piezas comunes (voces, ruido filtrado, sala, armado del archivo) están en
 `tools/sonido/sinte.mjs`. Para rehacerlos, desde `game`:
 
     node tools/sonido/juegos.mjs
 
 `src/sonidos.test.ts` avisa si algún archivo quedó viejo, satura, queda mudo o corta en seco.
 
-## Corte de luz
+## Corte de luz y Patas para arriba
 
-`tools/sonido/corte.mjs` arma `corte.ogg` y su tabla. A diferencia de los anteriores va comprimido en Vorbis, que pesa
-la octava parte y lo entiende el navegador del proyector; por eso hace falta tener `ffmpeg`. Para rehacerlo, desde
-`game`:
+`tools/sonido/corte.mjs` y `tools/sonido/patas.mjs` arman `corte.ogg` y `patas.ogg` con sus tablas. A diferencia de los
+anteriores van comprimidos en Vorbis, que pesa la octava parte y lo entiende el navegador del proyector; por eso hace
+falta tener `ffmpeg`. Para rehacerlos, desde `game`:
 
     node tools/sonido/corte.mjs
+    node tools/sonido/patas.mjs
 
 La tabla lleva la huella de los sonidos sin comprimir. `src/sonidos.test.ts` los vuelve a calcular y avisa si la huella
 no coincide, así que nunca queda un archivo viejo sin que se note.
