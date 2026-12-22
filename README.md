@@ -209,7 +209,7 @@ corta; al final hay aplausos, un voto del 1 al 5 y un podio.
 ## Compilar
 
 Hace falta JDK 17 y el Android SDK con la plataforma 35 (Android Studio trae los dos). Para los
-juegos, además, Node 20 o más nuevo.
+juegos, además, Node 22.18 o más nuevo.
 
 ```sh
 ./gradlew assembleDebug        # el APK queda en app/build/outputs/apk/debug/

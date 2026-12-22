@@ -2,7 +2,7 @@ name: galfredev OS (APK + emulador)
 
 # Compila el APK, corre los tests y lint, y lo prueba en un emulador con pantalla de TV a 1080p:
 # recorre las pantallas con el control remoto, saca capturas y falla si la app se cierra sola o
-# si la cinta no está donde corresponde.
+# si la cinta no está donde corresponde. Los juegos van en un job aparte.
 on:
   push:
     branches: [main]
@@ -17,6 +17,33 @@ permissions:
   contents: read
 
 jobs:
+  games:
+    name: Probar los juegos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v7
+      # La versión más vieja que corre los tests en TypeScript sin compilarlos.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Instalar
+        run: npm ci
+      - name: Tests
+        run: npm test
+      - name: Tipos y compilación
+        run: npm run build
+      # El APK lleva los juegos ya compilados y commiteados: tienen que ser los de este código.
+      - name: Los juegos del APK están al día
+        run: |
+          if ! diff -r --brief dist ../app/src/main/assets/carrera; then
+            echo "::error::Los juegos de app/src/main/assets/carrera no salen de este código. Corré npm run pack en game/ y sumá esos archivos al commit."
+            exit 1
+          fi
+
   build:
     name: Compilar y probar
     runs-on: ubuntu-latest
