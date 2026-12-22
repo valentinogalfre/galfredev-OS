@@ -5,6 +5,7 @@ import { caraUrl } from '../mando/cara';
 import { css } from '../lienzo/formas';
 import { color } from '../mando/persona';
 import { qrSvg } from './qr';
+import { esc } from './lamina';
 import type { Partida } from '../historial/registro';
 
 /** Lo que todos los juegos nuevos le cuentan a los celulares. Cada uno suma lo suyo. */
@@ -97,26 +98,9 @@ export class Sala<E extends Comun> {
   }
 }
 
-export const esc = (t: string): string => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export { esc, lamina } from './lamina';
 
 /** Las caras de los que están, para la sala de cualquier juego. */
 export function carasHtml(gente: Comun['gente'], lider: number | null, extra: (id: number) => string = () => ''): string {
   return `<ul class="gp-gente">${gente.map((g) => `<li class="${g.on ? '' : 'gp-ido'}" style="--c:${css(color(g.c))}"><img src="${caraUrl(g, g.on ? 'feliz' : 'susto', 128)}" alt=""><b>${esc(g.n)}</b>${g.id === lider ? '<i>Manda</i>' : ''}${extra(g.id)}</li>`).join('')}</ul>`;
-}
-
-/** Un bloque de la pared que solo se rehace si cambió: tocar la página de más le saca cuadros al juego. */
-export function lamina(clase: string): (html: string | null) => HTMLElement {
-  const el = document.createElement('section');
-  el.className = clase;
-  el.style.display = 'none';
-  document.body.appendChild(el);
-  let hay: string | null = null;
-  return (html) => {
-    if (html !== hay) {
-      if (html !== null) el.innerHTML = html;
-      el.style.display = html === null ? 'none' : '';
-      hay = html;
-    }
-    return el;
-  };
 }

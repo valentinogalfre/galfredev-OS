@@ -10,14 +10,20 @@ import { faceStrip, MOODS, type Mood } from './avatar.ts';
 import { COLORS, type Look } from './protocol.ts';
 
 export type Models = Record<string, THREE.BufferGeometry>;
+export const hexRgb = (hex: number): [number, number, number] => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 
 export const UNIFORMS = {
   uAtlas: { value: null as THREE.Texture | null },
   uTime: { value: 0 },
   /** Cuánto se apaga el mundo (cuando un cartel pide atención). */
   uDim: { value: 1 },
-  uFog: { value: new THREE.Color(0x1b2038) },
+  /** El color de la noche: lo que queda lejos se va para ahí. Va en pantalla, sin convertir. */
+  uFog: { value: raw(0x4a3180) },
+  /** Dónde está la fiesta: x, z y radio de lo que queda bien iluminado. Afuera de ahí es de noche. */
+  uStage: { value: new THREE.Vector4(0, 0, 16, 1) },
 };
+/** Un color tal como se ve en la pantalla. */
+function raw(hex: number): THREE.Color { const [r, g, b] = hexRgb(hex); return new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace); }
 
 function fitAtlas(tex: THREE.Texture, maxTex: number, legacy: boolean): THREE.Texture {
   const img = tex.image as HTMLImageElement | undefined;
@@ -71,26 +77,45 @@ export async function loadAssets(maxTex = 2048, legacy = false): Promise<Models>
   return geo;
 }
 
+/** La luz de la noche, por vértice: cálida donde está la fiesta, violeta en el resto. */
+const NIGHT = /* glsl */ `
+  uniform vec4 uStage;
+  varying vec3 vNight;
+  vec3 night(vec3 world) {
+    float k = 1.0 - smoothstep(uStage.z * 0.72, uStage.z * 1.55, distance(world.xz, uStage.xy));
+    return mix(vec3(0.56, 0.44, 0.96), vec3(1.0), k * uStage.w);
+  }
+`;
+/**
+ * De la cuenta de luz a la pantalla. La curva no llega nunca al blanco: por más focos que se junten, la lona crema sigue
+ * siendo crema y el amarillo, amarillo.
+ */
 const FOG = /* glsl */ `
-  vec3 lit = sqrt(max(c * uDim, vec3(0.0)) * 1.08);
-  float fogK = clamp((vDepth - 42.0) / 88.0, 0.0, 0.78);
-  gl_FragColor = vec4(mix(lit, uFog, fogK), 1.0);
+  vec3 lit = (1.0 - exp(c * -1.55)) * uDim;
+  float fogK = clamp((vDepth - 46.0) / 80.0, 0.0, 0.7);
+  gl_FragColor = vec4(mix(lit, uFog * uDim, fogK), 1.0);
 `;
 
 /** El material del mundo. `team` es el color con que se pinta lo que el modelo marcó como del jugador. */
 export function worldMaterial(team = 0xffffff): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...UNIFORMS, uTeam: { value: new THREE.Color(team) }, uGlow: { value: 0 } },
+    uniforms: { ...UNIFORMS, uTeam: { value: raw(team) }, uGlow: { value: 0 } },
     vertexShader: /* glsl */ `
       attribute vec4 aColor;
       uniform vec3 uTeam;
       varying vec2 vUv;
       varying vec3 vColor;
       varying float vDepth;
+      ${NIGHT}
       void main() {
         vUv = uv;
-        vColor = aColor.rgb * mix(uTeam, vec3(1.0), aColor.a);
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec4 at = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          at = instanceMatrix * at;
+        #endif
+        vNight = night((modelMatrix * at).xyz);
+        vColor = aColor.rgb * mix(uTeam, vec3(1.0), aColor.a) * vNight;
+        vec4 mv = modelViewMatrix * at;
         vDepth = -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,
@@ -104,9 +129,26 @@ export function worldMaterial(team = 0xffffff): THREE.ShaderMaterial {
       varying float vDepth;
       void main() {
         vec3 tex = texture2D(uAtlas, vUv).rgb;
-        vec3 c = tex * (vColor * 1.45 + vec3(0.22, 0.19, 0.16)) + uGlow;
+        vec3 c = tex * vColor * 1.12 + uGlow;
         ${FOG}
       }`,
+  });
+}
+
+/** Le cambia el color del jugador a un material. */
+export function paintTeam(mat: THREE.ShaderMaterial, hex: number): void {
+  const [r, g, b] = hexRgb(hex);
+  (mat.uniforms.uTeam.value as THREE.Color).setRGB(r, g, b, THREE.LinearSRGBColorSpace);
+}
+
+/** El cielo: una cúpula con el degradé pintado en los vértices. */
+export function skyMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uDim: UNIFORMS.uDim },
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: 'attribute vec4 aColor; varying vec3 vColor; void main() { vColor = aColor.rgb; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec3 vColor; uniform float uDim; void main() { gl_FragColor = vec4(vColor * uDim, 1.0); }',
   });
 }
 
@@ -278,17 +320,18 @@ function dollMaterial(): THREE.ShaderMaterial {
         if (vFace > 0.5) {
           vec4 f = texture2D(uFace, vec2((vUv.x + uMood) / 8.0, vUv.y));
           if (f.a < 0.4) discard;
-          c = f.rgb;
+          // La cara ya viene pintada: se compensa la curva para que el blanco de los ojos quede blanco.
+          c = f.rgb * 1.7 + 0.02;
         } else {
-          c = texture2D(uAtlas, vUv).rgb * (vColor * 1.45 + vec3(0.24, 0.21, 0.18)) + uFlash;
-          c += vec3(0.34, 0.20, 0.09) * vRim;
+          c = texture2D(uAtlas, vUv).rgb * vColor * 1.12 + uFlash;
+          c += vec3(0.42, 0.30, 0.16) * vRim;
         }
         ${FOG}
       }`,
   });
 }
 
-export type Pose = 'quieto' | 'camina' | 'festeja' | 'triste' | 'tira' | 'golpea' | 'sentado' | 'maneja' | 'pesca' | 'agarra' | 'tropieza' | 'baila';
+export type Pose = 'quieto' | 'camina' | 'festeja' | 'triste' | 'tira' | 'golpea' | 'sentado' | 'maneja' | 'pesca' | 'agarra' | 'tropieza' | 'baila' | 'tironea' | 'sostiene' | 'agachado' | 'estatua';
 
 /** Un muñeco: una malla, un material, y sus huesos movidos a mano. */
 export class Doll {
@@ -333,7 +376,7 @@ export class Doll {
     if (m[`extra_${look.extra}`]) parts.push({ g: m[`extra_${look.extra}`], bone: 0 });
     this.mesh.geometry.dispose();
     this.mesh.geometry = merge(parts);
-    (this.mat.uniforms.uTeam.value as THREE.Color).setHex(COLORS[look.color % COLORS.length]);
+    paintTeam(this.mat, COLORS[look.color % COLORS.length]);
     if (faceChanged) {
       if (this.faceTex) this.faceTex.dispose();
       this.faceTex = new THREE.CanvasTexture(faceStrip(look.cara));
@@ -422,6 +465,28 @@ export class Doll {
         y = -0.25 * k;
         break;
       }
+      case 'tironea': {
+        // Tirando de la soga: el cuerpo para atrás, y el tirón que se marca con cada gesto.
+        const k = Math.max(0, 1 - this.act / 0.35);
+        set(2, -1.45, 0.25); set(3, -1.45, -0.25); set(4, -0.5 - k * 0.3, -0.1); set(5, 0.35 + k * 0.2, 0.1); set(1, -0.12 - k * 0.25); set(0, 0);
+        lean = -0.28 - k * 0.34;
+        y = -0.08;
+        break;
+      }
+      case 'sostiene':
+        set(2, -1.7 + breathe, 0.35); set(3, -1.7 + breathe, -0.35); set(4, 0, -0.1); set(5, 0, 0.1); set(1, -0.2, Math.sin(time * 9) * 0.06); set(0, 0);
+        y = Math.abs(Math.sin(time * 10)) * 0.05;
+        break;
+      case 'agachado':
+        set(2, -0.6, 0.7); set(3, -0.6, -0.7); set(4, -1.5, -0.3); set(5, -1.5, 0.3); set(1, 0.6); set(0, 0.2);
+        y = -0.5;
+        lean = 0.3;
+        break;
+      case 'estatua':
+        // Quieto de verdad: ni respira. Con un pie en el aire, que es como queda uno en el cigarrillo cuarenta y tres.
+        set(2, 0.7, -0.35); set(3, -0.9, 0.35); set(4, -0.6); set(5, 0.1); set(1, 0); set(0, 0);
+        lean = 0.06;
+        break;
       default:
         set(2, breathe * 2, -0.06 - breathe); set(3, -breathe * 2, 0.06 + breathe); set(4, 0); set(5, 0); set(1, breathe, Math.sin(t * 0.7) * 0.07); set(0, 0);
         y = breathe * 0.4;
@@ -432,4 +497,3 @@ export class Doll {
   }
 }
 
-export const hexRgb = (hex: number): [number, number, number] => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];

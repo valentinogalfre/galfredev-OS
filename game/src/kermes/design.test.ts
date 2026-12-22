@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const read = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
 const tokens = read('./tokens.css') + read('../enjambre/tokens.css');
 const sheets = ['wall.css', 'phone.css'].map((name) => ({ name, css: read(`./${name}`).replace(/\/\*[\s\S]*?\*\//g, '') }));
-const sources = ['wall.ts', 'phone.ts'].map((name) => ({ name, code: read(`./${name}`) }));
+const sources = ['wall.ts', 'carteles.ts', 'plaza.ts', 'phone.ts', 'pantallas.ts', 'mandos.ts'].map((name) => ({ name, code: read(`./${name}`) }));
 const TIMES = ['.08s', '.12s', '.16s', '.25s', '.45s', '.7s'];
 
 function decls(css: string, prop: RegExp): string[] {
@@ -43,7 +43,7 @@ for (const { name, css } of sheets) {
 
   test(`kermés - ${name} solo usa filetes de 1, 2 y 4 px`, () => {
     // La flecha al objetivo es un triángulo hecho con bordes: no es un filete.
-    const bad = decls(css.replace(/\.flecha \{[^}]*\}/, ''), /^border(-(top|left|right|bottom))?$/).filter((d) => !/: (0|none|(1|2|4)px solid )/.test(d) && !/transparent/.test(d));
+    const bad = decls(css.replace(/\.flecha \{[^}]*\}/, ''), /^border(-(top|left|right|bottom))?$/).filter((d) => !/: (0|none|(1|2|4)px (solid|dashed) )/.test(d) && !/transparent/.test(d));
     assert.deepEqual(bad, []);
   });
 
@@ -72,7 +72,7 @@ test('kermés - en la pared nada se escribe más chico que 12 px', () => {
 
 test('kermés - en el celular todo lo que se toca mide 44 px o más', () => {
   const css = sheets[1].css;
-  const heights = [...css.matchAll(/\.btn[\w.-]* \{[^}]*?(?:min-)?height: (\d+)px/g)].map((m) => Number(m[1]));
+  const heights = [...css.matchAll(/\.btn[\w.-]* \{[^}]*?[ ;](?:min-)?height: (\d+)px/g)].map((m) => Number(m[1]));
   assert.ok(heights.length >= 4);
   assert.deepEqual(heights.filter((h) => h < 44), []);
 });

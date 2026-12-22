@@ -137,6 +137,7 @@ export function drawAvatar(c: Ctx, look: Look, s: number, mood: Mood = 'normal',
   if (g === 'lana') { c.fillStyle = '#3f6f9c'; c.beginPath(); c.arc(100, 74, 60, Math.PI, 0); c.fill(); rect(38, 62, 124, 20, 8, '#f1ede6'); blob(100, 14, 14, 14, '#f1ede6'); }
   if (g === 'pato') { blob(100, 44, 40, 26, '#f4c430'); blob(100, 22, 20, 18, '#f4c430'); rect(88, 26, 24, 9, 4, '#f07a1a'); dot(c, 92, 17, 3); dot(c, 108, 17, 3); }
   if (g === 'galera') { rect(60, -2, 80, 58, 4, '#141414'); c.fillStyle = '#e4a32b'; c.fillRect(60, 40, 80, 12); rect(36, 52, 128, 12, 6, '#141414'); }
+  if (g === 'sapo') { c.fillStyle = '#58b04c'; c.beginPath(); c.arc(100, 78, 62, Math.PI, 0); c.fill(); rect(44, 66, 112, 14, 7, '#6cc45c'); for (const px of [72, 128]) { dot(c, px, 24, 17, '#6cc45c'); dot(c, px, 24, 11, '#fff'); dot(c, px, 25, 6); } line(c, [80, 56, 100, 60, 120, 56], 4, '#1f5a2a'); }
   if (g === 'corona') { c.fillStyle = '#f4c430'; c.beginPath(); c.moveTo(56, 60); c.lineTo(56, 22); c.lineTo(78, 42); c.lineTo(100, 14); c.lineTo(122, 42); c.lineTo(144, 22); c.lineTo(144, 60); c.fill(); }
   // Accesorio.
   const e = look.extra;
@@ -144,6 +145,7 @@ export function drawAvatar(c: Ctx, look: Look, s: number, mood: Mood = 'normal',
   if (e === 'mono') { c.fillStyle = '#e4a32b'; c.beginPath(); c.moveTo(100, 164); c.lineTo(72, 150); c.lineTo(72, 178); c.lineTo(100, 164); c.lineTo(128, 150); c.lineTo(128, 178); c.fill(); dot(c, 100, 164, 7, '#c98a1c'); }
   if (e === 'escarapela') { dot(c, 128, 182, 13, '#8fc4ea'); dot(c, 128, 182, 8, '#fff'); dot(c, 128, 182, 3.5, '#8fc4ea'); }
   if (e === 'delantal') { rect(66, 170, 68, 40, 6, '#f1ede6'); line(c, [70, 172, 88, 150], 5, '#f1ede6'); line(c, [130, 172, 112, 150], 5, '#f1ede6'); }
+  if (e === 'salvavidas') { rect(28, 168, 144, 30, 15, '#fff4e0'); for (const px of [36, 90, 144]) { c.fillStyle = '#d8303f'; c.fillRect(px, 168, 20, 30); } }
   if (e === 'capa') rect(64, 146, 72, 12, 6, '#e4a32b');
   c.restore();
 }

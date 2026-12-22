@@ -1,25 +1,30 @@
 /*
- * El sistema de diseño de Noche de Kermés. Parte del de Enjambre (marca, letra, espacio, filete y tiempo)
- * y suma lo propio de la feria. Ningún otro archivo de la kermés define un color por su cuenta:
- * `design.test.ts` lo comprueba.
+ * El sistema de diseño de Noche de Kermés. Parte del de Enjambre (letra, espacio, filete y tiempo) y suma lo propio
+ * de la feria: toldo rojo y crema, boletos de rifa, chapa pintada y noche violeta. Ningún otro archivo de la kermés
+ * define un color por su cuenta: `design.test.ts` lo comprueba.
  */
 @import '../enjambre/tokens.css';
 
 :root {
-  /* La noche y los materiales de la feria. */
-  --k-noche: #0b0d16;
-  --k-noche2: #151826;
-  --k-madera: #8a5a34;
-  --k-rojo: #c9482f;
+  --k-noche: #2a2468;
+  --k-noche2: #3b2f80;
+  --k-noche3: #1f1a4d;
+  --k-rojo: #c8283c;
+  --k-rojo2: #961a2c;
+  --k-crema: #fff4e0;
+  --k-crema2: #f3dfbd;
   --k-foco: #ffd58a;
-  --k-oro: #f4c430;
-  --k-papel: #f1ede6;
-  --k-tinta: #17130f;
-  --k-velo: rgba(11, 13, 22, .82);
-  --k-velo-suave: rgba(11, 13, 22, .55);
-  --k-papel-tenue: rgba(241, 237, 230, .1);
-  --k-cinta-fondo: rgba(228, 163, 43, .16);
-  --k-rojo-fondo: rgba(201, 72, 47, .22);
-  --k-ok-fondo: rgba(62, 207, 142, .16);
-  --k-sombra: rgba(0, 0, 0, .45);
+  --k-oro: #f2b134;
+  --k-oro2: #b87a10;
+  --k-tinta: #2a1420;
+  --k-tinta2: #7a5a5e;
+  --k-azul: #2f74be;
+  --k-azul2: #1f528a;
+  --k-bien: #2c8f57;
+  --k-bien2: #1d6a3f;
+  --k-mal: #d3212f;
+  --k-sombra: rgba(20, 10, 40, .38);
+  --k-hilo: rgba(42, 20, 32, .18);
+  --k-hilo-claro: rgba(255, 244, 224, .24);
+  --k-velo: rgba(31, 26, 77, .72);
 }

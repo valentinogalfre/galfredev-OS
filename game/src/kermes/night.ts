@@ -1,71 +1,93 @@
 /**
- * La noche: ruleta, apuesta, ensayo, puesto, reparto de fichas y premios, hasta el podio.
+ * La noche: ruleta, apuesta, puesto, reparto y premios, con un relámpago cada tanto, hasta el podio.
  * Corre en la pared. No dibuja ni habla con la red: recibe órdenes y avanza con `step`.
+ *
+ * Entre que termina un puesto y arranca el otro pasan menos de quince segundos: el premio se elige mientras se reparten
+ * las fichas y gira la ruleta, cada uno en su celular y todos a la vez.
  */
-import { Game, makeGame, rngOf, type Rng } from './games.ts';
+import { makeGame } from './puestos/armar.ts';
+import { rngOf, type Game, type Rng } from './puestos/juego.ts';
 import {
-  GAMES, MAX_BET, MAX_PRIZES, PRIZES, emptyStats, payout,
-  type Award, type Command, type GameId, type Phase, type PrizeId, type RoundRow, type Stats,
+  FLASHES, FLASH_PAY, GAMES, MAX_BET, MAX_PLAYERS, MAX_PRIZES, PRIZES, emptyStats, payout,
+  type Award, type Command, type GameId, type Phase, type PrizeId, type RoundRow, type StandId, type Stats,
 } from './protocol.ts';
 
+export interface NightPlayer { id: number; name: string; bot: boolean; /** Los puestos que ya jugó alguna vez. */ knows?: readonly string[] }
 export interface NightSeat {
   id: number;
   name: string;
   bot: boolean;
+  /** Se le cortó el celular: hasta que vuelva, lo cubre un muñeco del club. */
+  away: boolean;
   chips: number;
   prizes: PrizeId[];
+  /** Los premios entre los que puede elegir ahora. */
+  offer: PrizeId[];
   bet: number;
   ready: boolean;
   used: PrizeId | null;
   /** Lo que sumó esta noche para su perfil. */
   tally: Stats;
+  knows: Set<string>;
   roundsWon: number;
   betChips: number;
   stolenFrom: number;
   midPlace: number;
 }
 
-export const TIMES = { choose: 12, spin: 4.5, bet: 14, ensayo: 6, tail: 1.6, score: 8, prize: 10 };
+export const TIMES = {
+  choose: 6, spin: 2.7, bet: 4.6, betNew: 7, betMin: 1.6, ensayo: 7, listos: 2, listosCorto: 1.4, tail: 1, score: 4.4, scoreMin: 3,
+  flashTitle: 2.4, flashScore: 2.6, final: 6,
+};
 const BOT_SKILL = [0.75, 0.45, 0.6, 0.3, 0.85, 0.5, 0.65, 0.4];
 
 export class Night {
   phase: Phase = 'spin';
-  round = 0;
+  /** Por qué paso va, dentro de [plan]. */
+  at = 0;
   final = false;
+  flash = false;
   gameId: GameId = 'latas';
   game: Game | null = null;
   left = 0;
+  /** Cuánto dura la fase: para el reloj de la pared. */
+  span = 1;
   rows: RoundRow[] = [];
-  picker: number | null = null;
-  offer: PrizeId[] = [];
   chooser: number | null = null;
-  choices: GameId[] = [];
+  choices: StandId[] = [];
   awards: Award[] = [];
   note = '';
   /** Lo que la pared tiene que hacer sonar o mostrar: 'gira', 'robo', 'cubre', 'fichas', 'lider', 'podio'… */
   events: string[] = [];
-  /** Cambia cada vez que se arma un puesto nuevo, para que la pared sepa que tiene que reconstruir la escena. */
-  gameSerial = 0;
   readonly seats: NightSeat[];
-  readonly rounds: number;
+  readonly plan: string;
   private readonly rng: Rng;
-  private bag: GameId[] = [];
-  private order: number[] = [];
+  private bag: StandId[] = [];
+  private flashes: GameId[] = [];
   private respun = false;
   private tail = 0;
+  /** Qué tan fino está cada muñeco en este puesto: todos tienen su día. */
+  private form: number[] = [];
+  private readonly waiting: NightPlayer[] = [];
 
-  constructor(players: { id: number; name: string; bot: boolean }[], rounds: number, seed: number) {
-    this.rounds = rounds;
+  constructor(players: NightPlayer[], plan: string, seed: number) {
+    this.plan = plan;
     this.rng = rngOf(seed);
-    this.seats = players.map((p) => ({
-      id: p.id, name: p.name, bot: p.bot, chips: 0, prizes: [], bet: 0, ready: false, used: null,
-      tally: emptyStats(), roundsWon: 0, betChips: 0, stolenFrom: 0, midPlace: 0,
-    }));
-    this.startRound();
+    this.seats = players.map((p) => this.seat(p));
+    this.startStep();
+  }
+
+  private seat(p: NightPlayer): NightSeat {
+    return {
+      id: p.id, name: p.name, bot: p.bot, away: false, chips: 0, prizes: [], offer: [], bet: 0, ready: false, used: null,
+      tally: emptyStats(), knows: new Set(p.knows || []), roundsWon: 0, betChips: 0, stolenFrom: 0, midPlace: 0,
+    };
   }
 
   get n(): number { return this.seats.length; }
   indexOf(id: number): number { return this.seats.findIndex((s) => s.id === id); }
+  /** Juega solo: es un muñeco del club o alguien que se quedó sin señal. */
+  private auto(s: NightSeat): boolean { return s.bot || s.away; }
 
   /** Del primero al último por fichas de la noche. */
   standing(): number[] {
@@ -76,66 +98,120 @@ export class Night {
     });
   }
 
-  /** Para probar un puesto: la ruleta cae siempre ahí. */
-  force: GameId | null = null;
-
-  private nextGame(): GameId {
-    if (this.force) return this.force;
-    if (!this.bag.length) {
-      this.bag = GAMES.map((g) => g.id);
-      for (let i = this.bag.length - 1; i > 0; i--) {
-        const j = Math.floor(this.rng() * (i + 1));
-        [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]];
-      }
-      if (this.bag[this.bag.length - 1] === this.gameId && this.round > 0) this.bag.reverse();
-    }
-    return this.bag.pop() as GameId;
+  // --- Quién juega ---
+  /** Llegó alguien con la noche empezada: entra en el próximo paso. Devuelve si va a tener lugar. */
+  join(p: NightPlayer): boolean {
+    if (this.indexOf(p.id) >= 0 || this.waiting.some((w) => w.id === p.id)) return true;
+    if (this.phase === 'podium' || (this.n + this.waiting.length >= MAX_PLAYERS && this.seats.filter((s) => s.bot).length <= this.waiting.length)) return false;
+    this.waiting.push(p);
+    return true;
+  }
+  /** Se le fue o le volvió la señal a un celular. */
+  present(id: number, on: boolean): void {
+    const s = this.seats[this.indexOf(id)];
+    if (s && !s.bot) s.away = !on;
+    if (!on) { const w = this.waiting.findIndex((p) => p.id === id); if (w >= 0) this.waiting.splice(w, 1); }
   }
 
-  private startRound(): void {
-    this.final = this.round === this.rounds - 1;
+  /** Los que esperaban ocupan el lugar del muñeco que va último, con sus fichas; si no hay muñecos, entran como el más pobre. */
+  private seatWaiting(): void {
+    if (!this.waiting.length) return;
+    for (const p of this.waiting.splice(0)) {
+      const order = this.standing().filter((i) => this.seats[i].bot);
+      const poor = Math.min(...this.seats.map((s) => s.chips));
+      const fresh = this.seat(p);
+      if (order.length) {
+        const i = order[order.length - 1];
+        fresh.chips = this.seats[i].chips;
+        this.seats[i] = fresh;
+      } else if (this.n < MAX_PLAYERS) { fresh.chips = poor; this.seats.push(fresh); }
+      this.note = `Llegó ${p.name}`;
+    }
+    this.events.push('entra');
+  }
+
+  // --- Los pasos ---
+  /** Para probar un puesto o un relámpago: sale siempre ese. */
+  force: GameId | null = null;
+
+  private shuffled<T>(list: T[]): T[] {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  }
+
+  private nextGame(): StandId {
+    if (this.force && GAMES.some((g) => g.id === this.force)) return this.force as StandId;
+    if (!this.bag.length) {
+      this.bag = this.shuffled(GAMES.map((g) => g.id));
+      if (this.bag[this.bag.length - 1] === this.gameId && this.at > 0) this.bag.reverse();
+    }
+    return this.bag.pop() as StandId;
+  }
+
+  private setPhase(phase: Phase, seconds: number): void {
+    this.phase = phase;
+    this.left = this.span = seconds;
+  }
+
+  private startStep(): void {
+    this.note = '';
+    this.seatWaiting();
+    this.final = this.at === this.plan.length - 1;
+    this.flash = this.plan[this.at] === 'r';
     this.respun = false;
     this.rows = [];
-    this.note = '';
     this.game = null;
     for (const s of this.seats) { s.bet = 0; s.ready = false; s.used = null; }
-    this.phase = 'spin';
-    if (this.final && this.round > 0) {
+    if (this.flash) {
+      if (!this.flashes.length) this.flashes = this.shuffled(FLASHES.map((f) => f.id));
+      this.gameId = this.force && FLASHES.some((f) => f.id === this.force) ? this.force : this.flashes.pop() as GameId;
+      this.arm();
+      this.setPhase('listos', TIMES.flashTitle);
+      this.events.push('relampago');
+      return;
+    }
+    if (this.final && this.at > 0) {
       // El último puesto lo elige el que va último, entre tres.
-      const last = this.standing()[this.n - 1];
-      const pool = GAMES.map((g) => g.id).sort(() => this.rng() - 0.5).slice(0, 3);
-      this.chooser = this.seats[last].id;
-      this.choices = pool;
-      this.left = TIMES.choose;
-      if (this.seats[last].bot) this.choose(pool[Math.floor(this.rng() * 3)]);
+      const last = this.seats[this.standing()[this.n - 1]];
+      this.setPhase('spin', TIMES.choose);
+      this.chooser = last.id;
+      this.choices = this.force ? [this.nextGame()] : this.shuffled(GAMES.map((g) => g.id)).slice(0, 3);
+      if (this.auto(last)) this.choose(this.choices[Math.floor(this.rng() * this.choices.length)]);
       return;
     }
     this.spinTo(this.nextGame());
   }
 
-  private choose(game: GameId): void {
+  private choose(game: StandId): void {
     this.bag = this.bag.filter((g) => g !== game);
     this.spinTo(game);
   }
 
-  private spinTo(game: GameId): void {
+  private spinTo(game: StandId): void {
     this.chooser = null;
     this.choices = [];
     this.gameId = game;
-    this.left = TIMES.spin;
+    this.setPhase('spin', TIMES.spin);
     this.events.push('gira');
   }
 
+  /** Si alguien de la mesa nunca jugó el puesto que salió. */
+  get fresh(): boolean { return !this.flash && this.seats.some((s) => !s.bot && !s.knows.has(this.gameId)); }
+
   private startBet(): void {
-    this.phase = 'bet';
-    this.left = TIMES.bet;
+    this.setPhase('bet', this.fresh ? TIMES.betNew : TIMES.bet);
     for (const s of this.seats) {
+      // A quien no eligió premio le toca el primero.
+      if (s.offer.length) this.keep(s, s.offer[0]);
       s.ready = false;
-      if (!s.bot) continue;
+      if (!this.auto(s)) continue;
       s.bet = Math.min(s.chips, Math.floor(this.rng() * (MAX_BET + 1)));
       s.ready = true;
       const usable = s.prizes.filter((p) => (PRIZES.find((x) => x.id === p) as { active: boolean }).active && p !== 'trompo');
-      if (usable.length && this.rng() < 0.5) this.use(s, usable[0]);
+      if (s.bot && usable.length && this.rng() < 0.5) this.use(s, usable[0]);
     }
   }
 
@@ -154,7 +230,6 @@ export class Night {
       let g = this.nextGame();
       if (g === this.gameId) g = this.nextGame();
       for (const s of this.seats) { s.ready = false; s.bet = 0; }
-      this.phase = 'spin';
       this.spinTo(g);
     }
   }
@@ -180,13 +255,28 @@ export class Night {
     this.events.push('robo');
   }
 
-  private startGame(practice: boolean): void {
+  private arm(): void {
     this.game = makeGame(this.gameId, this.n, Math.floor(this.rng() * 1e9));
-    this.gameSerial++;
-    this.phase = practice ? 'ensayo' : 'play';
-    this.left = practice ? TIMES.ensayo : this.game.dur;
     this.tail = 0;
-    this.events.push(practice ? 'ensayo' : 'larga');
+    this.form = this.seats.map((_, i) => Math.max(0.1, Math.min(0.95, BOT_SKILL[i % BOT_SKILL.length] + (this.rng() - 0.5) * 0.7)));
+  }
+
+  private startEnsayo(): void {
+    this.arm();
+    this.setPhase('ensayo', TIMES.ensayo);
+    this.events.push('puesto', 'ensayo');
+  }
+
+  private startListos(after: boolean): void {
+    this.arm();
+    this.setPhase('listos', after ? TIMES.listosCorto : TIMES.listos);
+    this.events.push('puesto', 'listos');
+  }
+
+  private startPlay(): void {
+    this.setPhase('play', (this.game as Game).dur);
+    for (const s of this.seats) { s.knows.add(this.gameId); s.tally.plays[this.gameId] = (s.tally.plays[this.gameId] || 0) + 1; }
+    this.events.push('larga');
   }
 
   /** Los asientos del mejor al peor en el puesto que terminó. */
@@ -201,8 +291,20 @@ export class Night {
   private settle(): void {
     const game = this.game as Game;
     const order = this.placing(game);
-    const top = Math.max(1, Math.floor(this.n / 2));
     const before = this.standing()[0];
+    if (this.flash) {
+      this.rows = order.map((i, place) => {
+        const s = this.seats[i], won = game.score[i] > 0 ? FLASH_PAY[place] || 0 : 0;
+        s.chips += won;
+        s.tally.fichas += won;
+        return { id: s.id, place, score: Math.round(game.score[i] * 10) / 10, won, bet: 0, betWon: 0, used: null, stolen: 0 };
+      });
+      if (this.standing()[0] !== before) this.events.push('lider');
+      this.setPhase('score', TIMES.flashScore);
+      this.events.push('fichas');
+      return;
+    }
+    const top = Math.max(1, Math.floor(this.n / 2));
     this.rows = order.map((i, place) => {
       const s = this.seats[i];
       let paid = place;
@@ -222,51 +324,39 @@ export class Night {
       if (this.gameId === 'latas') s.tally.doradas += feat;
       else if (this.gameId === 'martillo') s.tally.campanas += feat;
       else if (this.gameId === 'sortija') s.tally.sortijas += feat;
+      else if (this.gameId === 'sapo') s.tally.sapos += feat;
       return { id: s.id, place, score: Math.round(game.score[i] * 10) / 10, won, bet: s.bet, betWon, used: s.used, stolen: 0 };
     });
-    this.order = order;
-    if (this.round === Math.floor(this.rounds / 2) - 1) this.standing().forEach((i, place) => { this.seats[i].midPlace = place; });
+    if (this.at === this.plan.length >> 1 || this.at === (this.plan.length >> 1) - 1) this.standing().forEach((i, place) => { this.seats[i].midPlace = place; });
     if (this.standing()[0] !== before) this.events.push('lider');
-    this.phase = 'score';
-    this.left = TIMES.score;
+    this.setPhase('score', this.final ? TIMES.final : TIMES.score);
     this.events.push('fichas');
+    if (!this.final) this.dealPrizes(order);
   }
 
-  private startPrize(): void {
-    this.phase = 'prize';
-    const pool = PRIZES.map((p) => p.id).filter((p) => this.n > 2 || p !== 'farol');
-    this.offer = Array.from({ length: Math.max(3, this.n + 1) }, () => pool[Math.floor(this.rng() * pool.length)]);
-    // Eligen del último al primero del puesto.
-    this.order = this.order.slice().reverse();
-    for (const s of this.seats) s.ready = false;
-    this.nextPicker();
+  /** Cada uno elige el suyo en secreto y a la vez. Al último le ofrecen tres; a los demás, dos. */
+  private dealPrizes(order: number[]): void {
+    order.forEach((i, place) => {
+      const s = this.seats[i];
+      s.ready = false;
+      s.offer = this.shuffled(PRIZES.map((p) => p.id).filter((p) => this.n > 2 || p !== 'farol')).slice(0, place === this.n - 1 ? 3 : 2);
+      if (this.auto(s)) this.keep(s, s.offer[Math.floor(this.rng() * s.offer.length)]);
+    });
   }
 
-  private nextPicker(): void {
-    const i = this.order.shift();
-    if (i === undefined) {
-      this.picker = null;
-      this.offer = [];
-      this.round++;
-      this.startRound();
-      return;
-    }
-    this.picker = this.seats[i].id;
-    this.left = TIMES.prize;
-    if (this.seats[i].bot) this.left = 1.2;
-  }
-
-  private take(seat: NightSeat, i: number): void {
-    if (this.phase !== 'prize' || seat.id !== this.picker) return;
-    const prize = this.offer[i];
-    if (!prize) return;
-    this.offer.splice(i, 1);
+  private keep(seat: NightSeat, prize: PrizeId): void {
+    if (seat.offer.indexOf(prize) < 0) return;
+    seat.offer = [];
     // Con las manos llenas, el nuevo reemplaza al más viejo.
     if (seat.prizes.length >= MAX_PRIZES) seat.prizes.shift();
     seat.prizes.push(prize);
     seat.ready = true;
-    this.events.push('premio');
-    this.nextPicker();
+  }
+
+  /** Pasa al paso que sigue. */
+  nextStep(): void {
+    this.at++;
+    this.startStep();
   }
 
   private finishNight(): void {
@@ -293,9 +383,12 @@ export class Night {
     this.events.push('podio');
   }
 
-  input(id: number, x: number, y: number, hold: boolean): void {
+  /** Si el mando de los celulares está vivo ahora. */
+  private get live(): boolean { return !!this.game && (this.phase === 'play' || this.phase === 'ensayo'); }
+
+  input(id: number, x: number, y: number, hold: boolean, moves = false): void {
     const i = this.indexOf(id);
-    if (i >= 0 && this.game && (this.phase === 'play' || this.phase === 'ensayo')) this.game.setInput(i, x, y, hold);
+    if (i >= 0 && this.live) (this.game as Game).setInput(i, x, y, hold, moves);
   }
 
   command(id: number, cmd: Command): void {
@@ -303,15 +396,19 @@ export class Night {
     if (i < 0) return;
     const seat = this.seats[i];
     if (cmd.a === 'tap') {
-      if (this.game && (this.phase === 'play' || this.phase === 'ensayo')) this.game.tap(i, cmd.b ? 1 : 0);
+      const num = (v: unknown) => { const k = Number(v); return Number.isFinite(k) ? k : 0; };
+      if (this.live) (this.game as Game).tap(i, num(cmd.b), num(cmd.x), num(cmd.y));
     } else if (cmd.a === 'bet') {
       if (this.phase !== 'bet') return;
       seat.bet = Math.max(0, Math.min(MAX_BET, seat.chips, Math.floor(Number(cmd.n) || 0)));
       seat.ready = true;
     } else if (cmd.a === 'use') this.use(seat, cmd.prize);
     else if (cmd.a === 'choose') {
-      if (this.phase === 'spin' && this.chooser === id && this.choices.includes(cmd.game)) this.choose(cmd.game);
-    } else if (cmd.a === 'take') this.take(seat, Math.floor(Number(cmd.i) || 0));
+      if (this.phase === 'spin' && this.chooser === id && this.choices.some((c) => c === cmd.game)) this.choose(cmd.game as StandId);
+    } else if (cmd.a === 'take') {
+      const prize = seat.offer[Math.floor(Number(cmd.i) || 0)];
+      if (prize) { this.keep(seat, prize); this.events.push('premio'); }
+    }
   }
 
   /** Corta la espera de la fase: lo pide el que lidera la sala. */
@@ -323,18 +420,21 @@ export class Night {
   step(dt: number): void {
     if (this.phase === 'podium') return;
     this.left = Math.max(0, this.left - dt);
+    const spent = this.span - this.left, all = this.seats.every((s) => s.ready || this.auto(s));
     if (this.phase === 'spin') {
       if (this.left > 0) return;
       if (this.chooser !== null) this.choose(this.choices[Math.floor(this.rng() * this.choices.length)]);
       else this.startBet();
     } else if (this.phase === 'bet') {
-      if (this.left <= 0 || this.seats.every((s) => s.ready)) this.startGame(true);
+      if (this.left <= 0 || (all && spent > TIMES.betMin)) { if (this.fresh) this.startEnsayo(); else this.startListos(false); }
+    } else if (this.phase === 'listos') {
+      if (this.left <= 0) this.startPlay();
     } else if (this.phase === 'ensayo' || this.phase === 'play') {
       const game = this.game as Game;
-      this.seats.forEach((s, i) => { if (s.bot) game.bot(i, BOT_SKILL[i % BOT_SKILL.length], dt); });
+      this.seats.forEach((s, i) => { if (this.auto(s)) game.bot(i, this.form[i], dt); });
       game.step(dt);
       if (this.phase === 'ensayo') {
-        if (this.left <= 0 || game.done) this.startGame(false);
+        if (this.left <= 0 || game.done) this.startListos(true);
         return;
       }
       this.left = Math.max(0, game.dur - game.time);
@@ -342,14 +442,9 @@ export class Night {
       this.tail += dt;
       if (this.tail >= TIMES.tail) this.settle();
     } else if (this.phase === 'score') {
-      if (this.left > 0) return;
+      if (this.left > 0 && !(all && !this.flash && !this.final && spent > TIMES.scoreMin)) return;
       if (this.final) this.finishNight();
-      else this.startPrize();
-    } else if (this.phase === 'prize') {
-      if (this.left > 0) return;
-      const seat = this.seats[this.indexOf(this.picker as number)];
-      if (seat) this.take(seat, Math.floor(this.rng() * this.offer.length));
-      else this.nextPicker();
+      else this.nextStep();
     }
   }
 }

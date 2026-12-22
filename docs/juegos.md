@@ -21,8 +21,8 @@ Enjambre es el que hay que mirar para un juego en 3D con muchos enemigos: `enjam
 script de Blender (`blender -b -P tools/enjambre/modelos.py -- src/assets/enjambre.glb`).
 
 Noche de Kermés es el que hay que mirar para una colección de minijuegos con hasta ocho celulares: `kermes/night.ts`
-lleva la noche (ruleta, apuestas, fichas, premios y podio), `kermes/games.ts` tiene los seis puestos y
-`kermes/stands.ts` los dibuja. Está contado entero en [kermes.md](kermes.md).
+lleva la noche (ruleta, apuestas, fichas, premios y podio) y `kermes/puestos/` tiene cada juego en dos archivos, la
+partida y cómo se ve. Está contado entero en [kermes.md](kermes.md).
 
 Patas para arriba es el que hay que mirar para un juego de un solo botón. `patas/cuartos.ts` arma cada edificio con una
 semilla: qué cuartos tocan, dónde van los agujeros, las paredes y los premios, siempre con aire para pasar.

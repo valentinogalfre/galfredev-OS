@@ -1,181 +1,213 @@
-/* El celular de Noche de Kermés: carbón, hueso y una cinta, como el resto de galfredev; el color de cada uno marca lo suyo. */
+/* El celular de Noche de Kermés: la misma noche violeta de la pared, el toldo arriba y cada cosa en su boleto. */
 @import './tokens.css';
 
-:root { --w: 100vw; --h: 100vh; }
+:root { --w: 100vw; --h: 100vh; --c: var(--k-oro); }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 html, body {
   width: var(--w); height: var(--h); overflow: hidden; position: fixed; top: 0; left: 0;
-  background: var(--carbon); color: var(--hueso); font: 500 var(--f4)/1.4 var(--texto);
+  background: var(--k-noche3); color: var(--k-crema); font: 500 var(--f4)/1.4 var(--texto);
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 #app { width: 100%; height: 100%; }
-.screen {
-  width: 100%; height: 100%; display: flex; flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
-  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  background: linear-gradient(180deg, var(--k-noche2), var(--carbon) 220px);
+/* El toldo: medias lunas rojas y crema colgadas del borde. */
+#app::before {
+  content: ''; position: fixed; z-index: 2; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 20px); pointer-events: none;
+  background:
+    radial-gradient(circle at 16px 0, var(--k-rojo) 15px, transparent 16px) 0 100%/64px 16px repeat-x,
+    radial-gradient(circle at 48px 0, var(--k-crema) 15px, transparent 16px) 0 100%/64px 16px repeat-x,
+    repeating-linear-gradient(90deg, var(--k-rojo) 0 32px, var(--k-crema) 32px 64px) 0 0/100% calc(100% - 16px) no-repeat;
 }
+.screen {
+  width: 100%; height: 100%; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  padding: calc(env(safe-area-inset-top) + 28px) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: linear-gradient(180deg, var(--k-noche), var(--k-noche3) 60%);
+}
+.screen > * { flex: none; }
 .screen.fija { overflow: hidden; touch-action: none; }
-.screen > * { flex: none; margin-bottom: 12px; animation: entra .25s ease-out both; }
-.screen > *:last-child { margin-bottom: 0; }
-.screen > header, .screen > .tramo, .screen > .mando, .screen > .juego-top, .screen > .pie { animation: none; }
-@keyframes entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.screen.centro { justify-content: center; }
+.screen.centro > header { position: absolute; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 28px); }
 
-/* Cabecera: la marca, la etapa y las fichas. */
-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--linea); }
-.marca .tag { display: block; margin-bottom: 4px; }
-.marca b { display: block; font: 800 var(--f5)/1 var(--titulo); text-transform: uppercase; letter-spacing: .01em; }
-.marca i { font-style: normal; color: var(--cinta); }
-.head-right { display: flex; align-items: center; }
-.fichas { display: flex; align-items: baseline; height: 44px; padding: 12px; margin-right: 8px; border: 1px solid var(--linea); background: var(--carbon2); }
-.fichas b { font: 800 var(--f5)/1 var(--titulo); color: var(--k-oro); margin-right: 4px; }
-.fichas span { font: 500 var(--f1)/1 var(--rotulo); letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); }
-.tramo { display: flex; height: 4px; }
-.tramo i { flex: 1; margin-right: 4px; background: var(--linea); }
-.tramo i:last-child { margin-right: 0; }
-.tramo i.ya { background: var(--tenue); }
-.tramo i.va { background: var(--cinta); }
+/* Arriba: por dónde va la noche y cuántas fichas tengo. */
+.gd-head { border-bottom: 0; padding-bottom: 0; }
+.gd-head .gd-juego { color: var(--k-foco); }
+.gd-head .gd-expand { border-color: var(--k-hilo-claro); }
+.tengo { display: flex; align-items: center; height: 44px; padding: 0 12px 0 8px; background: var(--k-crema); color: var(--k-oro2); border-radius: 22px; font: 800 var(--f5)/1 var(--titulo); font-variant-numeric: tabular-nums; }
+.tengo i { width: 24px; height: 24px; margin-right: 8px; border-radius: 50%; background: var(--k-oro); border: 4px solid var(--k-oro2); }
+.pasos { display: flex; align-items: center; gap: 8px; }
+.pasos i { width: 12px; height: 12px; border-radius: 50%; background: var(--k-hilo-claro); }
+.pasos i.rayo { width: 8px; border-radius: 0; transform: skewX(-16deg); }
+.pasos i.ya { background: var(--k-crema); }
+.pasos i.va { background: var(--k-oro); box-shadow: 0 0 0 4px var(--k-hilo-claro); }
 
-.tag { font: 500 var(--f1)/1.2 var(--rotulo); letter-spacing: .16em; text-transform: uppercase; color: var(--tenue); }
-.title { font: 800 var(--f7)/1 var(--titulo); text-transform: uppercase; margin-top: 4px; }
-.label { font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); margin-bottom: 12px; }
-.nota { font: 500 var(--f3)/1.45 var(--texto); color: var(--tenue); margin-top: 8px; }
-.nota.bien { color: var(--ok); }
-.nota.mal { color: var(--peligro); }
-.nota.tip { margin-top: 0; padding: 12px; border-left: 4px solid var(--cinta); background: var(--k-cinta-fondo); color: var(--hueso); }
-.box { background: var(--carbon2); border: 1px solid var(--linea); padding: 16px; }
-.box.cinta { border-left: 4px solid var(--cinta); }
-.box.espera { text-align: center; padding: 32px 16px; font: 500 var(--f5)/1.35 var(--texto); }
-.late { display: block; width: 12px; height: 12px; margin: 0 auto 16px; border-radius: 50%; background: var(--cinta); animation: late .7s ease-in-out infinite alternate; }
-@keyframes late { from { opacity: .25; transform: scale(.7); } to { opacity: 1; transform: scale(1.2); } }
-.cap { display: block; font: 800 var(--f5)/1.1 var(--titulo); text-transform: uppercase; }
-.row { display: flex; margin-top: 16px; }
-.row .btn { margin-left: 8px; }
-input[type="text"] { flex: 1; min-width: 0; height: 52px; padding: 0 12px; border: 1px solid var(--linea); border-radius: 0; background: var(--carbon); color: var(--hueso); font: 500 var(--f5)/1 var(--texto); -webkit-user-select: text; user-select: text; }
-input[type="text"]:focus { border-color: var(--cinta); outline: 0; }
-.screen.entrada { justify-content: center; }
+/* El boleto: papel crema con las dos muescas del troquel. */
+.boleto {
+  padding: 16px 20px; color: var(--k-tinta);
+  background:
+    radial-gradient(circle at 0 50%, transparent 8px, var(--k-crema) 9px) 0 0/51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, transparent 8px, var(--k-crema) 9px) 100% 0/51% 100% no-repeat;
+  border-radius: 8px;
+}
+.boleto h1 { font: 800 var(--f7)/1.05 var(--titulo); }
+.boleto h2 { margin-bottom: 8px; font: 800 var(--f5)/1.15 var(--titulo); }
+.boleto p { margin-top: 4px; }
+.boleto ol { margin: 12px 0 0; padding: 12px 0 0 20px; border-top: 2px dashed var(--k-hilo); }
+.boleto li { padding-left: 4px; }
+.boleto li + li { margin-top: 8px; }
+.boleto li::marker { font: 800 var(--f4)/1 var(--titulo); color: var(--k-rojo); }
+.boleto.puesto h1 { color: var(--k-rojo); }
+.cartel { margin: auto 0; padding: 32px 16px; text-align: center; }
+.cartel b { display: block; font: 800 var(--f7)/1.1 var(--titulo); }
+.cartel canvas { width: 200px; height: 200px; margin-bottom: 8px; }
+.cartel p { margin-top: 8px; font: 500 var(--f5)/1.35 var(--texto); }
+.late { display: block; width: 24px; height: 24px; margin: 0 auto 20px; border-radius: 50%; background: var(--k-foco); animation: late .7s ease-in-out infinite alternate; }
+@keyframes late { from { opacity: .3; transform: scale(.7); } to { opacity: 1; transform: scale(1.2); } }
+.aparte { text-align: center; }
+.cuento { padding: 0 4px; }
+.cuento b { font: 800 var(--f5)/1.2 var(--titulo); color: var(--k-foco); }
+.cuento p { margin-top: 4px; }
 
-.btn { height: 52px; padding: 0 16px; border: 1px solid var(--linea); border-radius: 0; background: var(--carbon2); color: var(--hueso); font: 700 var(--f3)/1 var(--titulo); text-transform: uppercase; letter-spacing: .03em; transition: transform var(--t1), background var(--t1), border-color var(--t1); }
-.btn:active, .btn.pulsa { transform: scale(.96); }
-.btn.on { background: var(--hueso); color: var(--carbon); border-color: var(--hueso); }
-.btn:disabled { opacity: .4; }
-.btn.chico { height: 44px; }
-.btn.ancho { width: 100%; }
-.btn.peligro { border-color: var(--peligro-tenue); color: var(--peligro); }
-.btn.grande { width: 100%; height: 64px; background: var(--cinta); border-color: var(--cinta); color: var(--carbon); font: 800 var(--f5)/1 var(--titulo); }
-.btn.grande.on { background: var(--ok); border-color: var(--ok); opacity: 1; }
-.btn.flecha { width: 52px; padding: 0; font: 800 var(--f7)/1 var(--titulo); }
-/* El botón que decide queda siempre a mano, pegado abajo. */
-.pie { position: sticky; bottom: 0; margin-top: auto; padding-top: 12px; background: linear-gradient(180deg, transparent, var(--carbon) 12px); }
+/* Botones de chapa, con canto. */
+.btn {
+  height: 52px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--k-crema2); color: var(--k-tinta);
+  font: 800 var(--f4)/1.1 var(--titulo); box-shadow: 0 4px 0 var(--k-sombra); transition: transform var(--t1), box-shadow var(--t1);
+}
+.btn:active, .btn.gm-on { transform: translateY(4px); box-shadow: 0 0 0 var(--k-sombra); }
+.btn.on { background: var(--k-oro); }
+.btn:disabled { opacity: .45; }
+.btn.chico { height: 44px; background: var(--k-noche2); color: var(--k-crema); }
+.btn.ancho { width: 100%; background: var(--k-noche2); color: var(--k-crema); }
+.btn.peligro { background: var(--k-rojo2); }
+.btn.grande { width: 100%; height: 64px; background: var(--k-rojo); color: var(--k-crema); font: 800 var(--f6)/1 var(--titulo); }
+.btn.redondo { width: 52px; padding: 0; flex: none; border-radius: 50%; font: 800 var(--f6)/1 var(--titulo); }
+/* El que decide queda siempre a mano, pegado abajo. */
+.pie { position: sticky; bottom: -16px; z-index: 1; margin: auto 0 -16px; padding: 16px 0 20px; background: linear-gradient(180deg, transparent, var(--k-noche3) 16px); }
+.pie .btn + .btn { margin-top: 12px; }
+.aviso { padding: 16px; border-radius: 12px; background: var(--k-noche2); text-align: center; font: 700 var(--f4)/1.3 var(--titulo); }
+.aviso.bien { background: var(--k-bien2); }
+input[type="text"] { width: 100%; height: 56px; margin: 16px 0 12px; padding: 0 12px; border: 2px solid var(--k-tinta2); border-radius: 8px; background: var(--blanco); color: var(--k-tinta); font: 700 var(--f5)/1 var(--titulo); -webkit-user-select: text; user-select: text; }
+input[type="text"]:focus { border-color: var(--k-rojo); outline: 0; }
 
-/* El muñeco y su probador. */
-.heroe { display: flex; align-items: center; padding: 12px; background: var(--carbon2); border: 1px solid var(--linea); border-top: 4px solid var(--c); }
-.heroe canvas { width: 136px; height: 136px; flex: none; margin-right: 16px; animation: respira .7s ease-in-out infinite alternate; }
-@keyframes respira { from { transform: translateY(0); } to { transform: translateY(-4px); } }
-.quien-soy { flex: 1; min-width: 0; }
-.quien-soy .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cifras { display: flex; margin-top: 12px; }
-.cifras div { flex: 1; padding-left: 8px; border-left: 1px solid var(--linea); }
-.cifras div:first-child { padding-left: 0; border-left: 0; }
-.cifras b { display: block; font: 800 var(--f5)/1 var(--titulo); }
-.cifras span { font: 500 var(--f1)/1.2 var(--rotulo); letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); }
-.tabs { display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 8px; border-bottom: 1px solid var(--linea); }
-.tabs::-webkit-scrollbar { display: none; }
-.btn.tab { flex: none; height: 48px; padding: 0 12px; border: 0; border-bottom: 4px solid transparent; background: transparent; color: var(--tenue); }
-.btn.tab.on { background: transparent; color: var(--hueso); border-bottom: 4px solid var(--cinta); }
-.grilla { display: flex; flex-wrap: wrap; margin-right: -8px; }
-.btn.tile { position: relative; width: calc(25% - 8px); height: auto; min-height: 96px; margin: 0 8px 8px 0; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-transform: none; letter-spacing: 0; }
-.btn.tile.on { background: var(--carbon3); color: var(--hueso); border: 2px solid var(--cinta); }
-.btn.tile canvas { width: 56px; height: 56px; }
-.btn.tile b { display: block; margin-top: 4px; font: 700 var(--f2)/1.15 var(--titulo); text-transform: uppercase; }
-.btn.tile small { display: block; margin-top: 4px; font: 500 var(--f1)/1.2 var(--texto); color: var(--tenue); }
-.btn.tile.falta { opacity: .55; }
-.btn.tile.falta canvas { opacity: .35; }
-.btn.tile.color i { display: block; width: 48px; height: 48px; margin: 4px 0; border-radius: 50%; background: var(--c); }
-.gente { display: flex; flex-wrap: wrap; }
-.quien { display: flex; align-items: center; margin: 0 12px 4px 0; font: 700 var(--f3)/1.4 var(--titulo); text-transform: uppercase; }
-.quien i { width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; background: var(--c); }
-.paso { display: flex; align-items: center; padding: 4px 0; }
-.paso + .paso { border-top: 1px solid var(--linea); padding-top: 12px; margin-top: 8px; }
-.paso .medio { flex: 1; min-width: 0; text-align: center; padding: 0 8px; }
-.paso .medio b { display: block; font: 700 var(--f5)/1.2 var(--titulo); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.paso .medio small { display: block; font: 500 var(--f1)/1.2 var(--rotulo); letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); }
+/* El muñeco y su ropero. */
+.yo { display: flex; align-items: center; padding: 8px 20px; }
+.yo canvas { width: 120px; height: 120px; flex: none; margin-right: 16px; animation: respira .7s ease-in-out infinite alternate; }
+.yo > div { min-width: 0; }
+.yo h1 { overflow: hidden; text-overflow: ellipsis; }
+@keyframes respira { from { transform: none; } to { transform: translateY(-4px); } }
+.probador { padding: 0 0 4px; }
+.solapas { display: flex; gap: 4px; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 12px; }
+.solapas::-webkit-scrollbar { display: none; }
+.btn.solapa { flex: 1 0 auto; height: 48px; padding: 0 4px; font: 800 var(--f3)/1 var(--titulo); border-radius: 0; background: none; box-shadow: none; color: var(--k-crema); border-bottom: 4px solid var(--k-hilo-claro); }
+.btn.solapa.on { background: none; color: var(--k-foco); border-bottom: 4px solid var(--k-foco); }
+.ropero { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px; }
+.btn.prenda { height: auto; min-height: 104px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; background: var(--k-noche2); color: var(--k-crema); }
+.btn.prenda.on { background: var(--k-crema); color: var(--k-tinta); }
+.btn.prenda canvas { width: 56px; height: 56px; }
+.btn.prenda i { width: 48px; height: 48px; margin: 4px 0; border-radius: 50%; background: var(--c); }
+.btn.prenda b { margin-top: 4px; font: 700 var(--f3)/1.15 var(--titulo); }
+.btn.prenda small { margin-top: 4px; font: 500 var(--f2)/1.2 var(--texto); }
+.btn.prenda.falta { opacity: 1; background: none; border: 1px solid var(--k-hilo-claro); box-shadow: none; }
+.btn.prenda.falta canvas { opacity: .35; }
+.gente { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.gente span { display: flex; align-items: center; font: 700 var(--f4)/1.5 var(--titulo); }
+.gente i { width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; background: var(--c); }
+.paso { display: flex; align-items: center; padding: 8px 0; }
+.paso > div { flex: 1; min-width: 0; padding: 0 8px; text-align: center; }
+.paso span, .paso small { display: block; font: 500 var(--f3)/1.3 var(--texto); }
+.paso b { display: block; font: 800 var(--f4)/1.3 var(--titulo); }
+.paso + .paso, .paso + .fila, .fila + .fila { border-top: 2px dashed var(--k-hilo); }
+.fila { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; }
+.fila > div { flex: 1; min-width: 0; padding-right: 12px; }
+.fila b { display: block; font: 800 var(--f4)/1.2 var(--titulo); }
+.fila small { display: block; margin-top: 2px; font: 500 var(--f3)/1.3 var(--texto); }
+.fila em { flex: none; font: 500 var(--f3)/1.3 var(--texto); color: var(--k-tinta2); }
+.usado { padding-top: 12px; font: 700 var(--f4)/1.3 var(--titulo); }
 
-/* El puesto que sale, la apuesta y los premios. */
-.puesto { border-top: 4px solid var(--cinta); }
-.como { list-style: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linea); }
-.como li { display: flex; align-items: flex-start; font: 500 var(--f3)/1.4 var(--texto); }
-.como li + li { margin-top: 8px; }
-.como i { flex: none; width: 24px; height: 24px; margin-right: 12px; border: 1px solid var(--cinta); color: var(--cinta); font: 500 var(--f2)/1.8 var(--rotulo); font-style: normal; text-align: center; }
-.apuesta { display: flex; }
-.btn.ficha { flex: 1; height: 72px; margin-right: 8px; font: 800 var(--f7)/1 var(--titulo); }
-.btn.ficha:last-child { margin-right: 0; }
-.btn.ficha.on { background: var(--k-oro); border-color: var(--k-oro); color: var(--carbon); }
-.premio { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; }
-.premio > div:first-child { flex: 1; min-width: 0; padding-right: 12px; }
-.premio + .premio { border-top: 1px solid var(--linea); }
-.premio b { display: block; font: 700 var(--f5)/1.2 var(--titulo); text-transform: uppercase; }
-.premio small { display: block; font: 500 var(--f3)/1.35 var(--texto); color: var(--tenue); }
-.premio .solo { padding: 8px; border: 1px solid var(--linea); }
-.btn.carta { width: 100%; height: auto; min-height: 76px; padding: 12px 16px; text-align: left; border-left: 4px solid var(--cinta); }
-.btn.carta b { display: block; font: 800 var(--f5)/1.2 var(--titulo); margin: 4px 0; }
-.btn.carta small { display: block; font: 500 var(--f3)/1.35 var(--texto); text-transform: none; letter-spacing: 0; color: var(--tenue); }
-.btn.carta .tag { display: block; }
+/* Lo que se elige: sobre la noche, no sobre papel, para que se note que te toca. */
+.oferta h2 { font: 800 var(--f6)/1.1 var(--titulo); color: var(--k-foco); }
+.oferta p { margin: 4px 0 12px; }
+.btn.carta { display: block; width: 100%; height: auto; min-height: 76px; margin-bottom: 12px; padding: 12px 16px; text-align: left; background: var(--k-crema); border-left: 4px solid var(--k-rojo); }
+.btn.carta b { display: block; font: 800 var(--f5)/1.2 var(--titulo); }
+.btn.carta small { display: block; margin-top: 4px; font: 500 var(--f4)/1.3 var(--texto); }
+.apuesta { display: flex; gap: 12px; padding: 4px 0 8px; }
+.btn.ficha { flex: 1; height: 64px; padding: 0; font: 800 var(--f6)/1 var(--titulo); }
+.btn.ficha:first-child { font: 800 var(--f4)/1 var(--titulo); }
 
-/* Jugar. */
-.juego-top { display: flex; align-items: center; justify-content: space-between; }
-.juego-top b { display: block; font: 800 var(--f5)/1.1 var(--titulo); text-transform: uppercase; margin-top: 4px; }
-.hud { margin-left: 12px; padding: 8px 12px; background: var(--carbon2); border: 1px solid var(--linea); border-left: 4px solid var(--c); font: 700 var(--f3)/1.2 var(--titulo); text-transform: uppercase; text-align: right; }
-.hud:empty { display: none; }
-.screen > .mando { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.pad { position: relative; flex: 1; min-width: 0; min-height: 96px; margin-bottom: 12px; background: var(--carbon2); border: 1px solid var(--linea); display: flex; align-items: flex-end; justify-content: center; padding: 12px; touch-action: none; transition: border-color var(--t1); overflow: hidden; }
-.pad.on { border-color: var(--c); }
-.pad i { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px 0 0 -36px; border-radius: 50%; background: var(--c); pointer-events: none; }
-.pad.mira i { width: 56px; height: 56px; margin: -28px 0 0 -28px; background: transparent; border: 4px solid var(--c); }
-.pad.mira i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--c); }
-.pad.mira::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--linea); }
-.pad.mira::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--linea); }
+/* El reparto. */
+.salio { display: flex; align-items: center; }
+.lugar { flex: none; margin-right: 20px; font: 800 var(--f9)/1 var(--titulo); color: var(--k-rojo); }
+.primero { background: var(--k-oro); }
+.paga { display: flex; gap: 8px; }
+.paga div { flex: 1; padding: 8px 0; text-align: center; border-radius: 8px; background: var(--k-crema2); }
+.paga div.va { background: var(--k-oro); }
+.paga span { display: block; font: 500 var(--f3)/1.2 var(--texto); }
+.paga b { display: block; font: 800 var(--f5)/1.2 var(--titulo); }
+.gd-boton-imagen { flex: none; }
+
+/* Jugar. Se juega mirando la pared: todo es grande y el fondo dice en qué estás. */
+.screen.fija { gap: 16px; transition: background-color var(--t1); }
+.arriba { display: flex; align-items: center; }
+.arriba > div { flex: 1; min-width: 0; padding: 0 12px; }
+.arriba span { display: block; font: 500 var(--f3)/1.2 var(--texto); }
+.arriba div b { display: block; min-height: 24px; font: 800 var(--f5)/1.2 var(--titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--k-foco); }
+.reloj { flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--k-crema); color: var(--k-tinta); border: 4px solid var(--k-rojo); font: 800 var(--f5)/1 var(--titulo); line-height: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+.ensayo { padding: 12px 16px; border-radius: 8px; background: var(--k-crema); color: var(--k-tinta); }
+.ensayo b { font: 800 var(--f4)/1.4 var(--titulo); color: var(--k-rojo); }
+.screen > .mando { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.pad { position: relative; flex: 1; min-height: 96px; border-radius: 16px; background: var(--k-noche2); overflow: hidden; touch-action: none; }
+.pad > span { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font: 500 var(--f4)/1.2 var(--texto); pointer-events: none; }
+.pad.gm-on > span { opacity: .3; }
+.pad > i { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px 0 0 -36px; border-radius: 50%; background: var(--c); pointer-events: none; }
+.pad.mira > i { width: 56px; height: 56px; margin: -28px 0 0 -28px; background: none; border: 4px solid var(--c); }
+.pad.mira > i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--c); }
+/* Los dos estantes de la carpa, para saber a qué altura apunta el dedo. */
+.pad.mira { background: linear-gradient(180deg, transparent 0 38%, var(--k-hilo-claro) 38% 39%, transparent 39% 74%, var(--k-hilo-claro) 74% 75%, transparent 75%), var(--k-noche2); }
 .pad.riel { flex: none; height: 128px; }
-.pad.riel::before { content: ''; position: absolute; left: 12%; right: 12%; top: 50%; height: 4px; margin-top: -2px; background: var(--linea); }
-.btn.accion { flex: none; width: 100%; height: 30%; min-height: 96px; background: var(--c); border-color: var(--c); color: var(--carbon); font: 800 var(--f6)/1.1 var(--titulo); touch-action: none; }
-.mando.col .btn.accion { flex: 1; height: auto; }
-.btn.accion small { display: block; margin-top: 8px; font: 500 var(--f2)/1 var(--rotulo); letter-spacing: .1em; }
+.pad.riel::before { content: ''; position: absolute; left: 14%; right: 14%; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--k-hilo-claro); }
+.pad.tiro > i { top: auto; bottom: 14%; width: 96px; height: 96px; margin: 0 0 0 -48px; background: var(--k-oro); border: 4px solid var(--k-oro2); box-shadow: 0 0 0 12px var(--k-hilo-claro); }
+.pad.tiro.gm-on > i { box-shadow: none; }
+.pad.tiro > u { position: absolute; left: 50%; bottom: calc(14% + 48px); width: 8px; height: 100px; margin-left: -4px; border-radius: 4px; background: var(--k-foco); opacity: 0; transform-origin: 50% 100%; pointer-events: none; }
+.pad.tiro.gm-on > u { opacity: .5; }
+.pad.tiro.sale > i { opacity: 0; transition: transform var(--t3) ease-out, opacity var(--t3) ease-in; }
+.gm-aro { position: absolute; left: 50%; top: 50%; width: 136px; height: 136px; margin: -68px 0 0 -68px; border-radius: 50%; background: var(--k-hilo-claro); pointer-events: none; }
+.gm-aro i { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: var(--c); }
+.btn.accion { flex: 1; width: 100%; min-height: 96px; border-radius: 24px; background: var(--c); font: 800 var(--f7)/1.05 var(--titulo); touch-action: none; box-shadow: 0 8px 0 var(--k-sombra); }
+.btn.accion:active, .btn.accion.gm-on { transform: translateY(8px); box-shadow: 0 0 0 var(--k-sombra); }
+.mando.dos .btn.accion { flex: none; height: 28%; }
+.btn.accion small { display: block; margin-top: 8px; font: 500 var(--f4)/1.2 var(--texto); }
 .btn.accion.enorme { font: 800 var(--f8)/1 var(--titulo); }
+.btn.accion.globo { flex: none; width: min(86vw, 62vh); height: min(86vw, 62vh); margin: auto; border-radius: 50%; transform: scale(var(--k, .55)); box-shadow: none; transition: transform var(--t2) linear; }
+.btn.numero { height: auto; min-height: 64px; background: var(--k-crema); font: 800 var(--f8)/1 var(--titulo); }
+.btn.numero.elegido { background: var(--k-oro); }
+.screen > .mando.numeros { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; }
+.screen > .mando.caras { display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr; gap: 12px; }
+.screen > .mando.caras.pocas { grid-template-columns: 1fr; }
+.btn.cara { height: auto; min-height: 64px; min-width: 0; padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--k-noche2); color: var(--k-crema); border-left: 4px solid var(--c); opacity: .5; transition: opacity var(--t1); }
+.btn.cara canvas { flex: 0 1 112px; min-height: 0; width: auto; max-width: 100%; aspect-ratio: 1; }
+.btn.cara b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 var(--f4)/1.2 var(--titulo); }
 
-/* Resultado. */
-.resultado { text-align: center; padding: 24px 16px; border-top: 4px solid var(--c); }
-.lugar { font: 800 var(--f9)/1 var(--titulo); margin: 4px 0; }
-.gano { font: 800 var(--f6)/1 var(--titulo); color: var(--k-oro); text-transform: uppercase; }
-.heroe.podio .lugar { font: 800 var(--f8)/1 var(--titulo); }
-.paga { display: flex; }
-.paga div { flex: 1; padding: 8px 0; text-align: center; border: 1px solid var(--linea); margin-right: 4px; }
-.paga div:last-child { margin-right: 0; }
-.paga div.yo { border: 2px solid var(--c); }
-.paga span { display: block; font: 500 var(--f1)/1.2 var(--rotulo); color: var(--tenue); }
-.paga b { display: block; font: 800 var(--f5)/1.2 var(--titulo); color: var(--k-oro); }
+/* En qué estás: el celular entero cambia de color, para enterarte de reojo. */
+[data-ahora="quieto"] .screen.fija, [data-ahora="mal"] .screen.fija { background: var(--k-rojo2); }
+[data-ahora="quieto"] .accion { background: var(--k-rojo); color: var(--k-crema); }
+[data-ahora="llego"] .screen.fija, [data-ahora="justo"] .screen.fija { background: var(--k-bien2); }
+[data-ahora="viene"] .screen.fija { background: var(--k-azul2); }
+[data-ahora="mia"] .screen.fija { background: var(--k-oro); color: var(--k-tinta); }
+[data-ahora="mia"] .arriba div b { color: var(--k-tinta); }
+[data-ahora="mia"] .btn.cara { opacity: 1; background: var(--k-crema); color: var(--k-tinta); }
 
 @media (orientation: landscape) {
-  .screen > .mando { flex-direction: row; }
-  .mando .pad { margin: 0 12px 0 0; }
-  .mando .pad.riel { flex: 1; height: auto; }
-  .mando .btn.accion, .mando.col .btn.accion { width: 38%; height: auto; flex: none; }
-  .mando.col .btn.accion.enorme { flex: 1; width: auto; }
-  .btn.tile { width: calc(12.5% - 8px); }
-  .heroe { padding: 8px 12px; }
-  .heroe canvas { width: 72px; height: 72px; }
-  .pie .box.espera { padding: 8px 12px; }
-  .pie .btn.grande { height: 48px; }
+  .screen > .mando.dos { flex-direction: row; }
+  .screen > .mando:not(.numeros):not(.caras) { flex-direction: row; }
+  .mando.dos .btn.accion { width: 36%; height: auto; }
+  .pad.riel { flex: 1; height: auto; }
+  .screen > .mando.numeros { grid-template-columns: repeat(9, 1fr); }
+  .screen > .mando.caras { grid-template-columns: repeat(4, 1fr); }
+  .screen > .mando.caras.pocas { grid-template-columns: repeat(2, 1fr); }
+  .yo canvas { width: 72px; height: 72px; }
+  .btn.grande { height: 52px; }
 }
-@media (max-width: 375px) {
-  .tabs { flex-wrap: wrap; }
-  .btn.tab { padding: 0 8px; }
-  .screen > * { min-width: 0; }
-  .row { flex-wrap: wrap; }
-}
-@media (max-width: 400px) {
-  .cifras { flex-direction: column; }
-  .cifras div, .cifras div:first-child {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    padding: 4px 0; border-left: 0;
-  }
-  .cifras b { font-size: var(--f4); }
-}
+@media (prefers-reduced-motion: reduce) { .yo canvas, .late { animation: none; } }
+
+/* La pantalla de quien quedó afuera es la de todos los juegos. */
+.box { margin: auto 0; padding: 20px; border-radius: 8px; background: var(--k-crema); color: var(--k-tinta); }
+.title { font: 800 var(--f7)/1.1 var(--titulo); }
+.btn.primary { width: 100%; background: var(--k-rojo); color: var(--k-crema); }

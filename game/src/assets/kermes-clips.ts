@@ -1,4 +1,5 @@
 // Lo arma tools/sonido/kermes.mjs: no tocar a mano. Cada sonido, dónde empieza y cuánto dura, en segundos.
+export const HUELLA = 'a124238e543ed66d';
 export const CLIPS = {
   clack: [0, 0.08],
   land: [0.10997732426303855, 1.3],
@@ -40,4 +41,16 @@ export const CLIPS = {
   feint: [32.439455782312926, 0.3],
   music: [32.76943310657597, 6.08],
   musicFast: [38.879410430839, 4.8],
+  canta: [43.70938775510204, 2],
+  gira: [45.73936507936508, 0.6],
+  silbato: [46.36934240362812, 0.7],
+  llega: [47.09931972789116, 0.7],
+  croa: [47.829297052154196, 0.9],
+  bombo: [48.75927437641723, 0.7],
+  barro: [49.48925170068027, 0.8],
+  goma: [50.31922902494331, 0.22],
+  revienta: [50.56920634920635, 0.8],
+  torta: [51.39918367346939, 0.5],
+  relampago: [51.929160997732424, 1.1000453514739228],
+  galope: [53.059183673469384, 12.63156462585034],
 } as const;

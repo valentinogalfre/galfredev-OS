@@ -807,7 +807,7 @@ class RemoteSecurityTest {
         assertTrue(java.util.zip.GZIPInputStream(ByteArrayInputStream(squeeze.of("0.js", files[0]))).readBytes().contentEquals(files[0]))
         assertTrue(Squeeze.worth("assets/three.js", 700_000))
         assertFalse(Squeeze.worth("assets/foto.jpg", 700_000))
-        assertFalse(Squeeze.worth("assets/kermes.wav", 1_900_000))
+        assertFalse(Squeeze.worth("assets/kermes.ogg", 1_900_000))
         assertFalse(Squeeze.worth("assets/chico.js", 200))
     }
 }
