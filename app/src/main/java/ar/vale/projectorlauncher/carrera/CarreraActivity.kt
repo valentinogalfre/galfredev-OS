@@ -41,7 +41,7 @@ import java.lang.ref.WeakReference
 open class CarreraActivity : Activity() {
 
     /** La página de la pared y la que abre cada celular, dentro de `assets/carrera`. */
-    protected open val wallPage = "index.html?q=bajo"
+    protected open val wallPage = "index.html"
     protected open val phonePage = Carrera.RACE_PAGE
     protected open val offText = R.string.carrera_off
     protected open val failedText = R.string.carrera_failed
@@ -139,7 +139,7 @@ open class CarreraActivity : Activity() {
                 val url = request.url.toString().substringBefore('#').substringBefore('?')
                 val file = (if (url.startsWith(ORIGIN)) files.open(url.substring(ORIGIN.length)) else null)
                     ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
-                val headers = mapOf("Content-Security-Policy" to HttpResponse.GAME_POLICY, "X-Content-Type-Options" to "nosniff")
+                val headers = mapOf("Content-Security-Policy" to HttpResponse.WALL_POLICY, "X-Content-Type-Options" to "nosniff")
                 return WebResourceResponse(file.type.substringBefore(';'), "utf-8", 200, "OK", headers, ByteArrayInputStream(file.bytes))
             }
 
@@ -170,7 +170,7 @@ open class CarreraActivity : Activity() {
     }
 
     /**
-     * Lo único del launcher que la página puede tocar: su canal con la sala y cerrar esta pantalla. La página es
+     * Lo único del launcher que la página puede tocar: su canal con la sala, dibujar un QR y cerrar esta pantalla. La página es
      * la del APK y no navega a otro lado, pero igual esto no da más que mandar y recibir mensajes del juego.
      */
     private class Host(private val leave: () -> Unit) {
@@ -179,6 +179,10 @@ open class CarreraActivity : Activity() {
         /** El que maneja la sala cerró la carrera desde su celular: se vuelve al inicio, como con Atrás. */
         @JavascriptInterface
         fun exit() = leave()
+
+        /** El código QR de un texto corto, o vacío si no entra. */
+        @JavascriptInterface
+        fun qr(text: String): String = runCatching { CarreraActivity.qr(text) }.getOrDefault("")
 
         @JavascriptInterface
         fun open() {

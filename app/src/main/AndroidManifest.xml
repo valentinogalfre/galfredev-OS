@@ -135,6 +135,11 @@
             android:exported="false"
             android:hardwareAccelerated="true" />
         <activity
+            android:name=".carrera.PruebaActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|touchscreen|orientation|screenLayout|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:hardwareAccelerated="true" />
+        <activity
             android:name=".carrera.KermesActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|touchscreen|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="false"

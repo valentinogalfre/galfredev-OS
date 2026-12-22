@@ -325,6 +325,9 @@
     <string name="set_device">Equipo</string>
     <string name="set_platform">Software del equipo</string>
     <string name="set_abi">Procesador %1$s</string>
+    <string name="set_prueba">Prueba de los juegos</string>
+    <string name="set_prueba_sub">Un minuto: los corre solos y dice qué tan fluidos andan</string>
+    <string name="prueba_no_webview">Este equipo no tiene el componente del sistema que muestra páginas (WebView), y los juegos lo necesitan.</string>
     <string name="set_measured">Duración de un cuadro</string>
     <string name="set_ms">%1$.1f ms</string>
     <string name="set_free">Espacio libre</string>

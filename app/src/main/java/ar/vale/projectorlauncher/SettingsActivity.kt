@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.widget.ListView
+import ar.vale.projectorlauncher.carrera.PruebaActivity
 import ar.vale.projectorlauncher.claude.ClaudeSettings
 import ar.vale.projectorlauncher.device.BlackoutActivity
 import ar.vale.projectorlauncher.device.CalibrationActivity
@@ -182,6 +183,9 @@ class SettingsActivity : GdActivity() {
         if (measured > 0f) {
             rows.add(Row(getString(R.string.set_measured), value = getString(R.string.set_ms, measured), icon = R.drawable.ic_time) {})
         }
+        rows.add(Row(getString(R.string.set_prueba), subtitle = getString(R.string.set_prueba_sub), icon = R.drawable.ic_target) {
+            openScreen(Intent(this, PruebaActivity::class.java), getString(R.string.set_prueba))
+        })
         val free = filesDir.usableSpace
         rows.add(Row(getString(R.string.set_free), value = Time.size(free), icon = R.drawable.ic_storage) {})
         rows.add(Row(getString(R.string.set_licenses), icon = R.drawable.ic_file) { showLicenses() })

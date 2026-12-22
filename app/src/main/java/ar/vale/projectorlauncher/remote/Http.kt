@@ -187,6 +187,9 @@ class HttpResponse(
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
                 "connect-src 'self' ws: wss: data: blob: https://*.local-ip.sh:*; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
+        /** Lo mismo para la pared, donde la prueba del proyector abre cada juego adentro de su página. */
+        val WALL_POLICY = GAME_POLICY.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+
         fun json(status: Int, value: JSONObject) =
             HttpResponse(status, "application/json; charset=utf-8", value.toString().toByteArray(Charsets.UTF_8))
 

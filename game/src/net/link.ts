@@ -10,6 +10,8 @@ export interface Link {
  * así un celular que perdió el Wi-Fi un segundo vuelve a su mismo lugar.
  */
 export function connect<M>(hello: () => object, onMessage: (message: M) => void, onLine: (up: boolean) => void): Link {
+  // En la prueba del proyector el juego corre solo, sin celulares: no hay sala a la que llamar.
+  if (new URLSearchParams(location.search).has('prueba')) return { send() {}, close() {} };
   const host = (window as unknown as { CarreraHost?: Bridge }).CarreraHost;
   return host ? overBridge(host, hello, onMessage, onLine) : overSocket(hello, onMessage, onLine);
 }

@@ -19,7 +19,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 export function mandoHtml(spec: GameSpec, seats: readonly PublicSeat[], id: number): string {
   const accion = (mas = '') => `<button type="button" class="btn accion ${mas}" data-accion><span>${esc(spec.button)}</span>${spec.hold ? '<small>Dejalo apretado</small>' : ''}</button>`;
   if (spec.control === 'mira') return `<div class="mando dos"><div class="pad mira" data-pad><i></i><span>Tu dedo es la mira</span></div>${accion()}</div>`;
-  if (spec.control === 'palanca') return `<div class="mando dos"><div class="pad" data-pad><span>Arrastrá para manejar</span></div>${accion()}</div>`;
+  if (spec.control === 'palanca') return `<div class="mando dos"><div class="pad" data-pad><span>${spec.button === spec.out?.button ? 'Arrastrá para apuntar' : 'Arrastrá para manejar'}</span></div>${accion()}</div>`;
   if (spec.control === 'riel') return `<div class="mando"><div class="pad riel" data-pad><i></i><span>Deslizá a los lados</span></div>${accion()}</div>`;
   if (spec.control === 'tirar') return `<div class="mando"><div class="pad tiro" data-pad><u></u><i></i><span>Deslizá para arriba y soltá</span></div></div>`;
   if (spec.control === 'numeros') return `<div class="mando numeros">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" class="btn numero" data-toca="${n}">${n}</button>`).join('')}</div>`;

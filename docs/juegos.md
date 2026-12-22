@@ -193,6 +193,23 @@ por el nombre, sin mayúsculas ni espacios de más, y los bots no cuentan.
 La pantalla «Historial y récords» del launcher es `historial.html`; con `?demo` muestra partidas de
 ejemplo.
 
+## Cuánto le pide al proyector
+
+**Ajustes, Prueba de los juegos** abre `prueba.html`: corre cinco juegos solos, doce segundos cada uno, y dice cuántos
+cuadros por segundo hizo cada uno en ese equipo. El resultado sale también en un código QR con todo en letras, para
+pegarlo en un issue:
+
+```
+Gran 43/32 js0.8 800
+```
+
+Eso es: 43 cuadros por segundo, 32 en los peores momentos, 0,8 ms de código por cuadro y 800 puntos de ancho, porque los
+juegos achican el dibujo solos cuando no llegan. Si el código tarda poco y los cuadros no alcanzan, lo que falta es placa
+de video: hay que dibujar menos cosas encimadas.
+
+Para sumar tu juego, agregá una línea en `ESCENAS`, en `game/src/prueba/pared.ts`. Hace falta que con `?demo` arranque
+una partida sola.
+
 ## Probar en la compu
 
 No hace falta un proyector. Este script levanta la misma sala del launcher en tu computadora:

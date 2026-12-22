@@ -1,0 +1,1 @@
+const c=l=>l.replace(/[&<>"']/g,a=>`&#${a.charCodeAt(0)};`);function o(l,a=document.body){const e=document.createElement("section");e.className=l,e.style.display="none",a.appendChild(e);let s=null;return n=>(n!==s&&(n!==null&&(e.innerHTML=n),e.style.display=n===null?"none":"",s=n),e)}export{c as e,o as l};

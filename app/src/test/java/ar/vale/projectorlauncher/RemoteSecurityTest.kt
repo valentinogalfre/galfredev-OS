@@ -188,6 +188,14 @@ class RemoteSecurityTest {
     }
 
     @Test
+    fun `contrato - un juego se puede mostrar adentro de otra pagina solo en la pared`() {
+        assertTrue(HttpResponse.GAME_POLICY.contains("frame-ancestors 'none'"))
+        assertTrue(HttpResponse.WALL_POLICY.contains("frame-ancestors 'self'"))
+        // En todo lo demás son la misma política.
+        assertEquals(HttpResponse.GAME_POLICY.substringBefore("frame-ancestors"), HttpResponse.WALL_POLICY.substringBefore("frame-ancestors"))
+    }
+
+    @Test
     fun `contrato - la pagina solo le habla a su proyector y a su propia version segura`() {
         var port = 8696
         val twin = Router(pairing, device, securePort = { port }) { path ->

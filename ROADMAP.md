@@ -81,6 +81,18 @@ todavía en un proyector:
 5. Un PDF de muchas páginas y una carpeta con cientos de archivos en un pendrive lento.
 6. Mantener apretada una flecha en el celular, y entrar a un juego mientras sube un archivo.
 
+## De los juegos nuevos, que falta ver en el equipo
+
+Se jugaron en salas reales con celulares simulados y se midió el código con la CPU cuatro veces más
+lenta. Lo que tarda la placa de video del proyector no se puede medir desde acá:
+
+1. Correr **Ajustes, Prueba de los juegos** y guardar el resultado (sale en un código QR). Dice los
+   cuadros por segundo de cada juego, qué WebView trae y qué placa de video tiene. Con 30 parejos alcanza.
+2. Gran Premio con dos celulares de verdad: si la vista del celular va pareja con el Wi-Fi de la casa, y
+   si doblar girando el teléfono se siente bien.
+3. Corte de luz con el cuarto a oscuras: si se distinguen los rincones sin luz en la pared.
+4. Noche de Kermés: tirar de la soga y quedarse quieto con el teléfono en la mano.
+
 ## Después
 
 - Juntada: una cola de música o de videos que arme la gente desde el celular.

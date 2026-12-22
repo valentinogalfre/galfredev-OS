@@ -197,6 +197,7 @@ input[type="text"]:focus { border-color: var(--k-rojo); outline: 0; }
 @media (orientation: landscape) {
   .screen > .mando.dos { flex-direction: row; }
   .screen > .mando:not(.numeros):not(.caras) { flex-direction: row; }
+  .btn.accion:not(.globo) { height: auto; }
   .mando.dos .btn.accion { width: 36%; height: auto; }
   .pad.riel { flex: 1; height: auto; }
   .screen > .mando.numeros { grid-template-columns: repeat(9, 1fr); }

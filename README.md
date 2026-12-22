@@ -41,7 +41,7 @@ está en [`ROADMAP.md`](ROADMAP.md).
 | Juntada | Todos se suman desde su celular con un código: carreras en 3D, un picadito estilo HaxBall, una fila de presentaciones, trivia que escribe Claude, votaciones y las cuentas de la casa |
 | Pared | La hora en palabras, la hora grande o una retícula. Arranca sola si dejás de usarlo |
 | Celular | Tu celular como control, trackpad y teclado de cualquier app, sin instalar nada |
-| Ajustes | Lo del sistema que este equipo de verdad tiene, más tema, animaciones y temporizador |
+| Ajustes | Lo del sistema que este equipo de verdad tiene, más tema, animaciones, temporizador y una prueba de un minuto que dice qué tan fluidos andan los juegos |
 
 ## Lo que no vas a ver en otro proyector
 
@@ -214,7 +214,7 @@ juegos, además, Node 20 o más nuevo.
 
 ```sh
 ./gradlew assembleDebug        # el APK queda en app/build/outputs/apk/debug/
-./gradlew testDebugUnitTest    # 518 tests de contrato
+./gradlew testDebugUnitTest    # 519 tests de contrato
 ./gradlew lintDebug            # los errores frenan la compilación
 
 cd game
