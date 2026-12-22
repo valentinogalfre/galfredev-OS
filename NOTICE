@@ -1,0 +1,12 @@
+galfredev OS
+Copyright (c) 2026 Valentino Galfré
+
+The source code is under the MIT License (see LICENSE).
+
+Third-party assets keep their own licenses. Fonts (Archivo, Instrument Sans,
+Geist Mono) are under the SIL Open Font License 1.1 (app/src/main/assets/licenses).
+3D models and sounds used by the games are credited in game/CREDITS.md
+(CC BY 4.0, CC BY 3.0 and CC0 1.0).
+
+Brand names and logos shown inside the games belong to their owners and are not
+covered by the MIT License. See game/CREDITS.md.

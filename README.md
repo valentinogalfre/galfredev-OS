@@ -15,7 +15,7 @@ Claude adentro.
   <img src="docs/media/picadito.gif" width="420" alt="El picadito: arriba la cancha en la pared, abajo el celular con el trackpad y el botón de patear">
 </p>
 
-No es una ROM y no toca el firmware. Es un solo APK de unos 4 MB que reemplaza la pantalla
+No es una ROM y no toca el firmware. Es un solo APK de unos 10 MB que reemplaza la pantalla
 de inicio del fabricante. Si algo falla, el inicio original sigue en el equipo.
 
 **Es open source y está abierto a que le sumes cosas**: un juego nuevo, una pantalla, un arreglo,
@@ -38,7 +38,7 @@ está en [`ROADMAP.md`](ROADMAP.md).
 | Cine | Netflix y compañía, servicios gratis, la pantalla del celular, y video, música, fotos y PDF desde la memoria, un pendrive o el celular. Retoma donde dejaste, con subtítulos |
 | Tienda | 21 apps elegidas para proyector, bajadas de su fuente oficial y comprobadas antes de instalar |
 | Claude | Hablale desde el celular y usa las apps por vos: abre, busca, escribe y le da reproducir. La respuesta sale en la pared |
-| Juntada | Todos se suman desde su celular con un código: carreras en 3D, un picadito estilo HaxBall, una fila de presentaciones, trivia que escribe Claude, votaciones y las cuentas de la casa |
+| Juntada | Todos se suman desde su celular con un código: seis juegos, una fila de presentaciones, trivia que escribe Claude, votaciones y las cuentas de la casa |
 | Pared | La hora en palabras, la hora grande o una retícula. Arranca sola si dejás de usarlo |
 | Celular | Tu celular como control, trackpad y teclado de cualquier app, sin instalar nada |
 | Ajustes | Lo del sistema que este equipo de verdad tiene, más tema, animaciones y temporizador |
@@ -70,7 +70,7 @@ está en [`ROADMAP.md`](ROADMAP.md).
 
 Cualquiera escanea el QR de la pared con el celular, pone su nombre y ya está jugando. No hay que
 bajar ninguna app ni crearse una cuenta: solo hace falta estar en el mismo wifi que el proyector.
-Juegan hasta ocho a la vez.
+Juegan hasta ocho a la vez; en Horda, seis, y en Enjambre, cuatro.
 
 <p align="center"><img src="docs/media/escanear.jpg" width="480" alt="Las salas de espera de la carrera y del picadito, con el QR para entrar"></p>
 
@@ -82,7 +82,24 @@ autos automáticos para completar la grilla, campeonato con puntos y récords po
 **El picadito.** Fútbol de arriba, al estilo HaxBall. El celular es un trackpad que nace donde
 apoyás el dedo, más un botón para patear. Los detalles están en [La juntada](#la-juntada).
 
-Los dos son páginas web dentro del APK (TypeScript, three.js y Vite, en [`game/`](game)), y la sala
+**Data Center 2.0: Enjambre.** Cooperativo: el equipo limpia de bichos los cuatro sectores de un
+datacenter, cada uno con su jefe. Cada héroe ataca solo; en el celular te movés, esquivás y elegís
+las mejoras.
+
+**Horda.** Disparos vistos de arriba, contra oleadas cada vez más grandes. Se juega en equipo o a
+duelo, en cuatro mapas, y entre oleadas cada uno elige una mejora.
+
+**Gravedad.** Una carrera de un solo botón: tocás la pantalla y tu corredor cambia el piso por el
+techo. Son cuatro mapas, con tres vidas por ronda y poderes para complicar a los demás.
+
+**Noche de Kermés.** Seis puestos de feria: tiro a las latas, el martillo, autitos chocadores, pesca
+de patos, sillas musicales y la sortija. Cada uno arma su muñeco, apuesta en secreto y junta fichas
+hasta el podio. Está contada entera en [`docs/kermes.md`](docs/kermes.md).
+
+El launcher guarda las últimas 200 partidas en «Historial y récords», y cada uno se lleva la imagen
+del podio en su celular.
+
+Todos son páginas web dentro del APK (TypeScript, three.js y Vite, en [`game/`](game)), y la sala
 que los conecta corre en el launcher. **Hacer un juego nuevo es, casi entero, escribir dos páginas**:
 el paso a paso está en [`docs/juegos.md`](docs/juegos.md). Para probarlos sin proyector, en el
 navegador de tu compu:
@@ -102,10 +119,11 @@ scripts/juegos-en-la-compu.sh
 
 ## Instalar en un proyector
 
-El paso a paso completo está en [`docs/instalar.md`](docs/instalar.md). Lo corto, con ADB:
+El paso a paso completo está en [`docs/instalar.md`](docs/instalar.md). Lo corto, con ADB y desde la
+carpeta donde bajaste el APK:
 
 ```sh
-adb install galfredev-os-1.4.0.apk
+adb install galfredev-os-*.apk
 adb shell cmd package set-home-activity ar.vale.projectorlauncher/.LauncherActivity
 ```
 
@@ -132,7 +150,7 @@ instalaciones.
 Las versiones oficiales se firman con una clave que solo está en los secretos del repo. Un APK
 compilado en tu compu se firma con tu clave de depuración: anda igual, pero no se puede actualizar
 encima de una versión oficial (ni al revés) sin desinstalar antes. La 1.3.0 es anterior a la clave
-oficial: quien la tenga instala la 1.4.0 a mano una vez.
+oficial: quien la tenga instala la última a mano una vez.
 
 ### Para que el celular maneje otras apps
 
@@ -264,7 +282,7 @@ un estado, y arriba de la cinta solo va carbón.
 | `device/` | Lo del equipo: funciones del fabricante, temporizador, calibración |
 | `claude/` | Protocolo de la API, sesión, herramientas, clave, lectura y manejo de otras apps |
 | `juntada/` | Presentaciones, trivia, votación y cuentas; la pantalla de la pared y el banco de preguntas |
-| `carrera/` | La sala de los juegos y sus pantallas: la carrera y el picadito |
+| `carrera/` | La sala que conecta la pared con los celulares, y las pantallas de los seis juegos y del historial |
 | `remote/` | Servidor HTTP y HTTPS, emparejado, invitados, control por accesibilidad |
 | `game/` (fuera de `app/`) | Los juegos: TypeScript, three.js y Vite |
 
@@ -305,17 +323,19 @@ arreglar un texto. Lo que queda por hacer está en [`ROADMAP.md`](ROADMAP.md) y 
 ## Licencia
 
 [MIT](LICENSE): podés usarlo, cambiarlo y redistribuirlo, también en un producto, siempre que quede
-el aviso de copyright. Las tipografías (OFL), los modelos 3D y los sonidos (CC BY 4.0 y CC0) tienen
-su propia licencia, anotada en [`game/CREDITS.md`](game/CREDITS.md) y en
+el aviso de copyright. Las tipografías (OFL), los modelos 3D y los sonidos (CC BY 4.0, CC BY 3.0 y
+CC0) tienen su propia licencia, y las marcas que aparecen en los juegos son de sus dueños. El resumen
+está en [`NOTICE`](NOTICE) y el detalle en [`game/CREDITS.md`](game/CREDITS.md) y en
 `app/src/main/assets/licenses/`.
 
 ## In English
 
 galfredev OS is an open-source home screen for cheap Android projectors (Fika P8, HY300 and similar).
 It is a single APK, not a ROM. It turns the wall into a party console: anyone on the same Wi-Fi
-scans a QR code with their phone and plays, with no app to install. There is a 3D racing game where
-the wall works as the TV broadcast and each phone shows your own car, and a top-down football game in
-the style of HaxBall. Up to eight people play at once. It also has a cinema hub, an app store tuned
+scans a QR code with their phone and plays, with no app to install. There are six games: a 3D racing
+game where the wall works as the TV broadcast and each phone shows your own car, a top-down football
+game in the style of HaxBall, a co-op survivor, a top-down horde shooter, a one-button gravity runner
+and a carnival of minigames. Up to eight people play at once. It also has a cinema hub, an app store tuned
 for projectors, the phone as a remote and keyboard, and Claude built in to operate other apps for
 you.
 

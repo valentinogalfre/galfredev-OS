@@ -5,7 +5,6 @@ No redibuja nada: toma el `d` de los SVG del kit (la regla es que el logo es un 
 y solo lo reparte. Genera:
 
   res/drawable/logo_wordmark.xml      wordmark, color de tinta del tema
-  res/drawable/logo_symbol.xml        la g sola
   res/drawable/ic_launcher_foreground.xml, ic_launcher_background.xml
   res/drawable-xhdpi/banner.png       banner 320x180 para launchers de Android TV
   assets/brand/wordmark.txt           una letra por línea, para animar el arranque
@@ -126,8 +125,6 @@ def main(logo_dir: str) -> None:
     drawable.mkdir(parents=True, exist_ok=True)
     (drawable / "logo_wordmark.xml").write_text(
         vector(word_view, word_d, "@color/ink", 199, 40))
-    (drawable / "logo_symbol.xml").write_text(
-        vector(sym_view, sym_d, "@color/ink", 40, 55))
 
     # Ícono adaptativo: lienzo de 108 dp con zona segura de 66 dp. La g ocupa 54 dp de alto.
     target_h = 54.0

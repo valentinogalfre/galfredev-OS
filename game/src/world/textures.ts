@@ -221,32 +221,6 @@ export function label(text: string, ink: number, block: number | null, w = 256, 
   return t;
 }
 
-/** La ladera de un cerro de colores: estratos ondulados, con surcos de erosión. Encaja al repetirse a lo ancho. */
-export function strata(bands: number[], seed: number): THREE.Texture {
-  const W = 1024, H = 256;
-  const [c, g] = canvas(W, H);
-  const wave = tileNoise(W, 6, seed), fine = tileNoise(W, 40, seed + 1), streak = tileNoise(W, 150, seed + 2);
-  const img = g.createImageData(W, H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    // Las tres capas de ruido se leen en una fila cada una: solo importa cómo cambian a lo ancho.
-    const lift = wave[x] * 2.2 + fine[x] * 0.5 + fine[((y * 3) % W) * W + x] * 0.25;
-    const band = (1 - y / H) * bands.length * 0.9 + lift;
-    const k = ((Math.floor(band) % bands.length) + bands.length) % bands.length;
-    const edge = band - Math.floor(band);
-    const shade = (edge < 0.08 ? 0.72 : 1) * (0.78 + 0.3 * streak[x]) * (0.9 + 0.2 * fine[((y * 7) % W) * W + ((x * 3) % W)]);
-    const color = bands[k], i = (y * W + x) * 4;
-    img.data[i] = ((color >> 16) & 255) * shade;
-    img.data[i + 1] = ((color >> 8) & 255) * shade;
-    img.data[i + 2] = (color & 255) * shade;
-    img.data[i + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = THREE.RepeatWrapping;
-  return t;
-}
-
 /** Un degradé vertical de dos colores, para laderas lejanas ya metidas en la bruma. */
 export function gradient(top: number, bottom: number): THREE.Texture {
   const [c, g] = canvas(4, 64);
