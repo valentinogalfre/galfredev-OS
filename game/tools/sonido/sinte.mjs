@@ -1,5 +1,7 @@
 // El sintetizador con el que se arman los sonidos de los juegos: voces, ruido filtrado, sala y armado del archivo.
 import { writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -88,6 +90,32 @@ export function wrap(b, len) { const out = b.slice(0, len); for (let i = len; i 
 export const bell = (out, f, dur, vol, at = 0) => { voice(out, { f0: f, dur, vol, at, fm: 1.6, ratio: 3.5, fmk: 7, k: 5 }); voice(out, { f0: f * 2.01, dur: dur * 0.6, vol: vol * 0.25, at, k: 6 }); };
 /** Un golpe con cuerpo: se oye en un parlante chico porque lleva armónicos, no solo el grave. */
 export const thump = (out, f, dur, vol, at = 0) => { const t = buf(dur); voice(t, { f0: f * 2.2, f1: f * 0.7, dur, k: 5, a: 0.002 }); drive(t, 2.5); for (let i = 0; i < t.length; i++) { const j = Math.floor(at * SR) + i; if (j < out.length) out[j] += t[i] * vol; } };
+
+/** Los sonidos de [S] uno atrás del otro, en 16 bits, y dónde quedó cada uno. */
+export function lay(S) {
+  const gap = Math.floor(0.03 * SR), names = Object.keys(S), total = names.reduce((n, k) => n + S[k].length + gap, 0);
+  const pcm = Buffer.alloc(total * 2), clips = {};
+  let at = 0;
+  for (const k of names) {
+    for (let i = 0; i < S[k].length; i++) pcm.writeInt16LE(Math.round(Math.max(-1, Math.min(1, S[k][i])) * 32767), (at + i) * 2);
+    clips[k] = [at / SR, S[k].length / SR];
+    at += S[k].length + gap;
+  }
+  return { pcm, clips, total, hash: createHash('sha256').update(pcm).digest('hex').slice(0, 16) };
+}
+
+/**
+ * Igual que [write] pero comprimido: Vorbis pesa la octava parte y lo entiende el navegador del proyector. La huella de
+ * los sonidos queda anotada en la tabla, para que un test avise si el archivo quedó viejo. Necesita ffmpeg.
+ */
+export function writeOgg(name, S, tool) {
+  const { pcm, clips, total, hash } = lay(S), dir = join(dirname(fileURLToPath(import.meta.url)), '../../src/assets');
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 's16le', '-ar', String(SR), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '3', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', join(dir, `${name}.ogg`)], { input: pcm });
+  if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr}`);
+  const lines = Object.entries(clips).map(([k, [from, length]]) => `  ${k}: [${from}, ${length}],`);
+  writeFileSync(join(dir, `${name}-clips.ts`), `// Lo arma ${tool}: no tocar a mano. Cada sonido, dónde empieza y cuánto dura, en segundos.\nexport const HUELLA = '${hash}';\nexport const CLIPS = {\n${lines.join('\n')}\n} as const;\n`);
+  console.log(`${name}: ${lines.length} sonidos, ${(total / SR).toFixed(1)} s`);
+}
 
 /** Deja src/assets/<name>.wav y src/assets/<name>-clips.ts con todos los sonidos de [S] uno atrás del otro. */
 export function write(name, S) {

@@ -26,7 +26,7 @@ import ar.vale.projectorlauncher.claude.ClaudeRuntime
 import ar.vale.projectorlauncher.claude.ClaudeSettings
 import ar.vale.projectorlauncher.claude.KeyVault
 import ar.vale.projectorlauncher.device.CalibrationActivity
-import ar.vale.projectorlauncher.carrera.BoxheadActivity
+import ar.vale.projectorlauncher.carrera.CorteActivity
 import ar.vale.projectorlauncher.carrera.EnjambreActivity
 import ar.vale.projectorlauncher.carrera.HistorialActivity
 import ar.vale.projectorlauncher.carrera.KermesActivity
@@ -471,8 +471,8 @@ class LauncherActivity : GdActivity() {
                 panelRow(extra, getString(R.string.home_gravedad_open), null, R.drawable.ic_play) {
                     openScreen(Intent(this, GravedadActivity::class.java), getString(R.string.home_gravedad_open))
                 }
-                panelRow(extra, getString(R.string.home_boxhead_open), null, R.drawable.ic_target) {
-                    openScreen(Intent(this, BoxheadActivity::class.java), getString(R.string.home_boxhead_open))
+                panelRow(extra, getString(R.string.home_corte_open), null, R.drawable.ic_target) {
+                    openScreen(Intent(this, CorteActivity::class.java), getString(R.string.home_corte_open))
                 }
                 panelRow(extra, getString(R.string.home_enjambre_open), null, R.drawable.ic_shield) {
                     openScreen(Intent(this, EnjambreActivity::class.java), getString(R.string.home_enjambre_open))

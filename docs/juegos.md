@@ -5,7 +5,7 @@ otra, y en el medio está **la sala**: un servidor chiquito dentro del launcher 
 lado al otro. Un juego nuevo es, casi entero, un par de páginas en `game/`. La parte de Android se
 reduce a unas diez líneas.
 
-Hoy hay dos juegos, y conviene copiar el que más se parezca al tuyo:
+Conviene copiar el que más se parezca al tuyo:
 
 | Juego | Pared | Celular | Código |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Hoy hay dos juegos, y conviene copiar el que más se parezca al tuyo:
 | Data Center 2.0: Enjambre | `game/enjambre.html` | `game/enjambre-celu.html` | `game/src/enjambre/` |
 | Noche de Kermés | `game/kermes.html` | `game/kermes-celu.html` | `game/src/kermes/` |
 | Gravedad | `game/gravedad.html` | `game/gravedad-celu.html` | `game/src/gravedad/` |
-| Horda | `game/boxhead.html` | `game/boxhead-celu.html` | `game/src/boxhead/` |
+| Corte de luz | `game/corte.html` | `game/corte-celu.html` | `game/src/corte/` |
 
 Enjambre es el que hay que mirar para un juego en 3D con muchos enemigos: `enjambre/sim.ts` es la partida,
 `enjambre/wall.ts` la dibuja con Three.js y los modelos salen de `game/tools/enjambre/modelos.py`, un
@@ -32,15 +32,27 @@ de cuatro bots por mapa y muestra cuántos llegan, cuánto duran y cuántas vece
 `node tools/gravedad/balance.ts 20 1 1` usa un bot que nunca falla y con una sola vida, y sirve para comprobar
 que una pieza nueva se puede pasar. `gravedad.html?demo=caos` larga una partida de bots sin celulares.
 
-Horda es el que hay que mirar para un juego de disparos visto de arriba en 2D. Las armas se dibujan una vez
-con trazos en `boxhead/armory.ts` (un lienzo por arma, cuatro veces más denso que la pantalla) y después solo se
-estampan giradas; ahí también están el fogonazo y los proyectiles. Los seis personajes están en `CHARACTERS`
-(`boxhead/protocol.ts`: piel, pelo, barba y contextura) y los dibuja `boxhead/fighter.ts`, que usan la pared y el
-selector del celular. `boxhead.html?demo=6` larga una partida sin celulares y `boxhead.html?demo=6&pose` los
-forma en fila girando en el lugar, para mirar armas y personajes de cerca.
+Corte de luz es el que hay que mirar para un juego nuevo: está hecho con la base común (abajo). `corte/pisos.ts`
+tiene los cinco pisos escritos como mapas de letras, `corte/sim.ts` la partida entera sin dibujar nada, `corte/luz.ts`
+los rayos de las linternas, `corte/bots.ts` los vecinos que juegan solos, `corte/dibujo.ts` lo que se ve y
+`corte/pared.ts` junta todo. `corte.html?demo&n=5&piso=3` larga una partida sin celulares, y
+`node tools/corte/balance.ts 6 1` corre seis partidas de bots por cantidad de gente y dice cuántas se ganan.
 
 El picadito es el más corto de leer: `futbol/wall.ts` es la pared, `futbol/phone.ts` el celular,
 `futbol/sim.ts` la física y `futbol/protocol.ts` lo que se dicen entre ellos.
+
+## La base común
+
+Los juegos nuevos comparten tres carpetas. Lo que está ahí no hay que volver a escribirlo:
+
+| Carpeta | Qué resuelve |
+|---|---|
+| `game/src/lienzo/` | El motor 2D. Todos los dibujos se hacen una vez con trazos en una lámina (`Atlas`) y después viajan a la placa de video como cuadraditos recortados: un cuadro entero de Corte de luz son 14 llamadas. También el bucle a paso fijo (`andar`), las letras y los vecinos en piyama (`vecino.ts`) |
+| `game/src/mando/` | El celular entero salvo lo propio del juego: entrar con nombre, color y cara, la sala, los ajustes (zurdo, vibración, sensibilidad), volver si se corta y las piezas del mando (`palanca`, `boton`, `deslizar`). Cada juego completa la interfaz `Juego` de `cel.ts` |
+| `game/src/pared/` | La sala del lado de la pared: quién está, quién manda, los colores sin repetir, el QR y contarles a todos cómo va (`Sala`) |
+
+Topes que se controlan con tests (`dibujo.test.ts` de cada juego): hasta 40 llamadas a la placa por cuadro. El
+proyector tiene la placa de un televisor, y ahí lo caro es cada llamada, no lo que lleva adentro.
 
 ## Cómo viajan los mensajes
 
@@ -84,8 +96,8 @@ cambiando su página, y si un celular se cae, el juego sigue.
 ### 1. Las páginas
 
 1. Creá `game/<tujuego>.html` para la pared y `game/<tujuego>-celu.html` para el celular. Copiá
-   `futbol.html` y `jugador.html` y cambiales el script.
-2. Poné el código en `game/src/<tujuego>/`: como mínimo `wall.ts`, `phone.ts` y `protocol.ts`.
+   `corte.html` y `corte-celu.html` y cambiales el script.
+2. Poné el código en `game/src/<tujuego>/`: como mínimo la pared, el celular y lo que se dicen entre ellos.
 3. Sumá las dos páginas a `rollupOptions.input` en `game/vite.config.ts`.
 4. Probalo en la compu (ver abajo) hasta que ande.
 

@@ -45,3 +45,14 @@ uno con su tabla. Las piezas comunes (voces, ruido filtrado, sala, armado del ar
     node tools/sonido/juegos.mjs
 
 `src/sonidos.test.ts` avisa si algún archivo quedó viejo, satura, queda mudo o corta en seco.
+
+## Corte de luz
+
+`tools/sonido/corte.mjs` arma `corte.ogg` y su tabla. A diferencia de los anteriores va comprimido en Vorbis, que pesa
+la octava parte y lo entiende el navegador del proyector; por eso hace falta tener `ffmpeg`. Para rehacerlo, desde
+`game`:
+
+    node tools/sonido/corte.mjs
+
+La tabla lleva la huella de los sonidos sin comprimir. `src/sonidos.test.ts` los vuelve a calcular y avisa si la huella
+no coincide, así que nunca queda un archivo viejo sin que se note.

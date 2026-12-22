@@ -1,0 +1,71 @@
+/* La parte común de los celulares de los juegos nuevos. El celular sí es moderno: acá vale todo. */
+.ce-pantalla, .ce-mando { width: 100%; height: 100%; }
+.ce-mando { position: relative; touch-action: none; }
+.screen { gap: 16px; }
+.ce-yo { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; justify-items: center; flex: none; background: color-mix(in srgb, var(--c) 22%, var(--carbon)); border-radius: 20px; padding: 12px 8px 14px; }
+.ce-yo img { width: min(38vw, 150px); aspect-ratio: 1; border-radius: 50%; background: var(--c); }
+.ce-flecha { width: 48px; height: 72px; border: 0; background: transparent; color: var(--hueso); font: 800 40px/1 var(--titulo); border-radius: 12px; }
+.ce-flecha:active { background: rgba(255, 255, 255, .12); }
+.ce-colores { grid-column: 1 / -1; display: flex; gap: 6px; margin-top: 12px; }
+.ce-colores button { width: 36px; height: 44px; border: 0; background: transparent; padding: 0; display: grid; place-items: center; }
+.ce-colores button::before { content: ''; width: 28px; height: 28px; border-radius: 50%; background: var(--c); }
+.ce-colores .on::before { outline: 3px solid var(--hueso); outline-offset: 2px; }
+.ce-colores button:disabled { opacity: .22; }
+.ce-nombre span { display: block; margin-bottom: 8px; font: 700 15px/1.2 var(--titulo); }
+.ce-nombre input { width: 100%; height: 56px; border-radius: 14px; font-size: 20px !important; }
+.ce-cambiar { flex: none; border: 0; background: transparent; color: var(--hueso); font: 800 26px/1 var(--titulo); text-align: center; padding: 0; }
+.ce-cambiar small { display: block; margin-top: 6px; font: 500 14px/1 var(--texto); color: var(--tenue); text-decoration: underline; }
+.ce-gente { list-style: none; display: grid; gap: 6px; flex: none; }
+.ce-gente li { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.ce-gente img { width: 40px; height: 40px; border-radius: 50%; background: var(--c); flex: none; }
+.ce-gente b { font: 700 17px/1.1 var(--titulo); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ce-gente small { color: var(--tenue); font-size: 14px; }
+.ce-gente span button { height: 40px; border: 0; background: transparent; color: var(--tenue); font: 500 13px/1 var(--texto); padding: 0 6px; text-decoration: underline; }
+.ce-gente .ido { opacity: .4; }
+.ce-grupo { flex: none; }
+.ce-grupo h3 { font: 700 15px/1.2 var(--titulo); margin-bottom: 8px; }
+.ce-ops { display: flex; flex-wrap: wrap; gap: 8px; }
+.ce-op { flex: 1 1 30%; min-width: 92px; min-height: 52px; border: 0; border-radius: 14px; background: var(--carbon2); color: var(--hueso); padding: 8px 12px; text-align: left; }
+.ce-op b { display: block; font: 700 16px/1.15 var(--titulo); }
+.ce-op small { display: block; margin-top: 3px; font: 500 13px/1.25 var(--texto); color: var(--tenue); }
+.ce-op.on { background: var(--hueso); color: var(--carbon); }
+.ce-op.on small { color: rgba(17, 17, 17, .7); }
+.ce-ayuda { color: var(--tenue); font-size: 15px; line-height: 1.45; flex: none; text-wrap: pretty; }
+.ce-espera { text-align: center; font: 700 17px/1.3 var(--titulo); padding: 14px 0; }
+.ce-pie { margin-top: auto; position: sticky; bottom: -16px; padding: 12px 0 16px; background: linear-gradient(transparent, var(--carbon) 18%); flex: none; display: grid; gap: 8px; }
+.ce-pie .btn, .ce-caja .btn { width: 100%; height: 52px; margin: 0; border-radius: 14px; font: 700 16px/1 var(--titulo); text-transform: none; letter-spacing: 0; }
+.ce-pie .btn.primary, .ce-caja .btn.primary, .ce-entrar .btn.primary { height: 60px; border-radius: 14px; font: 800 20px/1 var(--titulo); text-transform: none; letter-spacing: 0; }
+.ce-ajustar { border: 0; color: var(--tenue); }
+.ce-hoja { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .72); display: grid; place-items: center; padding: 16px; overflow: auto; }
+.ce-hoja[hidden] { display: none; }
+.ce-caja { width: min(420px, 100%); background: var(--carbon2); border-radius: 22px; padding: 20px; display: grid; gap: 12px; }
+.ce-caja h2 { font: 800 24px/1 var(--titulo); }
+.ce-llave { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border: 0; background: transparent; color: var(--hueso); text-align: left; padding: 0; }
+.ce-llave b { font: 700 16px/1.2 var(--titulo); }
+.ce-llave i { flex: none; width: 52px; height: 30px; border-radius: 15px; background: var(--carbon3); position: relative; }
+.ce-llave i::after { content: ''; position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--hueso); transition: transform .15s; }
+.ce-llave.on i { background: var(--ok); }
+.ce-llave.on i::after { transform: translateX(22px); }
+
+/* El mando acostado: si el teléfono está parado y no deja girar la pantalla, se gira el dibujo. */
+@media (orientation: portrait) {
+  .gm-acostado .ce-mando { position: absolute; top: 0; left: var(--w); width: var(--h); height: var(--w); transform: rotate(90deg); transform-origin: 0 0; }
+}
+.gm-zona { position: absolute; touch-action: none; }
+.gm-aro { position: absolute; left: 50%; top: 56%; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; background: rgba(255, 255, 255, .08); border: 2px solid rgba(255, 255, 255, .22); pointer-events: none; }
+.gm-aro i { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: var(--c, #fff); }
+.gm-aro.gm-on { background: rgba(255, 255, 255, .14); }
+.ce-menu { position: absolute; z-index: 5; top: max(8px, env(safe-area-inset-top)); left: 50%; margin-left: -24px; width: 48px; height: 44px; border: 0; background: transparent; padding: 13px 12px; display: grid; gap: 5px; }
+.ce-menu i { display: block; height: 3px; border-radius: 2px; background: currentColor; opacity: .6; }
+.ce-menu { color: #fff; }
+.ce-sin { display: none; position: absolute; z-index: 8; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 10px 16px; border-radius: 12px; background: var(--cinta); color: var(--carbon); font: 700 15px/1 var(--titulo); white-space: nowrap; }
+.ce-cortado .ce-sin { display: block; }
+.ce-puesto { text-align: center; }
+.ce-puesto img { width: min(44vw, 180px); aspect-ratio: 1; border-radius: 50%; background: var(--c); margin: 8px auto 14px; display: block; }
+.ce-puesto h1 { font: 800 34px/1.05 var(--titulo); letter-spacing: -.01em; text-wrap: balance; }
+.ce-puesto p { margin-top: 10px; font-size: 17px; line-height: 1.4; }
+.ce-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.ce-datos div { background: var(--carbon2); border-radius: 14px; padding: 12px 14px; }
+.ce-datos b { display: block; font: 800 26px/1 var(--titulo); }
+.ce-datos span { display: block; margin-top: 6px; font-size: 14px; color: var(--tenue); }
+.ce-fin .gd-boton-imagen { border-radius: 14px; }

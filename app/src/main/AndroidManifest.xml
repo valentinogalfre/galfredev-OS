@@ -120,7 +120,7 @@
             android:exported="false"
             android:hardwareAccelerated="true" />
         <activity
-            android:name=".carrera.BoxheadActivity"
+            android:name=".carrera.CorteActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|touchscreen|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="false"
             android:hardwareAccelerated="true" />

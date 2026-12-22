@@ -1,0 +1,20 @@
+/* La pared corre en un WebView viejo (Chrome 67): sin gap en flex, sin inset, sin aspect-ratio. Todo en vw sobre 16:9. */
+@font-face { font-family: 'Archivo'; font-weight: 800; src: url('../../../app/src/main/res/font/archivo_extrabold.ttf') format('truetype'); }
+@font-face { font-family: 'Archivo'; font-weight: 700; src: url('../../../app/src/main/res/font/archivo_bold.ttf') format('truetype'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 500; src: url('../../../app/src/main/res/font/instrument_sans_medium.ttf') format('truetype'); }
+@font-face { font-family: 'Geist Mono'; font-weight: 500; src: url('../../../app/src/main/res/font/geist_mono_medium.ttf') format('truetype'); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: #000; color: #fff; font: 500 1.6vw/1.35 'Instrument Sans', sans-serif; cursor: none; }
+canvas.gp { position: absolute; left: 0; top: 50%; width: 100vw; height: 56.25vw; margin-top: -28.125vw; display: block; }
+h1, h2, .gp-t { font-family: 'Archivo', sans-serif; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.gp-qr { width: 15vw; height: 15vw; }
+.gp-qr svg { display: block; width: 100%; height: 100%; }
+.gp-gente { list-style: none; display: flex; flex-wrap: wrap; }
+.gp-gente li { position: relative; width: 9.4vw; margin: 0 1vw 1.2vw 0; text-align: center; }
+.gp-gente img { display: block; width: 7.4vw; height: 7.4vw; margin: 0 auto .5vw; border-radius: 50%; background: var(--c); border: .35vw solid #fff; }
+.gp-gente b { display: block; font: 800 1.35vw/1.15 'Archivo', sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-gente i { position: absolute; top: 5.6vw; left: 50%; transform: translateX(-50%); padding: .25vw .7vw; background: #111; color: #fff; font: 700 1vw/1.1 'Archivo', sans-serif; }
+.gp-ido { opacity: .45; }
+.gp-corte { position: absolute; z-index: 40; left: 50%; bottom: 2vh; transform: translateX(-50%); padding: 1vh 1.4vw; background: #e4a32b; color: #111; font: 800 1.3vw/1 'Archivo', sans-serif; display: none; }
+.gp-sin .gp-corte { display: block; }

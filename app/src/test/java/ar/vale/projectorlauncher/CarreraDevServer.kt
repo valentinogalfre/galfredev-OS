@@ -34,9 +34,9 @@ fun main(args: Array<String>) {
     val grav = "http://${args.getOrElse(1) { "127.0.0.1" }}:$port/carrera/gravedad-celu.html#r=${room.code}"
     println("GRAVEDAD http://127.0.0.1:$port/carrera/gravedad.html#s=${room.hostSecret}&tls=0&qr=${CarreraActivity.qr(grav)}")
     println("GRAVEDAD_CELU $grav")
-    val box = "http://${args.getOrElse(1) { "127.0.0.1" }}:$port/carrera/boxhead-celu.html#r=${room.code}"
-    println("BOXHEAD http://127.0.0.1:$port/carrera/boxhead.html#s=${room.hostSecret}&tls=0&qr=${CarreraActivity.qr(box)}")
-    println("BOXHEAD_CELU $box")
+    val corte = "http://${args.getOrElse(1) { "127.0.0.1" }}:$port/carrera/corte-celu.html#r=${room.code}"
+    println("CORTE http://127.0.0.1:$port/carrera/corte.html#s=${room.hostSecret}&tls=0&qr=${CarreraActivity.qr(corte)}")
+    println("CORTE_CELU $corte")
     val swarm = "http://${args.getOrElse(1) { "127.0.0.1" }}:$port/carrera/enjambre-celu.html#r=${room.code}"
     println("ENJAMBRE http://127.0.0.1:$port/carrera/enjambre.html#s=${room.hostSecret}&tls=0&qr=${CarreraActivity.qr(swarm)}")
     println("ENJAMBRE_CELU $swarm")

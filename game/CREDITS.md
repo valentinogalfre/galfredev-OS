@@ -34,12 +34,8 @@ python3 tools/car/adaptar.py bajado.glb src/assets/car-deportivo.glb
 Las grabaciones de `src/assets/sonido.wav` son de freesound.org, en dominio público (CC0 1.0). La lista y cómo
 rehacer el archivo están en `tools/sonido/LEEME.md`.
 
-**Boxhead: Horda.** Banco mono local de 24 kHz, recortado, mezclado y normalizado para el parlante del proyector:
-
-- [Gunshot Sounds](https://opengameart.org/content/gunshot-sounds), © 2009 Vincent Sevedge (Tabasco). La ficha indica CC0 pero el ZIP incluye **[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)**. Conservamos la atribución, también visible en la sala del celular. Cuatro fragmentos adaptados, no ráfagas pregrabadas.
-- Voces de [Zombies Sound Pack](https://opengameart.org/content/zombies-sound-pack), artisticdude, CC0.
-- [Synthesized explosion](https://opengameart.org/content/synthesized-explosion) y [Dull explosion](https://opengameart.org/content/dull-explosion), Iwan Gabovitch (qubodup), CC0. Capas con el ripio, aire y metal del banco de Carrera.
-- Para regenerar: guardar `sounds.zip`, `zombies.zip`, `synthetic_explosion_1.flac` y `explosion_dull.flac` de esas fichas en una carpeta y, desde `game`, ejecutar `python3 tools/sonido/horda.py CARPETA`. No se descargan archivos durante la compilación ni al jugar.
+**Corte de luz.** Todos los sonidos salen de cuentas: los arma `tools/sonido/corte.mjs`, sin grabaciones de nadie. Los
+dibujos (vecinos, muebles, sombras) son trazos escritos en el código.
 
 ### Galería tech de la Juntada
 
