@@ -3,6 +3,7 @@ import type { Trozo } from '../lienzo/lienzo.ts';
 import { TAU, brillo, caja, disco, ovalo, poli, trazo } from '../lienzo/formas.ts';
 import { CARAS } from '../mando/persona.ts';
 import { dibujarCabeza } from '../mando/cara.ts';
+import { puestos } from '../lienzo/vecino.ts';
 import { CLASES, type Cosa, type Mole } from './cuartos.ts';
 
 /**
@@ -11,6 +12,8 @@ import { CLASES, type Cosa, type Mole } from './cuartos.ts';
  */
 export type Pinta = (c: Pincel) => void;
 export const NOCHE = '#1b2450';
+/** Solo el centro de un dibujo, de costado a costado: estirado, el borde no se aclara. */
+const recorta = (q: Trozo): Trozo => { const m = (q.u1 - q.u0) / 4; return { ...q, u0: q.u0 + m, u1: q.u1 - m }; };
 const borde = (c: Pincel, ancho = 3): void => { c.lineWidth = ancho; c.strokeStyle = NOCHE; c.lineJoin = 'round'; c.stroke(); };
 const bloque = (c: Pincel, x: number, y: number, w: number, h: number, r: number, color: string, ancho = 3): void => { caja(c, x, y, w, h, r, color); borde(c, ancho); };
 const raya = (c: Pincel, x: number, y: number, w: number, h: number, color: string): void => { c.fillStyle = color; c.fillRect(x, y, w, h); };
@@ -65,8 +68,8 @@ export const MOLES: Record<Mole, Pinta> = {
 
 export interface Lamina {
   sueltas: Record<Cosa, Trozo[]>; moles: Record<Mole, Trozo>; mesada: Trozo; elastica: Trozo;
-  cabeza: Trozo[]; susto: Trozo[]; feliz: Trozo[]; torso: Trozo; pierna: Trozo; manga: Trozo; mano: Trozo; pantufla: Trozo; burbuja: Trozo; casco: Trozo; escoba: Trozo; estrella: Trozo;
-  empanada: Trozo; mate: Trozo; polvo: Trozo; chispa: Trozo; halo: Trozo; papel: Trozo; gota: Trozo; aro: Trozo; onda: Trozo;
+  cabeza: Trozo[]; susto: Trozo[]; feliz: Trozo[]; puesto: Trozo[][]; torso: Trozo; pierna: Trozo; manga: Trozo; mano: Trozo; pantufla: Trozo; burbuja: Trozo; casco: Trozo; escoba: Trozo; estrella: Trozo;
+  empanada: Trozo; mate: Trozo; polvo: Trozo; chispa: Trozo; halo: Trozo; franja: Trozo; papel: Trozo; gota: Trozo; aro: Trozo; onda: Trozo;
   patron: Record<'rayas' | 'azulejo' | 'lunares' | 'estrellas' | 'rombos' | 'ladrillo' | 'grilla' | 'liso', Trozo>;
   titulo: Trozo[]; ventana: Trozo; ventanal: Trozo; cuadro: Trozo[]; reloj: Trozo; espejo: Trozo; estante: Trozo; poster: Trozo; ropa: Trozo; bola: Trozo; cartel: Record<'ojo' | 'fin', Trozo>;
   zocalo: Trozo; roto: Trozo; cinta: Trozo; nube: Trozo; ciudad: Trozo; parra: Trozo; parrilla: Trozo; tender: Trozo; tanque: Trozo; buzones: Trozo; puerta: Trozo; grua: Trozo; flecha: Trozo; sol: Trozo;
@@ -100,7 +103,7 @@ export function lamina(a: Atlas): Lamina {
     sueltas, moles, ciudad, parra, patron: patrones,
     mesada: s(180, 56, (c) => { bloque(c, 3, 8, 174, 48, 2, '#ff9a5c', 4); for (const x of [10, 66, 122]) { caja(c, x, 18, 48, 32, 2, '#ffb884'); trazo(c, [x + 18, 25, x + 30, 25], 3, NOCHE); } bloque(c, 1, 2, 178, 11, 3, '#ffffff', 3); }, 0, 0),
     elastica: s(132, 40, (c) => { for (const x of [16, 116]) trazo(c, [x, 14, x > 60 ? x + 8 : x - 8, 38], 7, NOCHE); bloque(c, 3, 6, 126, 13, 6, '#ff3f7f', 4); raya(c, 14, 8, 104, 5, '#ffd23f'); for (let x = 22; x < 116; x += 14) trazo(c, [x, 20, x + 7, 27, x + 14, 20], 2.4, NOCHE); }, 0, 0),
-    cabeza: cabeza('lado'), susto: cabeza('frente', 'susto'), feliz: cabeza('frente', 'feliz'),
+    cabeza: cabeza('lado'), susto: cabeza('frente', 'susto'), feliz: cabeza('frente', 'feliz'), puesto: puestos(s, 0.74),
     torso: s(28, 30, (c) => { caja(c, -10.5, -12, 21, 24, 8, '#ffffff'); borde(c, 2.6); for (const x of [-5, 1, 7]) raya(c, x - 1, -10, 2.2, 20, '#c4c4c4'); }),
     pierna: s(16, 24, (c) => { trazo(c, [0, 0, 0, 15], 12, NOCHE); trazo(c, [0, 0, 0, 15], 7.6, '#ffffff'); raya(c, -0.9, 0, 1.8, 16, '#c4c4c4'); }, 0.5, 0.25),
     manga: s(14, 22, (c) => { trazo(c, [0, 0, 0, 11], 10.4, NOCHE); trazo(c, [0, 0, 0, 11], 6, '#ffffff'); }, 0.5, 0.25),
@@ -114,6 +117,8 @@ export function lamina(a: Atlas): Lamina {
     mate: s(40, 50, (c) => { trazo(c, [4, -2, 13, -21], 7, NOCHE); trazo(c, [4, -2, 13, -21], 3.4, '#dfe6ee'); c.beginPath(); c.moveTo(-10, -7); c.quadraticCurveTo(-19, 6, -10, 17); c.quadraticCurveTo(0, 23, 10, 17); c.quadraticCurveTo(19, 6, 10, -7); c.closePath(); c.fillStyle = '#a4532d'; c.fill(); borde(c, 3); ovalo(c, 0, -7, 11, 4.4, '#5fb04a'); c.lineWidth = 2.6; c.strokeStyle = '#dfe6ee'; c.stroke(); }, 0.5, 0.55),
     polvo: s(30, 30, (c) => { for (let i = 0; i < 6; i++) disco(c, Math.cos(i * 1.05) * 6.4, Math.sin(i * 1.05) * 6.4, 7 - (i % 3), '#ffffff'); }, 0.5, 0.5, 1.25),
     chispa: s(20, 20, (c) => brillo(c, 10, 0.2), 0.5, 0.5, 1.25), halo: s(128, 128, (c) => brillo(c, 64), 0.5, 0.5, 0.75),
+    // La sombra de los rincones, ya difuminada: oscura en el borde de arriba y nada en el de abajo. Se estira de punta a punta.
+    franja: recorta(s(12, 40, (c) => { const g = c.createLinearGradient(0, 0, 0, 40); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(-1, -1, 14, 42); }, 0, 0)),
     papel: s(10, 8, (c) => raya(c, -4, -3, 8, 6, '#ffffff')), gota: s(10, 14, (c) => { c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(0, -6); c.quadraticCurveTo(6, 2, 0, 5); c.quadraticCurveTo(-6, 2, 0, -6); c.fill(); }),
     aro: s(120, 120, (c) => { c.strokeStyle = '#ffffff'; c.lineWidth = 7; c.beginPath(); c.arc(0, 0, 54, 0, TAU); c.stroke(); }, 0.5, 0.5, 1),
     onda: s(80, 14, (c) => { c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(0, 14); for (let x = 0; x <= 80; x += 4) c.lineTo(x, 6 + Math.sin((x / 80) * TAU) * 4); c.lineTo(80, 14); c.fill(); }, 0, 1),

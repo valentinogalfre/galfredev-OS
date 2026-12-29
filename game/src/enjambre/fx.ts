@@ -73,7 +73,7 @@ export function buildFx(legacy = false): Fx {
   for (let i = 0; i < maxRings; i++) {
     const mat = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, alphaMap: ring.alphaMap });
     const mesh = new THREE.Mesh(ring.geometry, mat);
-    mesh.visible = false;
+    mesh.visible = mesh.matrixAutoUpdate = false;
     group.add(mesh);
     rings.push({ mesh, mat, t: 0, life: 0, r: 1 });
   }
@@ -86,7 +86,7 @@ export function buildFx(legacy = false): Fx {
   for (let i = 0; i < maxBolts; i++) {
     const mat = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(boltGeo, mat);
-    mesh.visible = false;
+    mesh.visible = mesh.matrixAutoUpdate = false;
     group.add(mesh);
     bolts.push({ mesh, mat, t: 0, life: 0 });
   }
@@ -121,6 +121,8 @@ export function buildFx(legacy = false): Fx {
       ringHead = (ringHead + 1) % maxRings;
       ring.mesh.visible = true;
       ring.mesh.position.set(x, 0.12, z);
+      ring.mesh.scale.set(0.01, 1, 0.01);
+      ring.mesh.updateMatrix();
       ring.mat.color.set(color);
       ring.t = 0;
       ring.life = lifeTime;
@@ -135,6 +137,7 @@ export function buildFx(legacy = false): Fx {
       b.mesh.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
       b.mesh.rotation.y = -Math.atan2(dz, dx);
       b.mesh.scale.set(Math.hypot(dx, dz), 1, width);
+      b.mesh.updateMatrix();
       b.mat.color.set(color);
       b.t = 0;
       b.life = lifeTime;
@@ -180,6 +183,7 @@ export function buildFx(legacy = false): Fx {
         }
         const s = r.r * (1 - (1 - k) * (1 - k));
         r.mesh.scale.set(s, 1, s);
+        r.mesh.updateMatrix();
         r.mat.opacity = 1 - k;
       }
       for (let i = 0; i < maxBolts; i++) {

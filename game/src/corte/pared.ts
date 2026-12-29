@@ -297,7 +297,6 @@ function arrancar(gl: WebGLRenderingContext): void {
       if (!document.fonts || document.fonts.check('800 40px Archivo')) mural = telon(pintarMural, null);
       else { void document.fonts.load('800 40px Archivo').then(() => undefined); lz.terminar(); return; }
     }
-    escena.letras.subir();
     const estan = sala.asientos.presentes(), gente: (Persona & { id: number })[] = estan.length ? estan : BOTS.slice(0, 3).map((b, i) => ({ ...b, id: BOT + i }));
     const lugar = (i: number) => 90 + ((i + 0.5) * 700) / gente.length;
     const telonDeFondo = lz.entera(mural, W, H);

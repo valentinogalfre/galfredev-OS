@@ -1,12 +1,15 @@
-import { caja, css, disco, mezcla, ovalo, TAU } from '../lienzo/formas.ts';
+import { caja, css, disco, mezcla, ovalo, poli, trazo, TAU } from '../lienzo/formas.ts';
 import type { Pincel } from '../lienzo/atlas.ts';
-import { cara, color, type Persona } from './persona.ts';
+import { PUESTOS, cara, color, type Pinta } from './persona.ts';
 
 export type Gesto = 'bien' | 'feliz' | 'susto';
 export type Lado = 'frente' | 'lado' | 'nuca';
 
 /** La cara con los hombros, con el centro en el medio de la cabeza y un radio de 20. Es la del celular, la sala y el podio. */
-export function dibujarCara(c: Pincel, quien: Pick<Persona, 'c' | 'f'>, gesto: Gesto = 'bien'): void {
+export function dibujarCara(c: Pincel, quien: Pinta, gesto: Gesto = 'bien'): void {
+  c.save();
+  // Con algo en la cabeza todo se achica un poco: si no, la galera queda cortada por el borde redondo.
+  if (PUESTOS[quien.a ?? 0]?.arriba) { c.translate(0, 5); c.scale(0.9, 0.9); }
   c.save();
   c.beginPath();
   c.rect(-40, -40, 80, 72);
@@ -15,6 +18,51 @@ export function dibujarCara(c: Pincel, quien: Pick<Persona, 'c' | 'f'>, gesto: G
   c.restore();
   caja(c, -6, 12, 12, 14, 5, css(mezcla(cara(quien.f).piel, 0x7a3b1d, 0.28)));
   dibujarCabeza(c, quien.f, 'frente', gesto, color(quien.c));
+  dibujarPuesto(c, quien.a);
+  c.restore();
+}
+
+/** Lo que lleva puesto, en las mismas medidas que la cabeza y siempre encima de ella: llega hasta 38 para arriba. */
+export function dibujarPuesto(c: Pincel, i = 0, lado: Lado = 'frente'): void {
+  const que = PUESTOS[i]?.id, giro = lado === 'lado', atras = lado === 'nuca';
+  c.save();
+  if (que === 'boina') {
+    ovalo(c, giro ? -3 : 3, -18, 24, 10.5, '#c23148', giro ? -0.14 : 0.12);
+    caja(c, -19.5, -16, 39, 6.5, 3, '#8c1d33');
+    trazo(c, [giro ? -4 : 4, -27, giro ? -3 : 5, -31], 3.4, '#8c1d33');
+  } else if (que === 'galera') {
+    caja(c, -15.5, -37, 31, 26, 3, '#453a75');
+    caja(c, -15.5, -20, 31, 6, 0.5, '#ffd23f');
+    caja(c, -25, -15, 50, 6, 3, '#574a8f');
+  } else if (que === 'corona') {
+    poli(c, [-18, -11, -20, -30, -10.5, -21, 0, -35, 10.5, -21, 20, -30, 18, -11], '#ffcf2e');
+    caja(c, -18.6, -15, 37.2, 6, 2, '#f0a020');
+    for (const [x, y] of [[-20, -30], [0, -34.5], [20, -30]]) disco(c, x, y, 2.6, '#fff1b8');
+    for (const [x, k] of [[-10, '#3bceac'], [0, '#ff4d5e'], [10, '#3bceac']] as [number, string][]) disco(c, x, -12, 2.2, k);
+  } else if (que === 'bonete') {
+    poli(c, [-13, -12, 0, -35, 13, -12], '#46cdf5');
+    poli(c, [-9, -19, -5.6, -25, 9, -19, 13, -12], '#ffffff');
+    caja(c, -14, -14.5, 28, 5, 2.5, '#ff6fb5');
+    disco(c, 0, -33.5, 4.2, '#ff6fb5');
+  } else if (que === 'auriculares') {
+    c.lineCap = 'round';
+    c.lineWidth = 5;
+    c.strokeStyle = '#eef2ff';
+    c.beginPath();
+    if (giro) { c.moveTo(-5, 2); c.lineTo(-3, -21.5); } else c.arc(0, 0, 22.5, Math.PI * 1.02, TAU - 0.06);
+    c.stroke();
+    if (giro) { disco(c, -5, 3, 8.6, '#ff4d5e'); disco(c, -5, 3, 4.4, '#eef2ff'); } else for (const x of [-22, 22]) caja(c, x - 5, -7, 10, 19, 5, '#ff4d5e');
+  } else if (que === 'lentes' && !atras) {
+    const sep = giro ? 5.6 : 7.4, w = giro ? 10.6 : 13.4;
+    if (giro) { trazo(c, [2, -2, -12, -1], 2.6, '#17131f'); c.translate(6.5, 0); } else trazo(c, [-19.4, -2.4, 19.4, -2.4], 2.6, '#17131f');
+    for (const x of [-sep, sep]) { caja(c, x - w / 2, -5, w, 10.6, 4, '#17131f'); trazo(c, [x - 2.6, 1.6, x + 1.4, -2.4], 1.8, '#7f8fd8'); }
+  } else if (que === 'mono') {
+    c.translate(giro ? -5 : atras ? -11 : 11, giro ? -21 : -19);
+    c.rotate(giro ? -0.2 : atras ? -0.32 : 0.32);
+    for (const k of [-1, 1]) { poli(c, [0, 0, k * 13, -8.5, k * 14.5, 0, k * 13, 8.5], '#ff4db8'); trazo(c, [k * 4, 0, k * 10, 0], 1.8, '#c41f86'); }
+    disco(c, 0, 0, 4.2, '#c41f86');
+  }
+  c.restore();
 }
 
 /** Solo la cabeza, mirando para adelante, para la derecha o de espaldas. Radio 20. */
@@ -71,8 +119,21 @@ export function dibujarCabeza(c: Pincel, i: number, lado: Lado = 'frente', gesto
 
 const guardadas = new Map<string, string>();
 /** La cara como imagen, para poner en el HTML. */
-export function caraUrl(quien: Pick<Persona, 'c' | 'f'>, gesto: Gesto = 'bien', lado = 96): string {
-  const clave = `${quien.c}|${quien.f}|${gesto}|${lado}`;
+export function caraUrl(quien: Pinta, gesto: Gesto = 'bien', lado = 96): string {
+  return imagen(`${quien.c}|${quien.f}|${quien.a || 0}|${gesto}|${lado}`, lado, (c) => dibujarCara(c, quien, gesto));
+}
+/** Solo lo que se lleva puesto, para elegirlo. */
+export function puestoUrl(i: number, lado = 72): string {
+  return imagen(`puesto|${i}|${lado}`, lado, (c) => {
+    // Cada uno, centrado en lo suyo: el moño va a un costado y los auriculares bajan hasta las orejas.
+    const { id } = PUESTOS[i], [x, y, k] = id === 'mono' ? [-11, 19, 1.9] : id === 'auriculares' ? [0, 6, 1.15] : id === 'lentes' ? [0, -2, 1.5] : [0, 23, 1.25];
+    c.translate(0, -2);
+    c.scale(k, k);
+    c.translate(x, y);
+    dibujarPuesto(c, i);
+  });
+}
+function imagen(clave: string, lado: number, pinta: (c: Pincel) => void): string {
   let url = guardadas.get(clave);
   if (!url) {
     const canvas = document.createElement('canvas');
@@ -80,7 +141,7 @@ export function caraUrl(quien: Pick<Persona, 'c' | 'f'>, gesto: Gesto = 'bien', 
     const c = canvas.getContext('2d') as Pincel;
     c.scale(lado / 72, lado / 72);
     c.translate(36, 38);
-    dibujarCara(c, quien, gesto);
+    pinta(c);
     url = canvas.toDataURL();
     guardadas.set(clave, url);
   }

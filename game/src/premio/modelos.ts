@@ -31,9 +31,27 @@ export function leer(b: ArrayBuffer): Modelos {
       m.eje[i] = v.getUint8(o + 9);
       for (let k = 0; k < 4; k++) m.col[i * 4 + k] = v.getUint8(o + 10 + k);
     }
+    apoyar(m);
     r[nombre] = m;
   }
   return r;
+}
+
+/**
+ * La sombra de contacto: lo que está cerca del piso, o mira para abajo, recibe menos luz. Se calcula una sola vez al
+ * cargar y queda en el color de cada vértice, así que se ve en cada cuadro sin que la placa haga una cuenta más. Las
+ * luces y lo que gira no la llevan: en una rueda, el lado oscuro daría vueltas con ella.
+ */
+function apoyar(m: Modelo): void {
+  let abajo = Infinity, arriba = -Infinity;
+  for (let i = 1; i < m.pos.length; i += 3) { abajo = Math.min(abajo, m.pos[i]); arriba = Math.max(arriba, m.pos[i]); }
+  const hasta = Math.min(9, Math.max(0.6, (arriba - abajo) * 0.62));
+  for (let i = 0; i < m.eje.length; i++) {
+    const gira = m.ejes[m.eje[i]][3];
+    if (m.col[i * 4 + 3] === 128 || (gira > 0.5 && gira < 2.5)) continue;
+    const k = Math.min(1, (m.pos[i * 3 + 1] - abajo) / hasta), luz = (0.7 + 0.3 * k * (2 - k)) * (m.nor[i * 3 + 1] < -0.4 ? 0.86 : 1);
+    for (let q = 0; q < 3; q++) m.col[i * 4 + q] = Math.round(m.col[i * 4 + q] * luz);
+  }
 }
 
 export async function cargarModelos(): Promise<Modelos> { return leer(await (await fetch(url)).arrayBuffer()); }

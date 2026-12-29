@@ -1,7 +1,7 @@
 import { Atlas, type Letras } from '../lienzo/atlas.ts';
 import type { Lienzo, Trozo } from '../lienzo/lienzo.ts';
 import { TAU, azar, css } from '../lienzo/formas.ts';
-import { color, type Persona } from '../mando/persona.ts';
+import { PUESTOS, color, type Persona, type Pinta } from '../mando/persona.ts';
 import { H, MEDIO, PARED, PISO, TECHO, W, type Cuarto, type Fijo, type Tipo } from './cuartos.ts';
 import { lamina, type Lamina } from './cosas.ts';
 import { ALTO, ESCOBAZO, type Corredor, type Patas, type Suelta } from './sim.ts';
@@ -32,10 +32,12 @@ type Que = 'polvo' | 'chispa' | 'papel' | 'gota' | 'estrella' | 'aro' | 'sombra'
 interface Mota { q: Que; x: number; y: number; vx: number; vy: number; queda: number; dura: number; tam: number; color: number; giro: number; cae: number }
 interface Adorno { q: Trozo; x: number; y: number; a: number; color: number }
 interface Vista { adornos: Adorno[]; aguaAbajo: number; aguaArriba: number }
-export type Quien = (id: number) => Pick<Persona, 'n' | 'c' | 'f'>;
+export type Quien = (id: number) => Persona;
 
 export class Escena {
   readonly lz: Lienzo;
+  /** Las sombras de los rincones y los resplandores grandes. Son lo primero que se apaga si el equipo no llega. */
+  lujo = true;
   readonly l: Lamina;
   readonly letras: Letras;
   motas: Mota[] = [];
@@ -149,10 +151,15 @@ export class Escena {
       for (let y = -60 + ((t * 90) % 90); y < 660; y += 90) lz.caja(a0, y, b0 - a0, 5, 0x6d7ba0);
       for (const y of [TECHO + 150, PISO - 150]) lz.pon(l.flecha, a0 - 50, y, y > MEDIO ? Math.PI : 0, 0.8, 0.8, Math.sin(t * 6) > 0 ? 0xffcf2e : 0xffffff);
     }
+    if (c.tipo === 'terraza' && this.lujo) lz.pon(l.halo, c.x0 + 980, 170, 0, 3.1 + Math.sin(t * 1.3) * 0.08, undefined, 0xfff0b0, 0.6, 1);
     for (const o of v.adornos) if (o.x + o.q.w > de && o.x - o.q.w < a) lz.pon(o.q, o.x, o.y, 0, 1, 1, o.color, o.a);
-    // Una sombra suave en las puntas de cada pared le da profundidad al corte.
-    lz.caja(c.x0, TECHO, 34, PISO - TECHO, NOCHE, 0.1);
-    lz.caja(c.x1 - 26, TECHO, 26, PISO - TECHO, NOCHE, 0.07);
+    if (!this.lujo) return;
+    // La sombra de los rincones, donde la pared se junta con el techo, con el piso y con la de al lado: le da profundidad al corte.
+    const franja = (x: number, y: number, giro: number, ancho: number, largo: number, a: number) => lz.pon(l.franja, x, y, giro, ancho / l.franja.w, largo / l.franja.h, NOCHE, a);
+    if (!abierto) franja(x0, TECHO, 0, x1 - x0, 54, 0.3);
+    franja(x1, PISO, Math.PI, x1 - x0, abierto ? 24 : 40, 0.24);
+    franja(c.x0, PISO, -Math.PI / 2, PISO - TECHO, 48, 0.24);
+    franja(c.x1, TECHO, Math.PI / 2, PISO - TECHO, 36, 0.18);
   }
 
   private boliche(c: Cuarto, x0: number, x1: number): void {
@@ -160,6 +167,7 @@ export class Escena {
     for (let i = 0; i < 6; i++) { const a = t * 0.7 + (i * TAU) / 6; lz.linea(x, MEDIO - 10, x + Math.cos(a) * 620, MEDIO - 10 + Math.sin(a) * 620, 46, k[i % 4], 0.16 + this.pulso * 0.16); }
     lz.caja(c.x0, TECHO - 40, c.x1 - c.x0, 40, LOSA);
     for (let q = Math.floor((x0 - c.x0) / 60); c.x0 + q * 60 < x1; q++) for (const y of [PISO - 12, TECHO]) lz.caja(c.x0 + q * 60 + 2, y, 56, 12, k[(q + Math.floor(t * 3) + (y > MEDIO ? 0 : 2)) % 4], 0.55 + this.pulso * 0.45);
+    if (this.lujo) lz.pon(l.halo, x, MEDIO - 20, 0, 2.5 + this.pulso * 0.5, undefined, k[Math.floor(t * 2) % 4], 0.4 + this.pulso * 0.35, 1);
     lz.pon(l.bola, x, MEDIO - 20, Math.sin(t) * 0.05, 1.25 + this.pulso * 0.12);
   }
 
@@ -222,7 +230,7 @@ export class Escena {
    * Un vecino de perfil, armado con piezas que cuelgan de su centro. [giro] lo da vuelta entero; pasada la mitad se
    * espeja, así corre siempre para adelante aunque vaya por el techo.
    */
-  corredor(p: Pick<Persona, 'c' | 'f'>, x: number, y: number, giro: number, o: { pasos: number; suelo: boolean; susto?: boolean; feliz?: boolean; quieto?: boolean; casco?: boolean; escoba?: number; a?: number }, k = TALLE): void {
+  corredor(p: Pinta, x: number, y: number, giro: number, o: { pasos: number; suelo: boolean; susto?: boolean; feliz?: boolean; quieto?: boolean; casco?: boolean; escoba?: number; a?: number }, k = TALLE): void {
     const { lz, l } = this, tinte = color(p.c), a = o.a ?? 1, m = Math.cos(giro) >= 0 ? 1 : -1, co = Math.cos(giro), se = Math.sin(giro);
     // Se dibuja un poco más grande de lo que ocupa, sin despegar los pies del piso.
     x += se * ALTO * (k - 1);
@@ -247,11 +255,12 @@ export class Escena {
     if (o.escoba !== undefined) parte(l.escoba, 17, 32 - 18 * (1 - o.escoba), Math.PI);
     const cab = o.susto ? l.susto : o.feliz ? l.feliz : l.cabeza;
     parte(cab[p.f % cab.length], 1.5, -17 + salta * 1.3, corre ? 0.05 + s * 0.04 : 0);
+    if (p.a && !(o.casco && PUESTOS[p.a].arriba)) parte(l.puesto[p.a][o.susto || o.feliz ? 0 : 1], 1.5, -17 + salta * 1.3, corre ? 0.05 + s * 0.04 : 0);
     if (o.casco) parte(l.casco, 1.5, -26 + salta * 1.3, 0);
     brazo(1, 0);
   }
 
-  private gente(j: Patas, c: Corredor, p: Pick<Persona, 'n' | 'c' | 'f'>): void {
+  private gente(j: Patas, c: Corredor, p: Persona): void {
     const { lz, l, t } = this;
     if (c.burbuja > 0) {
       const late = 1 + Math.sin(t * 5 + c.id) * 0.03, avisa = c.burbuja < 1 && Math.sin(t * 30) > 0;
@@ -264,6 +273,7 @@ export class Escena {
     let cola = this.pat.get(c.id);
     if (!cola) this.pat.set(c.id, (cola = []));
     if (c.turbo > 0) {
+      lz.pon(l.halo, c.x - 10, c.y, 0, 1.25 + Math.sin(t * 16) * 0.12, undefined, color(p.c), 0.55, 1);
       cola.push({ x: c.x, y: c.y, giro: c.giro });
       if (cola.length > 9) cola.shift();
       for (let i = 0; i < cola.length - 2; i += 3) this.corredor(p, cola[i].x, cola[i].y, cola[i].giro, { ...cuerpo, a: 0.16 + i * 0.03 });
@@ -297,7 +307,6 @@ export class Escena {
 
   pintar(j: Patas, quien: Quien, a = 0): void {
     const { lz, l, t } = this, { cuartos, premios, fin } = j.edificio;
-    this.letras.subir();
     const anda = j.fase === 'corre' && j.camara < fin - W * 0.52 ? a * j.rapidez / 60 : 0;
     const de = j.camara + anda - 60, hasta = de + W + 120, tira = this.temblor * this.temblor * 16;
     // Cuando la pared se da vuelta, se aleja un poco: así se ve que gira entera.
@@ -334,7 +343,6 @@ export class Escena {
   /** La sala: un living para revolver, con el nombre del juego en la pared. */
   pintarSala(j: Patas, quien: Quien): void {
     const { lz, l, t } = this, c = j.edificio.cuartos[0], g = c.g;
-    this.letras.subir();
     lz.camara(W / 2, H / 2);
     this.fondo(c, 0, W);
     this.losas(c, 0, W);
@@ -413,6 +421,7 @@ export class Escena {
       const q = quien(c.id), x = x0 + c.avance * w;
       lz.pon(l.polvo, x, y, 0, 1.25, 1.25, color(q.c), c.afuera ? 0.4 : 1);
       lz.pon(l.cabeza[q.f % l.cabeza.length], x, y + 3, 0, 0.72, 0.72, 0xffffff, c.afuera ? 0.4 : 1);
+      if (q.a) lz.pon(l.puesto[q.a][1], x, y + 3, 0, 0.72, 0.72, 0xffffff, c.afuera ? 0.4 : 1);
     }
     const piso = this.letras.de(`Piso ${j.piso + 1} de ${j.reglas.pisos}`, 21);
     lz.pon(piso, 24 + piso.w / 2, y + 1);

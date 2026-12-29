@@ -12,7 +12,7 @@ import type { Partida } from '../historial/registro';
 export interface Comun {
   fase: 'sala' | 'juego' | 'fin';
   lider: number | null;
-  gente: { id: number; n: string; c: number; f: number; on: boolean }[];
+  gente: { id: number; n: string; c: number; f: number; a?: number; on: boolean }[];
   /** Cómo salió, para guardar la imagen de recuerdo desde el celular. */
   carta?: Partida;
 }
@@ -93,7 +93,7 @@ export class Sala<E extends Comun> {
   /** Algo para un solo celular. */
   decir(id: number, d: object): void { this.link.send({ t: 'to', id, d }); }
 
-  gente(): Comun['gente'] { return this.asientos.lista().map(({ id, n, c, f, on }) => ({ id, n, c, f, on })); }
+  gente(): Comun['gente'] { return this.asientos.lista().map(({ id, n, c, f, a, on }) => ({ id, n, c, f, a, on })); }
 
   salir(): void {
     const puente = (window as unknown as { CarreraHost?: { exit?: () => void } }).CarreraHost;

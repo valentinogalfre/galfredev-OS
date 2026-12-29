@@ -136,7 +136,7 @@ h1 { font: 800 var(--f8)/1 var(--titulo); letter-spacing: -.02em; margin-bottom:
 .aviso { position: fixed; top: 22%; left: 0; right: 0; text-align: center; z-index: 5; pointer-events: none; }
 .aviso b { display: inline-block; padding: 12px 24px; background: var(--cinta); color: var(--carbon); font: 800 var(--f7)/1 var(--titulo); letter-spacing: .02em; text-transform: uppercase; }
 .aviso span { display: block; margin-top: 8px; font: 700 var(--f5)/1 var(--titulo); text-shadow: 0 2px 0 var(--carbon), 0 0 12px var(--negro); }
-.flecha { position: fixed; width: 0; height: 0; z-index: 4; border-left: 16px solid transparent; border-right: 16px solid transparent; border-bottom: 32px solid var(--cinta); margin: -16px 0 0 -16px; }
+.flecha { position: fixed; top: 0; left: 0; will-change: transform; width: 0; height: 0; z-index: 4; border-left: 16px solid transparent; border-right: 16px solid transparent; border-bottom: 32px solid var(--cinta); margin: -16px 0 0 -16px; }
 .etiqueta { position: fixed; top: 0; left: 0; z-index: 3; font: 700 var(--f2)/1 var(--titulo); white-space: nowrap; text-shadow: 0 1px 0 var(--negro), 0 0 6px var(--negro); pointer-events: none; will-change: transform; }
 .numero { position: fixed; top: 0; left: 0; z-index: 3; font: 800 var(--f5)/1 var(--titulo); color: var(--hueso); text-shadow: 0 2px 0 var(--negro); pointer-events: none; will-change: transform, opacity; }
 .numero.crit { color: var(--cinta); font-size: var(--f7); }

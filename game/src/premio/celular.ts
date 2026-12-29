@@ -47,7 +47,7 @@ celular<EstadoPremio>((cel) => {
   }
   function vestir(): void {
     const e = cel.estado;
-    if (e?.corren) ventana.vestir(e.corren.map(([id, auto, c, f]) => ({ id, auto, c, f })), cel.id);
+    if (e?.corren) ventana.vestir(e.corren.map(([id, auto, c, f, , a]) => ({ id, auto, c, f, a })), cel.id);
   }
 
   function anuncio(titulo: string, sub = '', ms = 1700, clase = ''): void {

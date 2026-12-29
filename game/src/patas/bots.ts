@@ -34,18 +34,26 @@ function imaginar(j: Patas, c: Corredor, espera: number): number {
   return nota + (espera < 0 ? 0.06 : 0) - (f.suelo ? 0 : 0.02);
 }
 
+/** Cuántos pueden imaginar en un mismo paso. Si piensan todos juntos, ese cuadro llega tarde. */
+const POR_PASO = 2;
+
 export function pensar(j: Patas, dt: number, azar: () => number): void {
   if (j.fase !== 'corre') return;
   for (const c of j.corredores) {
     if (!c.bot) continue;
     c.piensa -= dt;
-    if (c.piensa > 0) continue;
+    if (c.piensa > 0 || (c.suelo && !c.llego && !c.afuera && c.burbuja <= 0)) continue;
     c.piensa = 0.07;
-    if (c.afuera) { if (c.escoba <= 0 && azar() < 0.05) j.tocar(c.id); continue; }
-    if (c.burbuja > 0) { if (c.burbuja < 2.6 && azar() < 0.1) j.tocar(c.id); continue; }
-    if (!c.suelo || c.llego) continue;
+    if (c.afuera) { if (c.escoba <= 0 && azar() < 0.05) j.tocar(c.id); } else if (c.burbuja > 0 && c.burbuja < 2.6 && azar() < 0.1) j.tocar(c.id);
+  }
+  // Los que tienen que decidir hacen fila: pasa primero el que más espera.
+  for (let n = 0; n < POR_PASO; n++) {
+    let c: Corredor | null = null;
+    for (const o of j.corredores) if (o.bot && o.piensa <= 0 && (!c || o.piensa < c.piensa)) c = o;
+    if (!c) return;
+    c.piensa = 0.07;
     let mejor = -9e9, cual = -1;
-    for (const e of ESPERAS) { const n = imaginar(j, c, e); if (n > mejor + 0.001) { mejor = n; cual = e; } }
+    for (const e of ESPERAS) { const nota = imaginar(j, c, e); if (nota > mejor + 0.001) { mejor = nota; cual = e; } }
     // El que no es tan hábil a veces se da cuenta tarde.
     if (cual === 0) { if (azar() < c.habil) j.tocar(c.id); else c.piensa = 0.1 + azar() * 0.16; }
   }

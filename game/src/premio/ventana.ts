@@ -6,7 +6,7 @@ import type { Cuadro, Visto } from './cuadro';
 import { leer } from './cuadro';
 import { Reproductor } from './reproductor';
 import { AUTOS } from './autos';
-import { Vista } from './vista';
+import { Vista, type Corredor } from './vista';
 
 const CLAVE = 'gd.premio.nitidez';
 
@@ -46,7 +46,7 @@ export class Ventana {
     return AUTOS.map((_, i) => v.foto(i, color, 440, 250, AFICHES[c].cielo[2][1], AFICHES[c].ruta.asfalto[0]));
   }
 
-  vestir(gente: { id: number; c: number; f: number; auto: number }[], yo: number): void { this.vista?.vestir(gente, yo); }
+  vestir(gente: Corredor[], yo: number): void { this.vista?.vestir(gente, yo); }
   llega(texto: string): void { const c = leer(texto); if (c) this.cinta.llega(c, performance.now()); }
   vaciar(): void { this.cinta.vaciar(); }
 

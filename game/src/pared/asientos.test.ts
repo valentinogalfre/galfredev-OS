@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Asientos, ESPERA, QUIETO } from './asientos.ts';
 import { CARAS, COLORES, limpio } from '../mando/persona.ts';
-import { guardarYo, leerYo } from '../mando/yo.ts';
+import { guardarYo, leerYo, pedido, presentarse } from '../mando/yo.ts';
 
 const lista = (...ids: number[]) => ids.map((id) => ({ id, name: `J${id}`, on: true }));
 
@@ -30,6 +30,26 @@ describe('los asientos de la sala', () => {
     assert.ok(!a.manda(3));
     a.llegaron([{ id: 3, name: 'J3', on: true }, { id: 5, name: 'J5', on: false }], 0);
     assert.equal(a.lider, 3, 'si se va el que mandaba, sigue otro');
+  });
+
+  it('lo que se lleva puesto se elige y se saca, y si no existe no se pone nada', () => {
+    const a = new Asientos();
+    a.llegaron(lista(1), 0);
+    for (const [pide, queda] of [[3, 3], [undefined, 3], [99, 0], [2, 2], ['corona', 0], [7, 7], [0, 0]]) {
+      a.soy(1, { p: pide });
+      assert.equal(a.todos.get(1)!.a, queda, `pidió ${pide}`);
+    }
+  });
+
+  it('lo que se eligió en el celular llega entero a la pared', () => {
+    const a = new Asientos(), { t, d } = JSON.parse(JSON.stringify(presentarse({ n: 'Vale', c: 5, f: 9, a: 3 })));
+    assert.equal(t, 'cmd');
+    assert.equal(d.a, 'soy', 'ningún dato pisa el nombre del pedido');
+    assert.equal(pedido('auto', { a: 9, v: 2 }).d.a, 'auto');
+    a.llegaron(lista(1), 0);
+    a.soy(1, d);
+    const { n, c, f, a: puesto } = a.todos.get(1)!;
+    assert.deepEqual({ n, c, f, puesto }, { n: 'Vale', c: 5, f: 9, puesto: 3 });
   });
 
   it('a quien se le corta se le guarda el lugar un rato, y su mando queda quieto', () => {
@@ -69,6 +89,10 @@ describe('quién soy, guardado en el celular', () => {
     guardarYo(c, { ...yo, n: 'Valentino', zurdo: true });
     assert.deepEqual(leerYo(c, () => 0.1), { ...yo, n: 'Valentino', zurdo: true });
     assert.equal(c.de['futbol.name'], 'Valentino');
+  });
+  it('lo guardado antes de que hubiera accesorios sigue valiendo', () => {
+    const yo = leerYo(caja({ 'gd.yo': '{"n":"Vale","c":3,"f":7,"zurdo":true,"vibra":true,"curva":2}' }));
+    assert.deepEqual(yo, { n: 'Vale', c: 3, f: 7, a: 0, zurdo: true, vibra: true, curva: 2 });
   });
   it('si lo guardado está roto, empieza de cero en vez de trabarse', () => {
     assert.equal(leerYo(caja({ 'gd.yo': '{mal' }), () => 0).n, '');

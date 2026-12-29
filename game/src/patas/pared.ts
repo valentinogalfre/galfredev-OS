@@ -211,6 +211,7 @@ function arrancar(gl: WebGLRenderingContext): void {
         escena = new Escena(lz, new Letras(lz, 2));
       }
       carteles(ahora);
+      escena.lujo = arcade.sobra();
       escena.andar(dt, j);
       if (ahora - latido > 100) { latido = ahora; if (fase !== 'fin') contar(); }
       lz.empezar(0x2a3f9e);

@@ -1,5 +1,7 @@
-/** Quién juega: un nombre, un color y una cara, los mismos en todos los juegos nuevos. */
-export interface Persona { n: string; c: number; f: number }
+/** Quién juega: un nombre, un color, una cara y lo que lleva puesto (nada, si falta), los mismos en todos los juegos nuevos. */
+export interface Persona { n: string; c: number; f: number; a?: number }
+/** Lo que hace falta para dibujar a alguien. */
+export type Pinta = Pick<Persona, 'c' | 'f' | 'a'>;
 
 /** Colores que no se confunden entre sí en la pared, tampoco con algo de luz en la pieza. */
 export const COLORES: readonly { nombre: string; c: number }[] = [
@@ -23,6 +25,15 @@ export const CARAS: readonly { piel: number; pelo: number; corte: Corte; barba?:
   { piel: 0xf4cda8, pelo: 0x8a5a38, corte: 'ruleros' },
   { piel: 0x6f4429, pelo: 0x15100e, corte: 'vincha' },
 ];
+
+export type Puesto = 'nada' | 'boina' | 'galera' | 'corona' | 'bonete' | 'auriculares' | 'lentes' | 'mono';
+/** Lo que se puede poner encima de cualquier cara. Los que van [arriba] de la cabeza no entran debajo de un casco. */
+export const PUESTOS: readonly { id: Puesto; nombre: string; arriba?: boolean }[] = [
+  { id: 'nada', nombre: 'Nada' }, { id: 'boina', nombre: 'Boina', arriba: true }, { id: 'galera', nombre: 'Galera', arriba: true }, { id: 'corona', nombre: 'Corona', arriba: true },
+  { id: 'bonete', nombre: 'Bonete', arriba: true }, { id: 'auriculares', nombre: 'Auriculares', arriba: true }, { id: 'lentes', nombre: 'Lentes negros' }, { id: 'mono', nombre: 'Moño', arriba: true },
+];
+/** Un número que venga de afuera, si es de algo que existe; si no, nada. */
+export const puesto = (i: unknown): number => (typeof i === 'number' && i > 0 && i < PUESTOS.length ? Math.floor(i) : 0);
 
 export const color = (i: number): number => COLORES[((i % COLORES.length) + COLORES.length) % COLORES.length].c;
 export const cara = (i: number): (typeof CARAS)[number] => CARAS[((i % CARAS.length) + CARAS.length) % CARAS.length];

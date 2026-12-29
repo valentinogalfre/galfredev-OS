@@ -10,7 +10,7 @@ import { Patas } from './sim.ts';
 
 /** El proyector tiene una placa de televisor: lo que entra en estos topes corre a 60 cuadros ahí. */
 const DIBUJOS = 40, TROZOS = 3000;
-const quien = (id: number) => ({ n: `Vecino ${id}`, c: id % 8, f: id % 12 });
+const quien = (id: number) => ({ n: `Vecino ${id}`, c: id % 8, f: id % 12, a: id % 8 });
 
 describe('lo que cuesta dibujar Patas para arriba', () => {
   const lz = new Lienzo(placaFalsa().gl), atlas = new Atlas(2048, 1.75, hojaFalsa), escena = new Escena(lz, new Letras(lz, 2, hojaFalsa), atlas);

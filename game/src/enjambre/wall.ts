@@ -1,13 +1,12 @@
 /** La pared de Enjambre: corre la partida, la dibuja en 3D y atiende a los celulares de la sala. */
 import './wall.css';
-import { Sharpness, maxScale } from './quality';
 import '../arcade-wall.css';
 import './access.css';
 import * as THREE from 'three';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { wallRenderer } from '../render/meter';
-import { isLegacyDevice } from '../wall-resolution';
+import { fitArcade, isLegacyDevice } from '../wall-resolution';
 import { EnjambreSim, KINDS, REBOOT, REVIVE_RADIUS, rescuePercent, MAX_ENEMIES, MAX_FOE_SHOTS, MAX_GEMS, MAX_HAZARDS, MAX_MINES, MAX_SHOTS, VIEW_HH, VIEW_HW, type EnemyKind, type Player, type PlayerSeed, type SimEvent } from './sim';
 import {
   BOSSES, DEFAULT_SETTINGS, DIFFICULTIES, GEM_TIERS, HEROES, INCIDENTS, MAX_PLAYERS, PLAYER_COLORS, RARITIES, SECTORS, SKILLS, cardText, gemTier,
@@ -15,7 +14,7 @@ import {
 } from './protocol';
 import { GH, GW, TILE, WALL, buildMap } from './map';
 import { drive } from './bot';
-import { UNIFORMS, softRing, flatMaterial, flatQuad, glowMaterial, glowTexture, hex, instanced, loadModels, modelMaterial } from './gfx';
+import { UNIFORMS, softRing, flatMaterial, flatQuad, glowMaterial, glowTexture, heroMaterial, hex, instanced, joinHero, loadModels, modelMaterial } from './gfx';
 import { buildStage, type Stage } from './stage';
 import { buildFx } from './fx';
 import { Sound } from './sound';
@@ -52,15 +51,11 @@ function qrSvg(code: string): string {
 
 // --- La escena ---
 const canvas = document.getElementById('escena') as HTMLCanvasElement;
-// Lo que este proyector aguantó la vez pasada: así no arranca cada partida a los tirones hasta volver a bajar.
 const legacy = isLegacyDevice();
-const SHARP = 'gd.enjambre.nitidez';
-let proven = ((): number => { try { return Number(localStorage.getItem(SHARP)) || (legacy ? 0.85 : 1); } catch { return legacy ? 0.85 : 1; } })();
 // El suavizado de bordes solo se puede elegir al arrancar, y en GPUs chicas cuadruplica el consumo del framebuffer.
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.get('aa') === '1', precision: legacy ? 'mediump' : 'highp', powerPreference: 'high-performance' });
-let scale = Number(query.get('px')) || Math.min(maxScale(innerWidth, innerHeight, devicePixelRatio || 1, legacy), proven);
-renderer.setPixelRatio(scale);
-renderer.setSize(innerWidth, innerHeight, false);
+const arcade = fitArcade(canvas, 'enjambre', (w, h) => renderer.setSize(w, h, false), 2);
+renderer.setSize(canvas.width, canvas.height, false);
 renderer.setClearColor(0x08080a);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 1, 140);
@@ -93,13 +88,6 @@ fitCamera();
 addEventListener('resize', () => {
   viewW = innerWidth;
   viewH = innerHeight;
-  const limit = maxScale(viewW, viewH, devicePixelRatio || 1, legacy);
-  quality = new Sharpness(limit);
-  if (!query.has('px') && scale > limit) {
-    scale = limit;
-    renderer.setPixelRatio(scale);
-  }
-  renderer.setSize(viewW, viewH, false);
   fitCamera();
 });
 
@@ -308,7 +296,7 @@ shields.frustumCulled = false;
 let drones: THREE.InstancedMesh | null = null;
 scene.add(shadows, hazards, shots, foeShots, gems, orbs, mines, shields);
 
-interface HeroRig { root: THREE.Group; body: THREE.Mesh; armL: THREE.Mesh; armR: THREE.Mesh; legL: THREE.Mesh; legR: THREE.Mesh; ring: THREE.Mesh; aura: THREE.Mesh; mat: THREE.ShaderMaterial; walk: number; angle: number; kick: number }
+interface HeroRig { root: THREE.Group; inner: THREE.Mesh; pose: THREE.Vector4; ring: THREE.Mesh; aura: THREE.Mesh; mat: THREE.ShaderMaterial; walk: number; angle: number; kick: number }
 const rigs: HeroRig[] = [];
 /** Los modelos se dibujan más grandes que su tamaño real en la partida: desde el sillón tienen que leerse. */
 const LOOK = 1.45;
@@ -317,27 +305,23 @@ const ringGeo = softRing(0.8, RING_RADIUS, true);
 const restingRing = softRing(0.8, RING_RADIUS);
 const auraGeo = softRing(0.93, 1);
 let duck: THREE.Mesh | null = null;
+const heroGeo = new Map<HeroId, THREE.BufferGeometry>();
 
 function buildRig(p: Player): HeroRig {
-  const mat = modelMaterial(0, p.color);
-  const root = new THREE.Group();
-  const part = (name: string) => {
-    const key = `hero_${p.hero}_${name}`;
-    const m = new THREE.Mesh(kit!.geo[key], mat);
-    m.position.copy(kit!.pivot[key]);
-    root.add(m);
-    return m;
-  };
+  const pose = new THREE.Vector4(), mat = heroMaterial(p.color, pose);
+  let geo = heroGeo.get(p.hero);
+  if (!geo) heroGeo.set(p.hero, (geo = joinHero(['body', 'legL', 'legR', 'armL', 'armR'].map((part) => ({ geo: kit!.geo[`hero_${p.hero}_${part}`], pivot: kit!.pivot[`hero_${p.hero}_${part}`] })))));
+  const inner = new THREE.Mesh(geo, mat);
   const ring = new THREE.Mesh(ringGeo.geometry, new THREE.MeshBasicMaterial({ alphaMap: ringGeo.alphaMap, color: p.color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
   ring.position.y = 0.06;
   const aura = new THREE.Mesh(auraGeo.geometry, new THREE.MeshBasicMaterial({ alphaMap: auraGeo.alphaMap, color: 0xf48120, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
   aura.position.y = 0.1;
   aura.visible = false;
   const holder = new THREE.Group();
-  root.scale.setScalar(LOOK);
-  holder.add(root, ring, aura);
+  inner.scale.setScalar(LOOK);
+  holder.add(inner, ring, aura);
   world.add(holder);
-  return { root: holder, body: part('body'), armL: part('armL'), armR: part('armR'), legL: part('legL'), legR: part('legR'), ring, aura, mat, walk: 0, angle: 0, kick: 0 };
+  return { root: holder, inner, pose, ring, aura, mat, walk: 0, angle: 0, kick: 0 };
 }
 
 function clearMatch(): void {
@@ -780,10 +764,7 @@ function onEvent(e: SimEvent): void {
 
 // --- El cuadro ---
 const m4 = new THREE.Matrix4();
-const q = new THREE.Quaternion();
-const up = new THREE.Vector3(0, 1, 0);
 const v3 = new THREE.Vector3();
-const sc = new THREE.Vector3();
 const angles = new Float32Array(MAX_ENEMIES);
 const prevX = new Float32Array(MAX_ENEMIES);
 const prevY = new Float32Array(MAX_ENEMIES);
@@ -809,14 +790,19 @@ function spark(kind: number, x: number, z: number, angle: number, size: number, 
 }
 
 function put(mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, angle: number, sx: number, sy: number, sz: number, a: number, b: number, c: number, d: number): void {
-  q.setFromAxisAngle(up, angle);
-  m4.compose(v3.set(x, y, z), q, sc.set(sx, sy, sz));
-  mesh.setMatrixAt(i, m4);
-  const inst = mesh.geometry.getAttribute('aInst') as THREE.InstancedBufferAttribute;
-  inst.setXYZW(i, a, b, c, d);
+  // Todo gira solo alrededor del eje vertical: la matriz se escribe directo en su lugar, sin pasar por el motor.
+  const m = mesh.instanceMatrix.array, o = i * 16, cos = Math.cos(angle), sin = Math.sin(angle);
+  m[o] = cos * sx; m[o + 1] = 0; m[o + 2] = -sin * sx; m[o + 3] = 0;
+  m[o + 4] = 0; m[o + 5] = sy; m[o + 6] = 0; m[o + 7] = 0;
+  m[o + 8] = sin * sz; m[o + 9] = 0; m[o + 10] = cos * sz; m[o + 11] = 0;
+  m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
+  const inst = mesh.geometry.attributes.aInst.array, k = i * 4;
+  inst[k] = a; inst[k + 1] = b; inst[k + 2] = c; inst[k + 3] = d;
 }
 function flush(mesh: THREE.InstancedMesh, count: number): void {
   mesh.count = count;
+  // Un grupo vacío igual cuesta todo el cambio de material: mejor que ni lo mire.
+  mesh.visible = count > 0;
   if (!count) return;
   mesh.instanceMatrix.clearUpdateRanges();
   mesh.instanceMatrix.addUpdateRange(0, count * 16);
@@ -884,7 +870,7 @@ function drawWorld(dt: number, t: number): void {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     r.angle += diff * Math.min(1, dt * 14);
-    const inner = r.root.children[0];
+    const inner = r.inner;
     inner.rotation.set(0, r.angle, 0);
     if (p.downed) {
       inner.rotation.x = -Math.PI / 2;
@@ -895,13 +881,10 @@ function drawWorld(dt: number, t: number): void {
       const dashing = p.dashT > 0;
       r.walk += dt * (p.moving ? 13 : 0);
       const swing = p.moving ? Math.sin(r.walk) * 0.9 : 0;
-      r.legL.rotation.x = swing;
-      r.legR.rotation.x = -swing;
       // El retroceso: los brazos saltan al frente y el cuerpo se va un poco para atrás.
       r.kick = Math.max(0, r.kick - dt * 7);
       const kick = r.kick * r.kick;
-      r.armL.rotation.x = dashing ? -1.6 : -swing * 0.8 * (1 - kick) - 1.5 * kick;
-      r.armR.rotation.x = dashing ? -1.6 : swing * 0.8 * (1 - kick) - 1.5 * kick;
+      r.pose.set(swing, -swing, dashing ? -1.6 : -swing * 0.8 * (1 - kick) - 1.5 * kick, dashing ? -1.6 : swing * 0.8 * (1 - kick) - 1.5 * kick);
       inner.position.y = p.moving ? Math.abs(Math.sin(r.walk)) * 0.09 : Math.sin(t * 2.4 + i) * 0.03;
       inner.rotation.x = dashing ? 0.6 : (p.moving ? 0.12 : 0) - kick * 0.16;
       inner.scale.set(LOOK * (1 + kick * 0.05), LOOK * (1 - kick * 0.05), dashing ? LOOK * 1.25 : LOOK);
@@ -987,7 +970,7 @@ function drawWorld(dt: number, t: number): void {
     // Los que van de punta se corren hacia atrás para que la cabeza quede donde el tiro pega.
     const back = spin ? 0 : len * 0.38;
     const x = s.x - (s.vx / sp) * back, z = s.y - (s.vy / sp) * back;
-    if (scale >= 0.8 || s.kind === 5) put(shots, n++, s.x, 0.06, s.y, 0, k * 3, 1, k * 3, c[0] * 0.16, c[1] * 0.16, c[2] * 0.16, 6);
+    if (brillos || s.kind === 5) put(shots, n++, s.x, 0.06, s.y, 0, k * 3, 1, k * 3, c[0] * 0.16, c[1] * 0.16, c[2] * 0.16, 6);
     put(shots, n++, x, 0.9, z, spin ? t * spin + i : Math.atan2(s.vx, s.vy), k * SHOT_W[s.kind], 1, len, c[0], c[1], c[2], s.kind + (i % 9) * 0.1);
     // Solo dejan chispas los que lo piden: humo del misil, polvo del Fork y brasas de la definitiva.
     if (s.kind === 1 && ((tick + i) & 1) === 0) fx.burst(x - (s.vx / sp) * 1.2, 0.9, z - (s.vy / sp) * 1.2, 1, 0x8a8f9c, 0.8, 0.55, 0.3);
@@ -1047,7 +1030,7 @@ function drawWorld(dt: number, t: number): void {
   camera.position.set(focus.x + VIEW.x * camDist + sx, VIEW.y * camDist, focus.z + VIEW.z * camDist + sz);
   camera.lookAt(focus.x + sx, 0, focus.z + sz);
   UNIFORMS.uFocus.value.set(focus.x, focus.z);
-  stage.update(dt);
+  stage.update(dt, focus.x, focus.z);
 
   // La flecha que marca adónde ir, cuando eso no está en pantalla.
   const goal = target();
@@ -1057,9 +1040,8 @@ function drawWorld(dt: number, t: number): void {
     if (Math.abs(v3.x) > 0.92 || Math.abs(v3.y) > 0.88) {
       const a = Math.atan2(v3.x, v3.y);
       const k = Math.min(0.9 / Math.abs(Math.sin(a) || 1e-6), 0.82 / Math.abs(Math.cos(a) || 1e-6));
-      arrow.style.left = `${(Math.sin(a) * k * 0.5 + 0.5) * 100}%`;
-      arrow.style.top = `${(-Math.cos(a) * k * 0.5 + 0.5) * 100}%`;
-      arrow.style.transform = `rotate(${a}rad)`;
+      // Con `transform` la flecha se mueve sin que el navegador vuelva a acomodar la página.
+      arrow.style.transform = `translate(${Math.round((Math.sin(a) * k * 0.5 + 0.5) * viewW)}px,${Math.round((-Math.cos(a) * k * 0.5 + 0.5) * viewH)}px) rotate(${a.toFixed(2)}rad)`;
       show = true;
     }
   }
@@ -1084,10 +1066,9 @@ function drawNumbers(dt: number): void {
 // --- El bucle ---
 let last = performance.now();
 let frames = 0;
-let since = last, lastFrameAt = last;
-let measuredPhase: Phase = phase;
-let quality = new Sharpness(maxScale(viewW, viewH, devicePixelRatio || 1, legacy));
-let stable = 0;
+let since = last;
+/** El resplandor de cada tiro en el piso: un dibujo grande y transparente por tiro, así que los equipos chicos van sin. */
+const brillos = !legacy;
 let clock = 0;
 let tick = 0;
 const showFps = query.has('fps');
@@ -1149,7 +1130,7 @@ function loop(now: number): void {
       camera.position.set(x + VIEW.x, VIEW.y * camDist * 0.7, z + VIEW.z * camDist);
       camera.lookAt(x, 0, z);
       UNIFORMS.uFocus.value.set(x, z);
-      backdrop.update(dt);
+      backdrop.update(dt, x, z);
     }
   }
   fx.update(dt);
@@ -1161,32 +1142,14 @@ function loop(now: number): void {
     bsodT -= dt;
     if (bsodT <= 0) bsod.classList.add('hidden');
   }
+  // Antes de dibujar: cambiar el tamaño borra el cuadro.
+  if (phase === 'play') arcade.tick(now); else arcade.rest();
   if (shouldDraw(now, phase === 'lobby' && !showFps)) renderer.render(scene, camera);
 
-  // Si el proyector no llega a 45 cuadros, se dibuja con menos puntos.
-  if (now - lastFrameAt > 500 || phase !== measuredPhase) {
-    since = now;
-    quality.reset();
-    stable = frames = 0;
-    measuredPhase = phase;
-  }
-  lastFrameAt = now;
   frames++;
   if (now - since >= 1000) {
-    const fps = (frames * 1000) / (now - since);
     fpsBox.style.display = showFps ? '' : 'none';
-    if (showFps) fpsBox.textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)}k tri · x${scale}`;
-    if (phase === 'play' && !query.has('px')) {
-      const next = quality.sample(scale, fps);
-      if (next !== scale) {
-        scale = next;
-        renderer.setPixelRatio(scale);
-        stable = 0;
-      } else if (++stable >= 5 && scale !== proven && sim && sim.time > 15) {
-        proven = scale;
-        try { localStorage.setItem(SHARP, String(scale)); } catch { /* sin almacenamiento */ }
-      }
-    }
+    if (showFps) fpsBox.textContent = `${((frames * 1000) / (now - since)).toFixed(0)} fps · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)}k tri · ${arcade.ancho()}`;
     frames = 0;
     since = now;
   }

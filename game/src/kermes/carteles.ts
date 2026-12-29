@@ -10,6 +10,9 @@ const rgbCss = (hex: number) => `rgb(${(hex >> 16) & 255},${(hex >> 8) & 255},${
 const RAYO = '<svg viewBox="0 0 20 28"><path d="M12 0L1 16h7L6 28 19 10h-8z"/></svg>';
 const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 
+/** Cambia un texto solo si es otro: tocar la página de más también cuesta. */
+const write = (el: Element, text: string): void => { if (el.textContent !== text) el.textContent = text; };
+
 /** Lo que la pared sabe y el estado compartido no cuenta. */
 export interface Extra {
   nights: number;
@@ -57,7 +60,7 @@ export class Carteles {
     const name = (id: number | null): string => { const s = sh.seats.find((k) => k.id === id); return s ? esc(s.name) : ''; };
     const lobby = sh.phase === 'lobby', podium = sh.phase === 'podium';
     this.head(lobby || podium ? null : this.top(sh));
-    this.table(podium ? null : this.seats(sh, x));
+    if (podium) this.table(null); else this.seats(sh, x);
     this.note(sh.note && !lobby && !podium && sh.phase !== 'play' ? esc(sh.note) : null);
     this.shout(x.sign ? `<b>${esc(x.sign)}</b>` : null);
     this.main(lobby ? this.lobby(sh, x, name) : podium ? this.podium(sh, x, name) : this.middle(sh, x, name));
@@ -70,15 +73,25 @@ export class Carteles {
       + (clock ? `<div class="reloj${sh.left <= 5 && sh.phase === 'play' ? ' poco' : ''}"><b>${sh.left}</b></div>` : '');
   }
 
-  private seats(sh: Shared, x: Extra): string {
+  /**
+   * Los boletos. En pleno puesto cambian los puntos varias veces por segundo: se corrige el número en su lugar, porque
+   * rehacerlos enteros, con sus dibujos, le sacaba cuadros al juego.
+   */
+  private seats(sh: Shared, x: Extra): void {
     const playing = sh.phase === 'play' || sh.phase === 'ensayo', lobby = sh.phase === 'lobby';
     const bare = sh.game === 'chocadores' || sh.game === 'sillas' || sh.game === 'reloj' || sh.game === 'cuantos';
-    return sh.seats.map((s, i) => {
+    const right = lobby ? '' : playing && !bare ? 'pts' : 'fic';
+    const el = this.table(sh.seats.map((s) => `<div style="--c:${rgbCss(COLORS[s.look.color])}"><img alt=""><div class="nom">${esc(s.name)}</div><div class="que"></div>${right ? `<div class="${right}"></div>` : ''}</div>`).join(''));
+    sh.seats.forEach((s, i) => {
+      const seat = el.children[i] as HTMLElement, img = seat.firstElementChild as HTMLImageElement;
       const cls = ['boleto', sh.seats.length > 6 ? 'fino' : '', s.ready && sh.phase === 'bet' ? 'listo' : '', playing && !s.alive ? 'fuera' : '', s.on ? '' : 'ido', sh.chooser === s.id ? 'elige' : ''].filter(Boolean).join(' ');
-      const right = lobby ? '' : playing && !bare ? `<div class="pts">${s.score}</div>` : `<div class="fic">${s.chips}</div>`;
       const under = lobby ? (s.bot ? 'Del club' : s.id === sh.lead ? 'Manda' : 'Adentro') : !s.on ? 'Sin señal' : playing ? (s.alive ? `${many(s.chips, 'ficha', 'fichas')}` : 'Afuera') : `Va ${x.order.indexOf(i) + 1}.º`;
-      return `<div class="${cls}" style="--c:${rgbCss(COLORS[s.look.color])}"><img src="${this.face(s.look, playing && !s.alive ? 'bronca' : 'normal')}" alt=""><div class="nom">${esc(s.name)}</div><div class="que">${under}</div>${right}</div>`;
-    }).join('');
+      const face = this.face(s.look, playing && !s.alive ? 'bronca' : 'normal');
+      if (seat.className !== cls) seat.className = cls;
+      if (img.src !== face) img.src = face;
+      write(seat.children[2], under);
+      if (right) write(seat.children[3], String(right === 'pts' ? s.score : s.chips));
+    });
   }
 
   private lobby(sh: Shared, x: Extra, name: (id: number | null) => string): string {
