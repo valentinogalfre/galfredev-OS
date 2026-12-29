@@ -12,7 +12,8 @@ const oscuro = (n: number, k = 0.25) => css(mezcla(n, 0x1a1030, k));
 
 /** Un bloque con tapa y frente: la base de casi todos los muebles. */
 function bloque(c: Pincel, x: number, y: number, w: number, h: number, alto: number, color: number, r = 5): void {
-  caja(c, x + 3, y + 6, w - 2, h - 2, r, 'rgba(26,16,48,.22)');
+  // La sombra de contacto se abre en tres pasos: queda pegada al mueble y se va apagando sobre el piso.
+  for (const [k, a] of [[6, 0.07], [3, 0.09], [0, 0.16]]) caja(c, x + 2 - k, y + 6 - k, w - 1 + k * 2, h - 2 + k * 2, r + k, `rgba(26,16,48,${a})`);
   caja(c, x, y + alto * 0.4, w, h - alto * 0.4, r, oscuro(color, 0.3));
   caja(c, x, y - alto * 0.6, w, h - alto * 0.4, r, css(color));
 }
@@ -152,8 +153,11 @@ export function pintarPiso(c: Pincel, p: Plano): void {
     const u = X0 + x * T, v = Y0 + y * T;
     if (!muro(x, y)) {
       // La sombra que hace la pared de arriba sobre el piso, y el umbral de las puertas.
-      if (muro(x, y - 1)) { const g = c.createLinearGradient(0, v, 0, v + 16); g.addColorStop(0, 'rgba(26,16,48,.32)'); g.addColorStop(1, 'rgba(26,16,48,0)'); c.fillStyle = g; c.fillRect(u, v, T, 16); }
-      if (muro(x - 1, y)) { c.fillStyle = 'rgba(26,16,48,.14)'; c.fillRect(u, v, 6, T); }
+      if (muro(x, y - 1)) { const g = c.createLinearGradient(0, v, 0, v + 22); g.addColorStop(0, 'rgba(26,16,48,.4)'); g.addColorStop(1, 'rgba(26,16,48,0)'); c.fillStyle = g; c.fillRect(u, v, T, 22); }
+      const rincon = (x0: number, y0: number, x1: number, y1: number, a: number) => { const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, `rgba(26,16,48,${a})`); g.addColorStop(1, 'rgba(26,16,48,0)'); c.fillStyle = g; c.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0) || T, Math.abs(y1 - y0) || T); };
+      if (muro(x - 1, y)) rincon(u, v, u + 15, v, 0.26);
+      if (muro(x + 1, y)) rincon(u + T, v, u + T - 10, v, 0.16);
+      if (muro(x, y + 1)) rincon(u, v + T, u, v + T - 10, 0.16);
       if (piso.plano[y][x] === '+') { c.fillStyle = css(piso.zocalo); const h = muro(x, y - 1) || muro(x, y + 1); if (h) c.fillRect(u + T / 2 - 5, v, 10, T); else c.fillRect(u, v + T / 2 - 5, T, 10); }
       continue;
     }

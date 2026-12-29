@@ -44,7 +44,7 @@ function arrancar(vista: Vista): void {
     estado: (): EstadoPremio => ({
       fase, paso, numero, lider: sala.asientos.lider, gente: sala.gente(), circuito: fase === 'sala' ? ajuste.circuito : circuito, copa: ajuste.copa, vueltas: ajuste.vueltas, bots: ajuste.bots,
       autos: sala.asientos.lista().reduce<Record<number, number>>((o, a) => { o[a.id] = auto(a.id); return o; }, {}),
-      ...(fase === 'juego' ? { corren: j.gente.map((c): [number, number, number, number, string] => { const p = quien(c.id); return [c.id, c.auto, p.c, p.f, p.n]; }) } : {}),
+      ...(fase === 'juego' ? { corren: j.gente.map((c): [number, number, number, number, string, number] => { const p = quien(c.id); return [c.id, c.auto, p.c, p.f, p.n, p.a ?? 0]; }) } : {}),
       ...(fase === 'fin' || paso === 'mesa' ? { tabla: renglones.map((r): [number, number, number] => [r.id, r.puntos, r.ultima]) } : {}),
       ...(fase === 'sala' ? { record: marca() } : fin),
     }),
@@ -91,7 +91,7 @@ function arrancar(vista: Vista): void {
     return a;
   }
   const marca = () => records(localStorage)[fase === 'sala' ? ajuste.circuito : circuito];
-  const vestir = () => vista.vestir(j.gente.map((c) => { const p = quien(c.id); return { id: c.id, c: p.c, f: p.f, auto: c.auto }; }), fase === 'juego' ? solo() : null);
+  const vestir = () => vista.vestir(j.gente.map((c) => { const p = quien(c.id); return { id: c.id, c: p.c, f: p.f, a: p.a, auto: c.auto }; }), fase === 'juego' ? solo() : null);
 
   /** Los que faltan los ponen los vecinos de siempre. */
   function parrilla(hasta: number): { id: number; auto: number; bot: boolean }[] {

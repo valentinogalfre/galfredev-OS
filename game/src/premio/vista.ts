@@ -1,7 +1,7 @@
 /** Dibuja una carrera. La usan igual la pared, con sus cámaras de televisión, y cada celular, detrás de su auto. */
 import * as THREE from 'three';
 import { dibujarCara } from '../mando/cara';
-import { color } from '../mando/persona';
+import { PUESTOS, color, type Pinta } from '../mando/persona';
 import { AUTOS } from './autos';
 import { AFICHES } from './circuitos/afiches';
 import type { Circuito } from './circuitos/trazados';
@@ -13,6 +13,8 @@ import { lugar, nuevoLugar, type Lugar } from './pista';
 import { nivelDe } from './sim';
 import { comunes, entintar, hex, materialModelo, propios, type Propios } from './tinta';
 
+/** Quién va en cada auto. */
+export interface Corredor extends Pinta { id: number; auto: number }
 interface Coche { o: THREE.Mesh; p: Propios; auto: number; vuelta: number; paso: number; cabeceo: number; v: number; estela: number }
 const NOMBRES = AUTOS.map((a) => a.id);
 /** Los que se ven un poco más grandes que lo que chocan: desde el sillón se agradece. */
@@ -34,7 +36,7 @@ export class Vista {
   private readonly caida: Caida;
   private readonly sueltos = new THREE.Group();
   private llamas!: THREE.InstancedMesh; private cubiertas!: THREE.InstancedMesh; private gente!: THREE.InstancedMesh;
-  private sombras!: THREE.InstancedMesh; private charcos!: THREE.InstancedMesh; private luces!: THREE.InstancedMesh;
+  private sombras!: THREE.InstancedMesh; private charcos!: THREE.InstancedMesh; private luces!: THREE.InstancedMesh; private brasas!: THREE.InstancedMesh;
   private readonly tren: THREE.Mesh[] = [];
   private readonly barreras: { o: THREE.Mesh; p: Propios }[] = [];
   private readonly volando: { o: THREE.Mesh; p: Propios; que: string }[] = [];
@@ -95,6 +97,9 @@ export class Vista {
     f.setAttribute('aAlfa', new THREE.Float32BufferAttribute(af, 1));
     f.setIndex(jf);
     this.luces.geometry = f;
+    // Lo que el fuego del turbo ilumina en el asfalto: un abanico que se apaga hacia el borde. Hace de resplandor sin filtrar la pantalla entera.
+    this.brasas = mancha(12, 'ff8a3c', 0.75, 8, true);
+    this.brasas.geometry.setAttribute('aAlfa', new THREE.Float32BufferAttribute([1].concat(Array(12).fill(0)), 1));
   }
 
   // ───────────── El circuito ─────────────
@@ -189,7 +194,7 @@ export class Vista {
   // ───────────── La gente ─────────────
 
   /** Quiénes corren: de qué color va cada uno y la cara que lleva arriba. */
-  vestir(gente: { id: number; c: number; f: number; auto: number }[], sinCara: number | null = null): void {
+  vestir(gente: Corredor[], sinCara: number | null = null): void {
     const clave = JSON.stringify([gente, sinCara]);
     if (clave === this.quienes) return;
     this.quienes = clave;
@@ -207,7 +212,7 @@ export class Vista {
     this.pintarCaras(gente.filter((g) => g.id !== sinCara));
   }
 
-  private pintarCaras(gente: { id: number; c: number; f: number }[]): void {
+  private pintarCaras(gente: Corredor[]): void {
     if (this.chapas) { this.escena.remove(this.chapas); const m = this.chapas.material as THREE.ShaderMaterial; (m.uniforms.uHoja.value as THREE.Texture).dispose(); m.dispose(); this.chapas.geometry.dispose(); this.chapas = null; }
     if (!gente.length) return;
     const hoja = document.createElement('canvas'), T = 128;
@@ -219,7 +224,8 @@ export class Vista {
       c.fillRect(x, y, T, T);
       c.save();
       c.beginPath(); c.arc(x + T / 2, y + T / 2, T * 0.42, 0, 7); c.fillStyle = '#f1ede6'; c.fill(); c.clip();
-      c.translate(x + T / 2, y + T / 2 + 3); c.scale(T / 58, T / 58);
+      c.translate(x + T / 2, y + T / 2 + 3); const k = T / (PUESTOS[g.a ?? 0]?.arriba ? 68 : 58);
+      c.scale(k, k);
       dibujarCara(c, g, 'feliz');
       c.restore();
     });
@@ -254,7 +260,7 @@ export class Vista {
     this.u.uHora.value = this.hora % 1000;
     this.humo += dt;
     const largos: number[] = [];
-    let ns = 0, nl = 0;
+    let ns = 0, nl = 0, nb = 0;
     const sol = m.obra.tintas.sol, corre = c.fase !== 'grilla';
     for (const a of c.autos) {
       const k = this.coches.get(a.id);
@@ -283,6 +289,11 @@ export class Vista {
         this.m.compose(this.v.set(l.x + Math.sin(r) * h, l.y + 0.1, l.z + Math.cos(r) * h), this.q.setFromEuler(this.e), this.w.set(A.ancho / 1.9, 1, 1));
         this.luces.setMatrixAt(nl++, this.m);
       }
+      if (a.turbo && a.alto < 1.5) {
+        const r = l.rumbo + a.rumbo + a.cola, h = A.largo * 0.7, late = 1 + 0.12 * Math.sin(this.hora * 37 + a.id);
+        this.m.compose(this.v.set(l.x - Math.sin(r) * h, l.y + 0.12, l.z - Math.cos(r) * h), this.q.setFromEuler(this.e), this.w.set((A.ancho * 0.7 + 1.1) * late, 1, 3.4 * late));
+        this.brasas.setMatrixAt(nb++, this.m);
+      }
       largos.push(a.id);
     }
     for (const [id, k] of this.coches) if (largos.indexOf(id) < 0) k.o.visible = false;
@@ -290,7 +301,11 @@ export class Vista {
     this.sombras.count = ns;
     this.sombras.instanceMatrix.needsUpdate = true;
     this.luces.count = nl;
+    this.luces.visible = nl > 0;
     if (nl) this.luces.instanceMatrix.needsUpdate = true;
+    this.brasas.count = nb;
+    this.brasas.visible = nb > 0;
+    if (nb) this.brasas.instanceMatrix.needsUpdate = true;
     this.clima(c, m, dt);
     this.ambiente(m);
     if (this.chapas) {
@@ -347,8 +362,9 @@ export class Vista {
       this.m.compose(this.v.set(l.x, y + 0.07, l.z), this.q.setFromEuler(this.e.set(0, l.rumbo, 0)), this.w.set(1.1, 1, 0.8));
       this.sombras.setMatrixAt(ns++, this.m);
     }
-    for (const [t, n] of [[this.llamas, a], [this.cubiertas, b]] as const) { t.count = n; if (n) { t.instanceMatrix.needsUpdate = true; t.geometry.getAttribute('aPinta').needsUpdate = true; } }
+    for (const [t, n] of [[this.llamas, a], [this.cubiertas, b]] as const) { t.count = n; t.visible = n > 0; if (n) { t.instanceMatrix.needsUpdate = true; t.geometry.getAttribute('aPinta').needsUpdate = true; } }
     this.charcos.count = q;
+    this.charcos.visible = q > 0;
     if (q) this.charcos.instanceMatrix.needsUpdate = true;
     if (this.tren.length) {
       const t = this.tren[0];

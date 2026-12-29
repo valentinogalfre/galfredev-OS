@@ -6,11 +6,17 @@
 .ce-yo img { width: min(38vw, 150px); aspect-ratio: 1; border-radius: 50%; background: var(--c); }
 .ce-flecha { width: 48px; height: 72px; border: 0; background: transparent; color: var(--hueso); font: 800 40px/1 var(--titulo); border-radius: 12px; }
 .ce-flecha:active { background: rgba(255, 255, 255, .12); }
-.ce-colores { grid-column: 1 / -1; display: flex; gap: 6px; margin-top: 12px; }
-.ce-colores button { width: 36px; height: 44px; border: 0; background: transparent; padding: 0; display: grid; place-items: center; }
+.ce-colores { grid-column: 1 / -1; display: flex; gap: 4px; width: 100%; max-width: 380px; margin-top: 12px; }
+.ce-colores button { flex: 1 1 0; min-width: 0; height: 44px; border: 0; background: transparent; padding: 0; display: grid; place-items: center; }
 .ce-colores button::before { content: ''; width: 28px; height: 28px; border-radius: 50%; background: var(--c); }
 .ce-colores .on::before { outline: 3px solid var(--hueso); outline-offset: 2px; }
 .ce-colores button:disabled { opacity: .22; }
+.ce-puestos { grid-column: 1 / -1; display: flex; gap: 4px; width: 100%; max-width: 380px; margin-top: 8px; }
+.ce-puestos button { flex: 1 1 0; min-width: 0; height: 44px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .16); padding: 0; display: grid; place-items: center; }
+.ce-puestos button img { width: min(36px, 100%); height: auto; border-radius: 0; background: none; }
+.ce-puestos button i { width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--hueso); opacity: .6; background: linear-gradient(135deg, transparent 44%, var(--hueso) 44%, var(--hueso) 56%, transparent 56%); }
+.ce-puestos .on { background: var(--hueso); }
+.ce-puestos .on i { border-color: var(--carbon); background: linear-gradient(135deg, transparent 44%, var(--carbon) 44%, var(--carbon) 56%, transparent 56%); }
 .ce-nombre span { display: block; margin-bottom: 8px; font: 700 15px/1.2 var(--titulo); }
 .ce-nombre input { width: 100%; height: 56px; border-radius: 14px; font-size: 20px !important; }
 .ce-cambiar { flex: none; border: 0; background: transparent; color: var(--hueso); font: 800 26px/1 var(--titulo); text-align: center; padding: 0; }

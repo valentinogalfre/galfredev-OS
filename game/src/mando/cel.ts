@@ -7,8 +7,8 @@ import { goFull, holdStill } from '../futbol/touch';
 import { css } from '../lienzo/formas';
 import { botonImagen, engancharImagen } from '../historial/compartir';
 import type { Comun } from '../pared/sala';
-import { CARAS, COLORES, color, limpio } from './persona';
-import { caraUrl } from './cara';
+import { CARAS, COLORES, PUESTOS, color, limpio } from './persona';
+import { caraUrl, puestoUrl } from './cara';
 import { guardarYo, leerYo, type Yo } from './yo';
 import { acostar, ajustes, despertar, transmitir, vibrar, type Lectura } from './mando';
 import { Gestos, mudarse } from './gestos';
@@ -91,7 +91,7 @@ export function celular<E extends Comun>(armar: (cel: Cel<E>) => Juego<E>): void
         cel.id = m.id as number;
         guarda.set('gd.sala', room);
         guarda.set('gd.llave', String(m.key));
-        cel.pide('soy', { n: yo.n, c: yo.c, f: yo.f });
+        cel.pide('soy', { n: yo.n, c: yo.c, f: yo.f, a: yo.a });
         despertar();
       } else if (m.t === 'all') {
         const e = cel.estado = m.d as E, mio = e.gente.find((g) => g.id === cel.id);
@@ -111,9 +111,10 @@ export function celular<E extends Comun>(armar: (cel: Cel<E>) => Juego<E>): void
 
   const editor = () => `<section class="ce-yo" style="--c:${css(color(color0))}">
     <button type="button" class="ce-flecha" data-act="cara" data-v="-1" aria-label="Cara anterior">‹</button>
-    <img src="${caraUrl({ c: color0, f: yo.f }, 'feliz', 240)}" alt="Tu personaje">
+    <img src="${caraUrl({ c: color0, f: yo.f, a: yo.a }, 'feliz', 240)}" alt="Tu personaje">
     <button type="button" class="ce-flecha" data-act="cara" data-v="1" aria-label="Cara siguiente">›</button>
-    <div class="ce-colores">${COLORES.map((c, i) => { const de = cel.estado?.gente.find((g) => g.c === i && g.id !== cel.id && g.on); return `<button type="button" class="${i === color0 ? 'on' : ''}" ${de ? 'disabled' : ''} data-act="color" data-v="${i}" style="--c:${css(c.c)}" aria-label="${c.nombre}${de ? ', ocupado' : ''}"></button>`; }).join('')}</div></section>`;
+    <div class="ce-colores">${COLORES.map((c, i) => { const de = cel.estado?.gente.find((g) => g.c === i && g.id !== cel.id && g.on); return `<button type="button" class="${i === color0 ? 'on' : ''}" ${de ? 'disabled' : ''} data-act="color" data-v="${i}" style="--c:${css(c.c)}" aria-label="${c.nombre}${de ? ', ocupado' : ''}"></button>`; }).join('')}</div>
+    <div class="ce-puestos">${PUESTOS.map((p, i) => `<button type="button" class="${i === (yo.a ?? 0) ? 'on' : ''}" data-act="puesto" data-v="${i}" aria-label="${p.nombre}" aria-pressed="${i === (yo.a ?? 0)}">${i ? `<img src="${puestoUrl(i)}" alt="">` : '<i></i>'}</button>`).join('')}</div></section>`;
 
   function dibujar(): void {
     const e = cel.estado, fase = problema ? 'afuera' : !cel.id || !e ? 'entrar' : e.fase;
@@ -153,7 +154,7 @@ export function celular<E extends Comun>(armar: (cel: Cel<E>) => Juego<E>): void
     const b = (ev.target as Element).closest<HTMLElement>('[data-act]');
     if (!b) return;
     const a = b.dataset.act as string, v = Number(b.dataset.v);
-    const soy = () => { guardar(); if (cel.id) cel.pide('soy', { n: yo.n, c: yo.c, f: yo.f }); };
+    const soy = () => { guardar(); if (cel.id) cel.pide('soy', { n: yo.n, c: yo.c, f: yo.f, a: yo.a }); };
     vibrar(8);
     if (a === 'entrar') {
       const n = limpio((ver.querySelector('input') as HTMLInputElement).value);
@@ -164,6 +165,7 @@ export function celular<E extends Comun>(armar: (cel: Cel<E>) => Juego<E>): void
       entrar();
     } else if (a === 'cara') { leerNombre(); yo.f = (yo.f + v + CARAS.length) % CARAS.length; soy(); }
     else if (a === 'color') { leerNombre(); yo.c = color0 = v; soy(); }
+    else if (a === 'puesto') { leerNombre(); yo.a = v; soy(); }
     else if (a === 'nombre') { const n = limpio(prompt('Tu nombre', yo.n) ?? ''); if (n) { yo.n = n; soy(); } }
     else if (a === 'zurdo') { yo.zurdo = !yo.zurdo; guardar(); }
     else if (a === 'vibra') { yo.vibra = !yo.vibra; guardar(); vibrar(40); }

@@ -32,6 +32,15 @@ describe('los asientos de la sala', () => {
     assert.equal(a.lider, 3, 'si se va el que mandaba, sigue otro');
   });
 
+  it('lo que se lleva puesto se elige y se saca, y si no existe no se pone nada', () => {
+    const a = new Asientos();
+    a.llegaron(lista(1), 0);
+    for (const [pide, queda] of [[3, 3], [undefined, 3], [99, 0], [2, 2], ['corona', 0], [7, 7], [0, 0]]) {
+      a.soy(1, { a: pide });
+      assert.equal(a.todos.get(1)!.a, queda, `pidió ${pide}`);
+    }
+  });
+
   it('a quien se le corta se le guarda el lugar un rato, y su mando queda quieto', () => {
     const a = new Asientos();
     a.llegaron(lista(1), 1000);
@@ -69,6 +78,10 @@ describe('quién soy, guardado en el celular', () => {
     guardarYo(c, { ...yo, n: 'Valentino', zurdo: true });
     assert.deepEqual(leerYo(c, () => 0.1), { ...yo, n: 'Valentino', zurdo: true });
     assert.equal(c.de['futbol.name'], 'Valentino');
+  });
+  it('lo guardado antes de que hubiera accesorios sigue valiendo', () => {
+    const yo = leerYo(caja({ 'gd.yo': '{"n":"Vale","c":3,"f":7,"zurdo":true,"vibra":true,"curva":2}' }));
+    assert.deepEqual(yo, { n: 'Vale', c: 3, f: 7, a: 0, zurdo: true, vibra: true, curva: 2 });
   });
   it('si lo guardado está roto, empieza de cero en vez de trabarse', () => {
     assert.equal(leerYo(caja({ 'gd.yo': '{mal' }), () => 0).n, '');

@@ -1,4 +1,4 @@
-import { CARAS, COLORES, libre, limpio, type Persona } from '../mando/persona.ts';
+import { CARAS, COLORES, libre, limpio, puesto, type Persona } from '../mando/persona.ts';
 
 export interface Asiento extends Persona {
   id: number;
@@ -58,12 +58,13 @@ export class Asientos {
   }
 
   /** Lo que cada uno eligió ser. Un color ocupado se cambia por el libre más cercano. */
-  soy(id: number, d: { n?: unknown; c?: unknown; f?: unknown }): void {
+  soy(id: number, d: { n?: unknown; c?: unknown; f?: unknown; a?: unknown }): void {
     const a = this.todos.get(id);
     if (!a) return;
     if (typeof d.n === 'string' && limpio(d.n)) a.n = limpio(d.n);
     if (typeof d.c === 'number' && d.c >= 0 && d.c < COLORES.length) a.c = libre(d.c, this.lista().filter((o) => o.id !== id && o.on).map((o) => o.c));
     if (typeof d.f === 'number' && d.f >= 0 && d.f < CARAS.length) a.f = Math.floor(d.f);
+    if (d.a !== undefined) a.a = puesto(d.a);
   }
 
   entro(m: { id: number } & Partial<Record<keyof Entrada, unknown>>): void {

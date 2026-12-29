@@ -287,7 +287,7 @@ export class Escena {
 
   // ───────────────────────── El cuadro ─────────────────────────
 
-  pintar(j: Corte, fondo: Trozo, quien: (id: number) => Pick<Persona, 'n' | 'c' | 'f'>): void {
+  pintar(j: Corte, fondo: Trozo, quien: (id: number) => Persona): void {
     const { lz, l, t } = this;
     const oscuro = this.dia < 1;
     if (oscuro) this.alumbrar(j);
@@ -306,11 +306,12 @@ export class Escena {
     lz.terminar();
   }
 
-  private cosas(j: Corte, quien: (id: number) => Pick<Persona, 'n' | 'c' | 'f'>): void {
+  private cosas(j: Corte, quien: (id: number) => Persona): void {
     const { lz, l, t } = this;
     for (const c of j.cosas) lz.pon(l.cosas[c.tipo], c.x, c.y - 6 + Math.sin(t * 3 + c.x) * 2.5, 0, 0.92);
     for (const f of j.fusibles) if (f.en === 'suelo') lz.pon(l.fusible, f.x, f.y - 6 + Math.sin(t * 3 + f.x) * 3, Math.sin(t * 2 + f.y) * 0.16, 1.05);
     // La ronda de cada uno va en el suelo, con un poco de luz propia para que nadie se pierda a oscuras.
+    for (const v of j.vecinos) if (!v.sombra) lz.pon(l.halo, v.x, v.y + 8, 0, v.caido ? 0.62 : 0.44, 0.24, 0x120a24, 0.7);
     for (const v of j.vecinos) if (!v.sombra && !v.caido) lz.pon(l.aro[Math.max(0, Math.min(2, v.vidas - 1))], v.x, v.y + 11, 0, 1.12, 1.12, color(quien(v.id).c));
     for (const c of j.tiradas) lz.pon(c.tipo === 'bengala' ? l.cosas.bengala : l.cosas.reflector, c.x, c.y - 4, c.tipo === 'bengala' ? c.queda * (Math.abs(c.vx) > 5 ? 9 : 0) : 0, 0.8);
     const i = j.plano.tablero, x = cx(i), y = cy(i) - 6;
@@ -328,7 +329,7 @@ export class Escena {
     void j;
   }
 
-  private gente(j: Corte, v: Vecino, q: Pick<Persona, 'n' | 'c' | 'f'>): void {
+  private gente(j: Corte, v: Vecino, q: Persona): void {
     const { lz, l, t } = this;
     if (v.sombra) {
       if (v.afuera > 0) return;
@@ -347,12 +348,12 @@ export class Escena {
   }
 
   /** Un vecino con su linterna en alto, para la sala. */
-  persona(q: Pick<Persona, 'n' | 'c' | 'f'>, x: number, y: number, t: number, s: number): void {
+  persona(q: Persona, x: number, y: number, t: number, s: number): void {
     vecino(this.lz, this.l, q, { x, y, mira: Math.PI / 2, pasos: 0, anda: false, salto: Math.max(0, Math.sin(t * 2.2 + x)) * 4 }, s);
   }
 
   /** Lo que se ve aunque esté todo negro: ojos, chispas, la ronda de cada uno y las luces del tablero. */
-  private encima(j: Corte, quien: (id: number) => Pick<Persona, 'n' | 'c' | 'f'>): void {
+  private encima(j: Corte, quien: (id: number) => Persona): void {
     const { lz, l, t } = this, noche = this.dia < 0.8;
     if (noche) for (const s of j.sombras) this.ojos(s);
     if (noche && j.gato && Math.sin(t * 0.9) > -0.93) lz.pon(l.ojosGato, j.gato.x + (j.gato.meta >= 0 ? j.gato.giro * 12 : 0), j.gato.y - (j.gato.meta >= 0 ? 13 : 15), 0, 1, 1, 0xe5ff5c);

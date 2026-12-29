@@ -17,8 +17,8 @@ export interface EstadoPremio extends Comun {
   paso: 'corre' | 'mesa';
   /** Cuál de las carreras de la copa es, desde 0. */
   numero: number;
-  /** Los que están en la pista: número, vehículo, color, cara y nombre. */
-  corren?: [number, number, number, number, string][];
+  /** Los que están en la pista: número, vehículo, color, cara, nombre y lo que lleva puesto. */
+  corren?: [number, number, number, number, string, number][];
   /** Al terminar: número, puntos en total y los que sumó recién. */
   tabla?: [number, number, number][];
   premios?: Premio[];

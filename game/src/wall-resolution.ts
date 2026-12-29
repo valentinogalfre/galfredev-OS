@@ -165,7 +165,7 @@ export interface Arcade {
  * Ajusta el lienzo a la pared, en puntos reales de la pantalla, y elige la nitidez mientras se juega. [nuevo] es el paso
  * con que arranca un equipo viejo la primera vez; [cambia] rehace lo que dependa del tamaño.
  */
-export function fitArcade(canvas: HTMLCanvasElement, juego = '', cambia?: (ancho: number, alto: number) => void, nuevo = 0): Arcade & { ancho(): number } {
+export function fitArcade(canvas: HTMLCanvasElement, juego = '', cambia?: (ancho: number, alto: number) => void, nuevo = 0): Arcade & { ancho(): number; sobra(): boolean } {
   const legacy = isLegacyDevice(), nitidez = new Nitidez(juego ? pasoGuardado(juego, legacy ? nuevo : 0) : 0);
   // Para mirar el juego con otra nitidez: `?px=0.5`.
   const fijo = Number(new URLSearchParams(location.search).get('px')) || 0;
@@ -187,6 +187,8 @@ export function fitArcade(canvas: HTMLCanvasElement, juego = '', cambia?: (ancho
     rest() { nitidez.rest(); },
     fps() { return nitidez.fps; },
     ancho() { return ancho; },
+    /** Si el equipo llega con toda la nitidez: solo ahí vale la pena sumar adornos. */
+    sobra() { return nitidez.paso === 0; },
   };
 }
 
