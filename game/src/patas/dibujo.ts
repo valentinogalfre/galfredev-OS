@@ -297,7 +297,6 @@ export class Escena {
 
   pintar(j: Patas, quien: Quien, a = 0): void {
     const { lz, l, t } = this, { cuartos, premios, fin } = j.edificio;
-    this.letras.subir();
     const anda = j.fase === 'corre' && j.camara < fin - W * 0.52 ? a * j.rapidez / 60 : 0;
     const de = j.camara + anda - 60, hasta = de + W + 120, tira = this.temblor * this.temblor * 16;
     // Cuando la pared se da vuelta, se aleja un poco: así se ve que gira entera.
@@ -334,7 +333,6 @@ export class Escena {
   /** La sala: un living para revolver, con el nombre del juego en la pared. */
   pintarSala(j: Patas, quien: Quien): void {
     const { lz, l, t } = this, c = j.edificio.cuartos[0], g = c.g;
-    this.letras.subir();
     lz.camara(W / 2, H / 2);
     this.fondo(c, 0, W);
     this.losas(c, 0, W);

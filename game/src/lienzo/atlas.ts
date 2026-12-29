@@ -68,12 +68,13 @@ export class Atlas {
 }
 
 /**
- * Los nombres y los números que cambian: una lámina chica que se rehace solo cuando aparece un texto nuevo.
+ * Los nombres y los números que cambian: una lámina chica a la que se le agrega un pedacito cuando aparece un texto nuevo.
  * Dibujar letras en cada cuadro es de lo más caro que hay en un lienzo.
  */
 export class Letras {
   private readonly t: Textura = { id: null, w: 0, h: 0 };
   private readonly mapa = new Map<string, Trozo>();
+  /** Un papel del tamaño de cada texto: se dibuja ahí y se pega en la lámina. */
   private readonly papel: ReturnType<Hoja>;
   private readonly lz: Lienzo;
   private readonly d: number;
@@ -83,12 +84,11 @@ export class Letras {
   private y = 2;
   /** Lo más alto del renglón en curso: mezclando tamaños, el de abajo no puede empezar antes. */
   private alto = 0;
-  private sucio = false;
 
   constructor(lz: Lienzo, densidad = 2, nueva: Hoja = hoja) {
     this.lz = lz;
     this.d = densidad;
-    this.papel = nueva(this.w, this.h);
+    this.papel = nueva(8, 8);
   }
 
   /** El recorte de [texto] con esa letra. Si hay [placa], va sobre un fondo de ese color. */
@@ -96,7 +96,7 @@ export class Letras {
     const clave = `${texto}|${px}|${color}|${placa}`;
     const hay = this.mapa.get(clave);
     if (hay) return hay;
-    const { c } = this.papel, d = this.d, letra = fuente.replace('{px}', String(px * d));
+    const { c, canvas } = this.papel, d = this.d, letra = fuente.replace('{px}', String(px * d));
     c.font = letra;
     const aire = placa ? px * 0.42 : px * 0.12;
     const pw = Math.min(this.w - 8, Math.ceil(c.measureText(texto).width + aire * 2 * d)), ph = Math.ceil(px * 1.36 * d);
@@ -104,12 +104,14 @@ export class Letras {
     if (this.y + ph + 2 > this.h) {
       // Se llenó: se empieza de nuevo. Pasa cuando ya se escribieron cientos de textos distintos.
       this.mapa.clear();
-      c.clearRect(0, 0, this.w, this.h);
       this.x = this.y = 2;
       this.alto = 0;
     }
     this.alto = Math.max(this.alto, ph);
-    const { x, y } = this;
+    // Cambiarle el tamaño al papel lo deja en blanco. Los dos puntos de borde tapan lo que hubiera antes en ese lugar.
+    (canvas as HTMLCanvasElement).width = pw + 4;
+    (canvas as HTMLCanvasElement).height = ph + 4;
+    const x = 2, y = 2;
     if (placa) {
       c.fillStyle = placa;
       c.beginPath();
@@ -121,27 +123,16 @@ export class Letras {
       c.arcTo(x, y, x + pw, y, r);
       c.fill();
     }
+    c.font = letra;
     c.fillStyle = color;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText(texto, x + pw / 2, y + ph * 0.53);
-    const q: Trozo = { t: this.t, u0: x / this.w, v0: y / this.h, u1: (x + pw) / this.w, v1: (y + ph) / this.h, w: pw / d, h: ph / d, ax: 0.5, ay: 0.5 };
+    if (!this.t.id) Object.assign(this.t, this.lz.textura(null, this.w, this.h));
+    this.lz.remendar(this.t, canvas, this.x - 2, this.y - 2);
+    const q: Trozo = { t: this.t, u0: this.x / this.w, v0: this.y / this.h, u1: (this.x + pw) / this.w, v1: (this.y + ph) / this.h, w: pw / d, h: ph / d, ax: 0.5, ay: 0.5 };
     this.x += pw + 4;
     this.mapa.set(clave, q);
-    this.sucio = true;
     return q;
   }
-
-  /** Antes de dibujar el cuadro: si hay letras nuevas, se suben. */
-  subir(): void {
-    if (!this.sucio) return;
-    this.sucio = false;
-    const t = this.lz.textura(this.papel.canvas, 0, 0, null, this.t.id ? this.t : null);
-    this.t.id = t.id;
-    this.t.w = t.w;
-    this.t.h = t.h;
-  }
-
-  /** La placa perdió todo: la próxima vez se sube de nuevo. */
-  rehacer(): void { this.t.id = null; this.sucio = true; }
 }

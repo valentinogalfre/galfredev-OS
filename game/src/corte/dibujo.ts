@@ -289,7 +289,6 @@ export class Escena {
 
   pintar(j: Corte, fondo: Trozo, quien: (id: number) => Pick<Persona, 'n' | 'c' | 'f'>): void {
     const { lz, l, t } = this;
-    this.letras.subir();
     const oscuro = this.dia < 1;
     if (oscuro) this.alumbrar(j);
     lz.pon(fondo, 0, 0);

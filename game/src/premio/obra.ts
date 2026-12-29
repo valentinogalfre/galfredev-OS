@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { hex, mezcla, normal, tono, type RGB, type Tintas } from './tinta';
 import type { Modelo } from './modelos';
 
-const LADO = 170;
+const LADO = 110;
 interface Sector { pos: number[]; col: number[]; ids: number[] }
 /** Un número al azar que siempre sale igual en el mismo lugar. */
 export function azar(a: number, b: number): number { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }

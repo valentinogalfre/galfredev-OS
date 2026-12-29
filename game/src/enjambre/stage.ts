@@ -54,11 +54,19 @@ export interface Stage {
   pois: THREE.Object3D[];
   /** El centro de cada compuerta, para señalarla. */
   gates: { x: number; y: number }[];
-  update(dt: number): void;
+  /** [x], [z]: el centro de lo que se mira. Los pedazos de mapa que quedan lejos ni se le ofrecen al motor. */
+  update(dt: number, x: number, z: number): void;
 }
+
+/** Hasta dónde puede verse un pedazo de mapa desde el centro de la cámara, con margen para el temblor. */
+const VE_X = 32, VE_Z = 31;
 
 export function buildStage(map: GameMap, geo: Models, arcade = false): Stage {
   const group = new THREE.Group();
+  // Lo que no se mueve nunca va aparte: se ubica una sola vez y el motor no lo vuelve a calcular en cada cuadro.
+  const still = new THREE.Group();
+  group.add(still);
+  const chunks: { x: number; z: number; m: THREE.Mesh }[] = [];
   const wallMat = stageMaterial(wallTexture(), true, arcade);
   const floorMat = stageMaterial(floorTexture(arcade), false);
   const isWall = (tx: number, ty: number) => tx < 0 || ty < 0 || tx >= GW || ty >= GH || map.tiles[ty * GW + tx] === WALL;
@@ -101,8 +109,12 @@ export function buildStage(map: GameMap, geo: Models, arcade = false): Stage {
           if (!isWall(tx - 1, ty)) walls.add([x0, WALL_H, z0, x0, 0, z0, x0, 0, z1, x0, WALL_H, z1], uvs, t, [-1, 0.1, 0]);
         }
       }
-      if (walls.idx.length) group.add(new THREE.Mesh(walls.build(), wallMat));
-      if (floor.idx.length) group.add(new THREE.Mesh(floor.build(), floorMat));
+      for (const [q, mat] of [[walls, wallMat], [floor, floorMat]] as const) {
+        if (!q.idx.length) continue;
+        const m = new THREE.Mesh(q.build(), mat);
+        still.add(m);
+        chunks.push({ x: (cx + CHUNK_W / 2) * TILE, z: (cy + CHUNK_H / 2) * TILE, m });
+      }
     }
   }
 
@@ -122,6 +134,8 @@ export function buildStage(map: GameMap, geo: Models, arcade = false): Stage {
       if (tile === GATE) {
         const m = new THREE.Mesh(gateGeo, gateMat);
         m.position.set(x, (WALL_H + 0.4) / 2, z);
+        m.updateMatrix();
+        m.matrixAutoUpdate = false;
         const s = map.gateOf[ty * GW + tx];
         gateMeshes[s].push(m);
         gateSum[s][0] += x;
@@ -131,6 +145,8 @@ export function buildStage(map: GameMap, geo: Models, arcade = false): Stage {
       } else if (tile === CRACK) {
         const m = new THREE.Mesh(crackGeo, gateMat);
         m.position.set(x, WALL_H / 2, z);
+        m.updateMatrix();
+        m.matrixAutoUpdate = false;
         cracks.set(ty * GW + tx, m);
         group.add(m);
       } else if (tile === POOL) {
@@ -139,7 +155,7 @@ export function buildStage(map: GameMap, geo: Models, arcade = false): Stage {
     }
   }
   const poolMat = new THREE.MeshBasicMaterial({ color: 0x1fb6d9, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
-  if (pools.idx.length) group.add(new THREE.Mesh(pools.build(), poolMat));
+  if (pools.idx.length) still.add(new THREE.Mesh(pools.build(), poolMat));
 
   // El detalle de cada sector: la arena del jefe marcada en el piso y luces sueltas con su color.
   const ACCENT: readonly (readonly [number, number, number])[] = [arcade ? [1, 0.16, 0.11] : [0.95, 0.62, 0.12], [0.15, 0.75, 1], [0.7, 0.3, 1], [1, 0.2, 0.15]];
@@ -149,7 +165,7 @@ export function buildStage(map: GameMap, geo: Models, arcade = false): Stage {
     for (const [r0, r1] of [[8.6, 9], [6.2, 6.32], [1.4, 1.6]]) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 48).rotateX(-Math.PI / 2), mat);
       ring.position.set(map.boss[s].x, 0.035, map.boss[s].y);
-      group.add(ring);
+      still.add(ring);
     }
   }
   const lights = new Quads();
@@ -171,7 +187,7 @@ export function buildStage(map: GameMap, geo: Models, arcade = false): Stage {
   if (lights.idx.length) {
     const g = lights.build();
     g.setAttribute('color', g.getAttribute('aTint'));
-    group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: glowTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+    still.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: glowTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
   }
 
   // Los carteles de los sponsors, pintados en el piso de cada sector.
@@ -188,7 +204,7 @@ export function buildStage(map: GameMap, geo: Models, arcade = false): Stage {
       const board = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.75), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.6, depthWrite: false }));
       board.rotation.x = -Math.PI / 2;
       board.position.set((ox + tx) * TILE, 0.04, (oy + ty) * TILE);
-      group.add(board);
+      still.add(board);
     }
   }
 
@@ -210,8 +226,10 @@ export function buildStage(map: GameMap, geo: Models, arcade = false): Stage {
     return holder as THREE.Object3D;
   });
 
+  still.updateMatrixWorld(true);
+  still.updateMatrixWorld = () => undefined;
   const falling: THREE.Mesh[] = [];
-  let clock = 0;
+  let clock = 0, seenX = Infinity, seenZ = Infinity;
   return {
     group,
     pois,
@@ -227,8 +245,13 @@ export function buildStage(map: GameMap, geo: Models, arcade = false): Stage {
         cracks.delete(key);
       }
     },
-    update(dt) {
+    update(dt, x, z) {
       clock += dt;
+      if (Math.abs(x - seenX) > 1 || Math.abs(z - seenZ) > 1) {
+        seenX = x;
+        seenZ = z;
+        for (const c of chunks) c.m.visible = Math.abs(c.x - x) < VE_X + (CHUNK_W * TILE) / 2 && Math.abs(c.z - z) < VE_Z + (CHUNK_H * TILE) / 2;
+      }
       poolMat.opacity = 0.24 + Math.sin(clock * 2) * 0.08;
       for (let i = 0; i < halos.length; i++) {
         const k = 4.4 + Math.sin(clock * 3 + i) * 0.8;
@@ -237,6 +260,7 @@ export function buildStage(map: GameMap, geo: Models, arcade = false): Stage {
       for (let i = falling.length - 1; i >= 0; i--) {
         const m = falling[i];
         m.position.y -= dt * 2.2;
+        m.updateMatrix();
         if (m.position.y < -(WALL_H + 0.4) / 2) {
           group.remove(m);
           falling.splice(i, 1);

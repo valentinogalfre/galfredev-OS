@@ -219,8 +219,14 @@ export class Sparks {
   end(px: number): void {
     const g = this.points.geometry;
     g.setDrawRange(0, this.n);
-    (g.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
-    (g.getAttribute('aSpark') as THREE.BufferAttribute).needsUpdate = true;
+    this.points.visible = this.n > 0;
+    // Se manda a la placa lo que se usa, no el lugar entero.
+    if (this.n) for (const k of ['position', 'aSpark']) {
+      const a = g.getAttribute(k) as THREE.BufferAttribute;
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, this.n * a.itemSize);
+      a.needsUpdate = true;
+    }
     (this.points.material as THREE.ShaderMaterial).uniforms.uPx.value = px;
   }
 }

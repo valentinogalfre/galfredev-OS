@@ -155,7 +155,8 @@ export class Plaza {
     const add = (name: string, parent: THREE.Object3D = this.ground) => { const mesh = new THREE.Mesh(m[name], world); mesh.frustumCulled = false; parent.add(mesh); return mesh; };
     const sky = new THREE.Mesh(m.cielo, skyMaterial());
     sky.frustumCulled = false;
-    sky.renderOrder = -1;
+    // Va último: donde ya hay algo dibujado, el cielo no gasta nada.
+    sky.renderOrder = 5;
     this.scene.add(sky);
     for (let k = 0; k < 46; k++) {
       const a = Math.random() * TAU, h = 0.2 + Math.random() * 0.6, r = Math.sqrt(1 - h * h) * 130;
@@ -417,6 +418,7 @@ export class Plaza {
     this.camera.position.y += (Math.random() - 0.5) * this.shake * 0.5 + Math.sin(time * 0.6) * 0.06;
     this.camera.lookAt(this.camAim);
 
+    this.hide();
     const { lights, confetti, bulbs, stars } = this, px = height / (2 * Math.tan((FOV * Math.PI) / 360));
     lights.begin();
     confetti.begin();
@@ -446,6 +448,20 @@ export class Plaza {
     }
     lights.end(px);
     confetti.end(px);
+  }
+
+  private readonly view = new THREE.Frustum();
+  private readonly viewM = new THREE.Matrix4();
+  private readonly ball = new THREE.Sphere(new THREE.Vector3(), 11);
+  /** Los puestos que la cámara no ve no se dibujan. */
+  private hide(): void {
+    this.camera.updateMatrixWorld();
+    this.view.setFromProjectionMatrix(this.viewM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+    for (const s of this.list) {
+      this.ball.center.copy(s.group.position);
+      this.ball.center.y += 3;
+      s.group.visible = s === this.active || this.view.intersectsSphere(this.ball);
+    }
   }
 
   /** Los textos que flotan siguen a su lugar en el mundo. [h] es el alto de la pantalla en sus unidades de 1280 de ancho. */

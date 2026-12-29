@@ -102,6 +102,16 @@ export class Lienzo {
     return t;
   }
 
+  /** Pisa un pedazo de una textura, con la esquina en [x], [y]: mandar la imagen entera por una palabra nueva traba el cuadro. */
+  remendar(t: Textura, imagen: TexImageSource, x: number, y: number): void {
+    const gl = this.gl;
+    this.volcar();
+    gl.bindTexture(gl.TEXTURE_2D, t.id);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, imagen);
+    this.tex = null;
+  }
+
   soltar(t: Textura): void { this.gl.deleteTexture(t.id); }
 
   /** Una textura en la que se puede dibujar. */

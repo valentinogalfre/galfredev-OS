@@ -20,6 +20,10 @@ attribute vec4 aInst;
 uniform float uTime;
 uniform float uWobble;
 uniform vec3 uTeam;
+#ifdef HEROE
+attribute vec4 aPieza;
+uniform vec4 uPose;
+#endif
 varying vec3 vColor;
 varying float vGlow;
 varying float vFlash;
@@ -27,7 +31,15 @@ varying vec3 vNormal;
 varying vec2 vGround;
 void main() {
   vec3 p = position;
+  vec3 no = normal;
   float flash = 0.0;
+  #ifdef HEROE
+  // Brazos y piernas giran acá: el héroe entero es un solo dibujo y no seis.
+  float gira = aPieza.w < 0.5 ? 0.0 : aPieza.w < 1.5 ? uPose.x : aPieza.w < 2.5 ? uPose.y : aPieza.w < 3.5 ? uPose.z : uPose.w;
+  float co = cos(gira), se = sin(gira);
+  p = vec3(p.x, p.y * co - p.z * se, p.y * se + p.z * co) + aPieza.xyz;
+  no = vec3(no.x, no.y * co - no.z * se, no.y * se + no.z * co);
+  #endif
   mat4 world = modelMatrix;
   #ifdef USE_INSTANCING
   world = modelMatrix * instanceMatrix;
@@ -38,7 +50,7 @@ void main() {
   p.x += sin(t + p.z * 4.0) * 0.012 * uWobble;
   #endif
   vec4 wp = world * vec4(p, 1.0);
-  vNormal = normalize(mat3(world) * normal);
+  vNormal = normalize(mat3(world) * no);
   vec3 c = aColor.rgb;
   if (c.r > 0.9 && c.g < 0.05 && c.b > 0.9) c = uTeam;
   vColor = c;
@@ -91,6 +103,39 @@ export function modelMaterial(wobble = 0, team = 0xff00ff): THREE.ShaderMaterial
       uDim: { value: 1 },
     },
   });
+}
+
+/** El material de un héroe. En [pose], cuánto giran la pierna izquierda, la derecha y los dos brazos. */
+export function heroMaterial(team: number, pose: THREE.Vector4): THREE.ShaderMaterial {
+  const m = modelMaterial(0, team);
+  m.defines = { HEROE: 1 };
+  m.uniforms.uPose = { value: pose };
+  return m;
+}
+
+/** Junta las piezas de un héroe en una malla. Cada punto se acuerda de qué pieza es y de dónde gira. */
+export function joinHero(parts: readonly { geo: THREE.BufferGeometry; pivot: THREE.Vector3 }[]): THREE.BufferGeometry {
+  const pos: number[] = [], nor: number[] = [], col: number[] = [], piece: number[] = [], ids: number[] = [];
+  parts.forEach(({ geo, pivot }, k) => {
+    const p = geo.getAttribute('position'), n = geo.getAttribute('normal'), c = geo.getAttribute('aColor'), from = pos.length / 3;
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      col.push(c.getX(i), c.getY(i), c.getZ(i), c.itemSize > 3 ? c.getW(i) : 1);
+      piece.push(pivot.x, pivot.y, pivot.z, k);
+    }
+    const count = geo.index ? geo.index.count : p.count;
+    for (let i = 0; i < count; i++) ids.push(from + (geo.index ? geo.index.getX(i) : i));
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 4));
+  g.setAttribute('aPieza', new THREE.Float32BufferAttribute(piece, 4));
+  g.setIndex(ids);
+  // Con los brazos y las piernas estirados, y con lugar para el resto.
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.4);
+  return g;
 }
 
 export type Models = Record<string, THREE.BufferGeometry>;
