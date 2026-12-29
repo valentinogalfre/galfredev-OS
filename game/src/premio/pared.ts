@@ -2,7 +2,7 @@ import './pared.css';
 import { Sala, consulta, lamina } from '../pared/sala';
 import { BOT, BOTS } from '../pared/bots';
 import { andar, fitArcade } from '../lienzo/bucle';
-import { recallStep } from '../wall-resolution';
+import { isLegacyDevice, pasoGuardado } from '../wall-resolution';
 import { color, libre, type Persona } from '../mando/persona';
 import { anotar, soltar } from '../historial/compartir';
 import { hex, type Partida } from '../historial/registro';
@@ -22,7 +22,7 @@ import { Vista } from './vista';
 const canvas = document.getElementById('premio') as HTMLCanvasElement;
 const poster = lamina('gp-afiche'), arriba = lamina('gp-corre'), medio = lamina('gp-aviso'), tabla = lamina('gp-tabla'), final = lamina('gp-final'), telon = lamina('gp-telon');
 let vista: Vista | null = null;
-try { vista = new Vista(canvas, { fino: true, suave: recallStep('premio') < 2 }); } catch { /* sin WebGL */ }
+try { vista = new Vista(canvas, { fino: true, suave: !isLegacyDevice() && pasoGuardado('premio') === 0 }); } catch { /* sin WebGL */ }
 if (!vista) poster('<div class="gp-pie"><h1>Gran Premio</h1><p>Este equipo no puede dibujar el juego: le falta WebGL. Actualizá Android System WebView y probá de nuevo.</p></div>');
 else arrancar(vista);
 
@@ -289,7 +289,7 @@ function arrancar(vista: Vista): void {
 
   // ───────────────────────── El cuadro ─────────────────────────
 
-  const arcade = fitArcade(canvas, 'premio', () => vista.pintor.setSize(canvas.width, canvas.height, false));
+  const arcade = fitArcade(canvas, 'premio', (w, h) => vista.pintor.setSize(w, h, false));
   vista.pintor.setSize(canvas.width, canvas.height, false);
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
   // Si el sistema le sacó la placa al juego, la forma segura de volver es armar todo de nuevo: la sala sigue viva.

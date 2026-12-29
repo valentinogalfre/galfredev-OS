@@ -1,13 +1,12 @@
 /** La pared de Enjambre: corre la partida, la dibuja en 3D y atiende a los celulares de la sala. */
 import './wall.css';
-import { Sharpness, maxScale } from './quality';
 import '../arcade-wall.css';
 import './access.css';
 import * as THREE from 'three';
 import logoUrl from '../../../app/src/main/assets/remote/logo.svg';
 import { connect } from '../net/link';
 import { wallRenderer } from '../render/meter';
-import { isLegacyDevice } from '../wall-resolution';
+import { fitArcade, isLegacyDevice } from '../wall-resolution';
 import { EnjambreSim, KINDS, REBOOT, REVIVE_RADIUS, rescuePercent, MAX_ENEMIES, MAX_FOE_SHOTS, MAX_GEMS, MAX_HAZARDS, MAX_MINES, MAX_SHOTS, VIEW_HH, VIEW_HW, type EnemyKind, type Player, type PlayerSeed, type SimEvent } from './sim';
 import {
   BOSSES, DEFAULT_SETTINGS, DIFFICULTIES, GEM_TIERS, HEROES, INCIDENTS, MAX_PLAYERS, PLAYER_COLORS, RARITIES, SECTORS, SKILLS, cardText, gemTier,
@@ -52,15 +51,11 @@ function qrSvg(code: string): string {
 
 // --- La escena ---
 const canvas = document.getElementById('escena') as HTMLCanvasElement;
-// Lo que este proyector aguantó la vez pasada: así no arranca cada partida a los tirones hasta volver a bajar.
 const legacy = isLegacyDevice();
-const SHARP = 'gd.enjambre.nitidez';
-let proven = ((): number => { try { return Number(localStorage.getItem(SHARP)) || (legacy ? 0.85 : 1); } catch { return legacy ? 0.85 : 1; } })();
 // El suavizado de bordes solo se puede elegir al arrancar, y en GPUs chicas cuadruplica el consumo del framebuffer.
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.get('aa') === '1', precision: legacy ? 'mediump' : 'highp', powerPreference: 'high-performance' });
-let scale = Number(query.get('px')) || Math.min(maxScale(innerWidth, innerHeight, devicePixelRatio || 1, legacy), proven);
-renderer.setPixelRatio(scale);
-renderer.setSize(innerWidth, innerHeight, false);
+const arcade = fitArcade(canvas, 'enjambre', (w, h) => renderer.setSize(w, h, false), 2);
+renderer.setSize(canvas.width, canvas.height, false);
 renderer.setClearColor(0x08080a);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 1, 140);
@@ -93,13 +88,6 @@ fitCamera();
 addEventListener('resize', () => {
   viewW = innerWidth;
   viewH = innerHeight;
-  const limit = maxScale(viewW, viewH, devicePixelRatio || 1, legacy);
-  quality = new Sharpness(limit);
-  if (!query.has('px') && scale > limit) {
-    scale = limit;
-    renderer.setPixelRatio(scale);
-  }
-  renderer.setSize(viewW, viewH, false);
   fitCamera();
 });
 
@@ -987,7 +975,7 @@ function drawWorld(dt: number, t: number): void {
     // Los que van de punta se corren hacia atrás para que la cabeza quede donde el tiro pega.
     const back = spin ? 0 : len * 0.38;
     const x = s.x - (s.vx / sp) * back, z = s.y - (s.vy / sp) * back;
-    if (scale >= 0.8 || s.kind === 5) put(shots, n++, s.x, 0.06, s.y, 0, k * 3, 1, k * 3, c[0] * 0.16, c[1] * 0.16, c[2] * 0.16, 6);
+    if (brillos || s.kind === 5) put(shots, n++, s.x, 0.06, s.y, 0, k * 3, 1, k * 3, c[0] * 0.16, c[1] * 0.16, c[2] * 0.16, 6);
     put(shots, n++, x, 0.9, z, spin ? t * spin + i : Math.atan2(s.vx, s.vy), k * SHOT_W[s.kind], 1, len, c[0], c[1], c[2], s.kind + (i % 9) * 0.1);
     // Solo dejan chispas los que lo piden: humo del misil, polvo del Fork y brasas de la definitiva.
     if (s.kind === 1 && ((tick + i) & 1) === 0) fx.burst(x - (s.vx / sp) * 1.2, 0.9, z - (s.vy / sp) * 1.2, 1, 0x8a8f9c, 0.8, 0.55, 0.3);
@@ -1084,10 +1072,9 @@ function drawNumbers(dt: number): void {
 // --- El bucle ---
 let last = performance.now();
 let frames = 0;
-let since = last, lastFrameAt = last;
-let measuredPhase: Phase = phase;
-let quality = new Sharpness(maxScale(viewW, viewH, devicePixelRatio || 1, legacy));
-let stable = 0;
+let since = last;
+/** El resplandor de cada tiro en el piso: un dibujo grande y transparente por tiro, así que los equipos chicos van sin. */
+const brillos = !legacy;
 let clock = 0;
 let tick = 0;
 const showFps = query.has('fps');
@@ -1161,32 +1148,14 @@ function loop(now: number): void {
     bsodT -= dt;
     if (bsodT <= 0) bsod.classList.add('hidden');
   }
+  // Antes de dibujar: cambiar el tamaño borra el cuadro.
+  if (phase === 'play') arcade.tick(now); else arcade.rest();
   if (shouldDraw(now, phase === 'lobby' && !showFps)) renderer.render(scene, camera);
 
-  // Si el proyector no llega a 45 cuadros, se dibuja con menos puntos.
-  if (now - lastFrameAt > 500 || phase !== measuredPhase) {
-    since = now;
-    quality.reset();
-    stable = frames = 0;
-    measuredPhase = phase;
-  }
-  lastFrameAt = now;
   frames++;
   if (now - since >= 1000) {
-    const fps = (frames * 1000) / (now - since);
     fpsBox.style.display = showFps ? '' : 'none';
-    if (showFps) fpsBox.textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)}k tri · x${scale}`;
-    if (phase === 'play' && !query.has('px')) {
-      const next = quality.sample(scale, fps);
-      if (next !== scale) {
-        scale = next;
-        renderer.setPixelRatio(scale);
-        stable = 0;
-      } else if (++stable >= 5 && scale !== proven && sim && sim.time > 15) {
-        proven = scale;
-        try { localStorage.setItem(SHARP, String(scale)); } catch { /* sin almacenamiento */ }
-      }
-    }
+    if (showFps) fpsBox.textContent = `${((frames * 1000) / (now - since)).toFixed(0)} fps · ${renderer.info.render.calls} dibujos · ${Math.round(renderer.info.render.triangles / 1000)}k tri · ${arcade.ancho()}`;
     frames = 0;
     since = now;
   }

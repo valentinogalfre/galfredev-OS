@@ -10,7 +10,7 @@ import { connect } from '../net/link';
 import { esc } from '../pared/lamina';
 import { qrSvg } from '../pared/qr';
 import { wallRenderer } from '../render/meter';
-import { isLegacyDevice } from '../wall-resolution';
+import { fitArcade, isLegacyDevice, pasoGuardado } from '../wall-resolution';
 import { Carteles } from './carteles.ts';
 import { Night } from './night.ts';
 import { Plaza } from './plaza.ts';
@@ -29,14 +29,9 @@ const demo = query.has('demo');
 
 // --- La pantalla ---
 const canvas = document.getElementById('escena') as HTMLCanvasElement;
-// Lo que este proyector aguantó la vez pasada: así no arranca cada partida a los tirones hasta volver a bajar.
 const legacy = isLegacyDevice();
-const SHARP = 'gd.kermes.nitidez';
-let proven = ((): number => { try { return Number(localStorage.getItem(SHARP)) || (legacy ? 0.85 : 1); } catch { return legacy ? 0.85 : 1; } })();
 // El suavizado de bordes solo se puede elegir al arrancar, y en GPUs chicas cuadruplica el consumo del framebuffer.
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.has('aa') ? query.get('aa') !== '0' : (!legacy && proven >= 1), precision: legacy ? 'mediump' : 'highp', powerPreference: 'high-performance' });
-let scale = Number(query.get('px')) || Math.min(legacy ? 0.85 : 1, window.devicePixelRatio || 1, proven);
-renderer.setPixelRatio(scale);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: query.has('aa') ? query.get('aa') !== '0' : (!legacy && pasoGuardado('kermes') === 0), precision: legacy ? 'mediump' : 'highp', powerPreference: 'high-performance' });
 renderer.setClearColor(0x241f52);
 const ui = document.createElement('div');
 ui.id = 'ui';
@@ -63,13 +58,18 @@ const keep = () => { try { localStorage.setItem('gd.kermes.ajustes', JSON.string
 
 const plaza = new Plaza({ layer: floats, sound, legacy, who: (seat) => { const s = seatsNow()[seat]; return { color: COLORS[(s ? s.look.color : seat) % COLORS.length], bot: !s || s.bot }; } });
 let uiH = 720;
+const arcade = fitArcade(canvas, 'kermes', tamano, 2);
+/** Los puntos con que se dibuja la escena; lo de arriba es HTML y va siempre nítido. */
+function tamano(ancho: number, alto: number): void {
+  renderer.setSize(ancho, alto, false);
+  // Cambiar el tamaño borra el cuadro: se dibuja en el acto para que no parpadee.
+  if (plaza.ready) renderer.render(plaza.scene, plaza.camera);
+}
+tamano(canvas.width, canvas.height);
 function fit(): void {
   uiH = (innerHeight * 1280) / innerWidth;
   plaza.camera.aspect = innerWidth / innerHeight;
   plaza.camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight, false);
-  // Cambiar el tamaño borra el cuadro: se dibuja en el acto para que no parpadee.
-  if (plaza.ready) renderer.render(plaza.scene, plaza.camera);
   ui.style.transform = `scale(${innerWidth / 1280})`;
   ui.style.height = `${uiH}px`;
 }
@@ -369,7 +369,6 @@ function finishNight(): void {
 let last = performance.now();
 let acc = 0;
 let lastLeft = 0;
-let slow = 0;
 let frames = 0;
 let work = 0;
 let fpsAt = last;
@@ -435,22 +434,19 @@ function frame(now: number): void {
   } else plaza.stageFor('ruleta', n, dt);
 
   plaza.update(dt, n, phase === 'lobby', renderer.domElement.height);
+  // Si la pared no llega, se dibuja con menos puntos antes que con menos cuadros.
+  if (phase === 'ensayo' || phase === 'play') arcade.tick(now); else arcade.rest();
   if (shouldDraw(now, phase === 'lobby' && !showFps)) renderer.render(plaza.scene, plaza.camera);
   plaza.overlay(dt, uiH);
   paint(now, sign);
   broadcast();
 
-  // Si la pared no llega, se dibuja con menos puntos antes que con menos cuadros.
   frames++;
   work += performance.now() - now;
-  if (raw > 0.024) slow++;
   if (now - fpsAt >= 1000) {
-    fpsText = `${frames} cps · ${(work / Math.max(1, frames)).toFixed(1)} ms · ${renderer.info.render.calls} llamadas · ${renderer.info.render.triangles} tri · x${scale.toFixed(2)}`;
+    fpsText = `${frames} cps · ${(work / Math.max(1, frames)).toFixed(1)} ms · ${renderer.info.render.calls} llamadas · ${renderer.info.render.triangles} tri · ${arcade.ancho()}`;
     if (showFps) fpsEl.textContent = fpsText;
-    if (!query.has('px') && slow > frames * 0.5 && scale > 0.5) { scale = Math.max(0.5, scale - 0.1); renderer.setPixelRatio(scale); fit(); }
-    // Se anota recién con la partida andando: lo que se bajó durante la carga solo queda si hizo falta sostenerlo.
-    if (scale < proven && performance.now() > 15000) { proven = scale; try { localStorage.setItem(SHARP, String(scale)); } catch { /* sin almacenamiento */ } }
-    frames = 0; slow = 0; work = 0; fpsAt = now;
+    frames = 0; work = 0; fpsAt = now;
   }
 }
 
