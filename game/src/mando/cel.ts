@@ -9,7 +9,7 @@ import { botonImagen, engancharImagen } from '../historial/compartir';
 import type { Comun } from '../pared/sala';
 import { CARAS, COLORES, PUESTOS, color, limpio } from './persona';
 import { caraUrl, puestoUrl } from './cara';
-import { guardarYo, leerYo, type Yo } from './yo';
+import { guardarYo, leerYo, pedido, presentarse, type Yo } from './yo';
 import { acostar, ajustes, despertar, transmitir, vibrar, type Lectura } from './mando';
 import { Gestos, mudarse } from './gestos';
 import { datosCel } from './hash';
@@ -66,7 +66,7 @@ export function celular<E extends Comun>(armar: (cel: Cel<E>) => Juego<E>): void
   let link: Link | null = null, linea = false, problema: Afuera | null = null, menu = false, pantalla = '', visto = '', mandar: { ya(): void } | null = null;
   const cel: Cel<E> = {
     yo: leerYo({ getItem: (k) => guarda.get(k) || null, setItem: guarda.set }), gestos: new Gestos(), id: 0, estado: null,
-    pide: (a, d = {}) => link?.send({ t: 'cmd', d: { a, ...d } }), ya: () => mandar?.ya(), refrescar: () => dibujar(),
+    pide: (a, d) => link?.send(pedido(a, d)), ya: () => mandar?.ya(), refrescar: () => dibujar(),
   };
   const { yo } = cel, juego = armar(cel), room = datosCel.get('r') || '';
   const guardar = () => { guardarYo({ getItem: guarda.get, setItem: guarda.set }, yo); ajustes.vibra = yo.vibra; ajustes.curva = yo.curva; document.body.classList.toggle('gm-zurdo', yo.zurdo); };
@@ -91,7 +91,7 @@ export function celular<E extends Comun>(armar: (cel: Cel<E>) => Juego<E>): void
         cel.id = m.id as number;
         guarda.set('gd.sala', room);
         guarda.set('gd.llave', String(m.key));
-        cel.pide('soy', { n: yo.n, c: yo.c, f: yo.f, a: yo.a });
+        link?.send(presentarse(yo));
         despertar();
       } else if (m.t === 'all') {
         const e = cel.estado = m.d as E, mio = e.gente.find((g) => g.id === cel.id);
@@ -154,7 +154,7 @@ export function celular<E extends Comun>(armar: (cel: Cel<E>) => Juego<E>): void
     const b = (ev.target as Element).closest<HTMLElement>('[data-act]');
     if (!b) return;
     const a = b.dataset.act as string, v = Number(b.dataset.v);
-    const soy = () => { guardar(); if (cel.id) cel.pide('soy', { n: yo.n, c: yo.c, f: yo.f, a: yo.a }); };
+    const soy = () => { guardar(); if (cel.id) link?.send(presentarse(yo)); };
     vibrar(8);
     if (a === 'entrar') {
       const n = limpio((ver.querySelector('input') as HTMLInputElement).value);

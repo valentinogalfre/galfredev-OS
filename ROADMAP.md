@@ -14,15 +14,28 @@ celulares simulados y con un Claude de mentira. Está instalada en el Fika P8 de
 Desde la 1.4.0 cada versión sale firmada con la clave oficial y el proyector la encuentra en «Buscar
 actualizaciones». La 1.17.0 rehace cuatro juegos: la carrera pasa a ser Gran Premio, Horda pasa a ser
 Corte de luz, Gravedad pasa a ser Patas para arriba, y Noche de Kermés tiene más puestos. El picadito y
-Enjambre quedan como estaban. De ninguno de los seis hay mediciones anotadas en el Fika P8.
+Enjambre quedan como estaban. La 1.18.0 baja lo que cuesta cada cuadro, elige mejor la nitidez de cada juego
+y suma accesorios para el personaje, sombras de contacto y resplandores.
+
+La 1.17.0 se midió en el Fika P8 el 2026-12-29 (WebView 66, Mali-G31, 1280x720):
+
+| Juego | Cuadros por segundo | En los peores momentos | Código por cuadro | Ancho del dibujo |
+| --- | --- | --- | --- | --- |
+| Gran Premio | 50 | 26 | 7 ms | 1280 |
+| Noche de Kermés | 58 | 40 | 7,8 ms | 640 |
+| Corte de luz | 60 | 58 | 3,3 ms | 1280 |
+| Patas para arriba | 58 | 51 | 6,8 ms | 1280 |
+| Enjambre | 44 | 24 | 13,4 ms | 427 |
+
+De la 1.18.0 falta correr la misma prueba. El picadito no entra en ella: todavía no está medido.
 
 ## De los juegos, lo que falta ver en el equipo
 
 Se jugaron en salas reales con celulares simulados y se midió el código con la CPU cuatro veces más
 lenta. Lo que tarda la placa de video del proyector no se puede medir desde acá:
 
-1. Correr **Ajustes, Prueba de los juegos** y guardar el resultado (sale en un código QR). Dice los
-   cuadros por segundo de cada juego, qué WebView trae y qué placa de video tiene. Con 30 parejos alcanza.
+1. Correr **Ajustes, Prueba de los juegos** con la 1.18.0 y comparar con la tabla de arriba. Conviene correrla
+   dos veces: la primera deja elegida la nitidez de cada juego y la segunda ya arranca con ella.
 2. Gran Premio con dos celulares de verdad: si la vista del celular va pareja con el Wi-Fi de la casa, y
    si doblar girando el teléfono se siente bien.
 3. Corte de luz con el cuarto a oscuras: si se distinguen los rincones sin luz en la pared.

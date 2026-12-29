@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Asientos, ESPERA, QUIETO } from './asientos.ts';
 import { CARAS, COLORES, limpio } from '../mando/persona.ts';
-import { guardarYo, leerYo } from '../mando/yo.ts';
+import { guardarYo, leerYo, pedido, presentarse } from '../mando/yo.ts';
 
 const lista = (...ids: number[]) => ids.map((id) => ({ id, name: `J${id}`, on: true }));
 
@@ -36,9 +36,20 @@ describe('los asientos de la sala', () => {
     const a = new Asientos();
     a.llegaron(lista(1), 0);
     for (const [pide, queda] of [[3, 3], [undefined, 3], [99, 0], [2, 2], ['corona', 0], [7, 7], [0, 0]]) {
-      a.soy(1, { a: pide });
+      a.soy(1, { p: pide });
       assert.equal(a.todos.get(1)!.a, queda, `pidió ${pide}`);
     }
+  });
+
+  it('lo que se eligió en el celular llega entero a la pared', () => {
+    const a = new Asientos(), { t, d } = JSON.parse(JSON.stringify(presentarse({ n: 'Vale', c: 5, f: 9, a: 3 })));
+    assert.equal(t, 'cmd');
+    assert.equal(d.a, 'soy', 'ningún dato pisa el nombre del pedido');
+    assert.equal(pedido('auto', { a: 9, v: 2 }).d.a, 'auto');
+    a.llegaron(lista(1), 0);
+    a.soy(1, d);
+    const { n, c, f, a: puesto } = a.todos.get(1)!;
+    assert.deepEqual({ n, c, f, puesto }, { n: 'Vale', c: 5, f: 9, puesto: 3 });
   });
 
   it('a quien se le corta se le guarda el lugar un rato, y su mando queda quieto', () => {

@@ -24,6 +24,11 @@ export function leerYo(caja: Caja, azar: () => number = Math.random): Yo {
   return base;
 }
 
+/** Un pedido a la pared: qué se pide y con qué datos. El nombre del pedido va último, así ningún dato lo pisa. */
+export const pedido = (a: string, d: object = {}): { t: 'cmd'; d: { a: string } } => ({ t: 'cmd', d: { ...d, a } });
+/** Cómo se presenta este celular. Lo que lleva puesto viaja como `p`, porque `a` es el nombre del pedido. */
+export const presentarse = (yo: Persona): { t: 'cmd'; d: { a: string } } => pedido('soy', { n: yo.n, c: yo.c, f: yo.f, p: yo.a ?? 0 });
+
 /** Guarda todo, y el nombre también donde lo buscan Picadito y Enjambre: así se escribe una sola vez. */
 export function guardarYo(caja: Caja, yo: Yo): void {
   try {

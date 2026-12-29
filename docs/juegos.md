@@ -52,7 +52,7 @@ Los juegos nuevos comparten tres carpetas. Lo que está ahí no hay que volver a
 | Carpeta | Qué resuelve |
 |---|---|
 | `game/src/lienzo/` | El motor 2D. Todos los dibujos se hacen una vez con trazos en una lámina (`Atlas`) y después viajan a la placa de video como cuadraditos recortados: un cuadro entero de Corte de luz son 14 llamadas. También el bucle a paso fijo (`andar`), las letras y los vecinos en piyama (`vecino.ts`) |
-| `game/src/mando/` | El celular entero salvo lo propio del juego: entrar con nombre, color y cara, la sala, los ajustes (zurdo, vibración, sensibilidad), volver si se corta y las piezas del mando (`palanca`, `boton`, `deslizar`, `Volante`). Cada juego completa la interfaz `Juego` de `cel.ts` |
+| `game/src/mando/` | El celular entero salvo lo propio del juego: entrar con nombre, color, cara y lo que se lleva puesto, la sala, los ajustes (zurdo, vibración, sensibilidad), volver si se corta y las piezas del mando (`palanca`, `boton`, `deslizar`, `Volante`). Cada juego completa la interfaz `Juego` de `cel.ts` |
 | `game/src/pared/` | La sala del lado de la pared: quién está, quién manda, los colores sin repetir, el QR, contarles a todos cómo va (`Sala`), los vecinos que completan (`bots.ts`) y un título para cada uno al final (`premios.ts`) |
 
 Topes que se controlan con tests (`dibujo.test.ts` de cada juego): hasta 40 llamadas a la placa por cuadro. El
@@ -206,6 +206,11 @@ Gran 43/32 js0.8 800
 Eso es: 43 cuadros por segundo, 32 en los peores momentos, 0,8 ms de código por cuadro y 800 puntos de ancho, porque los
 juegos achican el dibujo solos cuando no llegan. Si el código tarda poco y los cuadros no alcanzan, lo que falta es placa
 de video: hay que dibujar menos cosas encimadas.
+
+La nitidez la maneja `fitArcade`, en `game/src/wall-resolution.ts`. Si la partida no llega a 45 cuadros por segundo baja
+un paso; si bajar no la hace andar mejor, el problema no era la placa y vuelve a la nitidez de antes. `sobra()` dice si el
+equipo llega con toda: en Patas para arriba, las sombras de los rincones y los resplandores grandes se dibujan solo ahí.
+Para fijarla a mano, `?px=0.5`.
 
 Para sumar tu juego, agregá una línea en `ESCENAS`, en `game/src/prueba/pared.ts`. Hace falta que con `?demo` arranque
 una partida sola.
